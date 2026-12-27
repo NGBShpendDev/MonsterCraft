@@ -57,7 +57,8 @@ export function connectController(G,I,press,lift){
       document.querySelector('#view').dispatchEvent(new KeyboardEvent('keydown',{code,key:code.at(-1),bubbles:true,cancelable:true,shiftKey:code.startsWith('Key')}))
       return
     }
-    if(['photo','river','skyway','vaults','journal'].includes(name)){G.ui.open(name);return}
+    if(name==='scout'){G.fieldwork?.scout();return}
+    if(['photo','river','skyway','vaults','journal','skiff'].includes(name)){G.ui.open(name);return}
     if(name==='previous'||name==='next'){I.wheel+=name==='next'?1:-1;return}
     press(name)
   }
@@ -65,6 +66,12 @@ export function connectController(G,I,press,lift){
   I.padClear=release
   I.controller=dt=>{
     if(paused||document.hidden)return
+    if(pulse){lift(pulse);pulse=''}
+    if(queued){
+      const name=queued;queued=''
+      if(G.playing&&!G.ui.modal&&!G.net.reconnecting){run(name);pulse=name}
+      return
+    }
     let list
     try{list=navigator.getGamepads?.()}catch{return}
     let p=null
@@ -89,7 +96,7 @@ export function connectController(G,I,press,lift){
     }
     if(!I.pad)return
     const root=ui.scope(),placing=G.build?.active
-    const next=root?'interface':placing?'placing':G.player.mount?'riding':'playing'
+    const next=root?'interface':G.skiff?.active?'boat':placing?'placing':G.player.mount?'riding':'playing'
     if(next!==mode){release();ui.reset();mode=next}
     const note=root?'× Select　 ○ Back　 L1 / R1 Tabs　 R3 Pointer':
       placing?'R2 Place　 L2 Move　 △ Rotate　 ← → Piece　 ↑ Tool　 ↓ Browse　 L1 Grid　 ○ Exit':
@@ -97,8 +104,6 @@ export function connectController(G,I,press,lift){
     if(tip!==note){hint.textContent=tip=note}
     hint.hidden=!note||!!root?.matches('dialog')||!!document.querySelector('.type-pad')
     if(root){ui.handle(root,dt,x,y,a,b,down,hit);return}
-    if(pulse){lift(pulse);pulse=''}
-    if(queued){const name=queued;queued='';run(name);pulse=name;return}
     if(hit(9)||hit(8)||hit(17)){run(hit(9)?'menu':'actions');pulse=hit(9)?'menu':'';return}
     if(x||y){I.x=x;I.z=-y;neutral=0}
     else if((neutral+=dt)>.3&&sprint){sprint=false;lift('sprint')}
@@ -107,10 +112,11 @@ export function connectController(G,I,press,lift){
     for(const [i,name] of buttons)if(!down(i)){lift(name);buttons.delete(i)}
     for(let i=0;i<16;i++){
       if(!hit(i))continue
-      const name=binding(i,down(5),placing,G.player.swim?.active||G.player.climb||G.player.mount?.t?.fly)
+      const name=G.skiff?.active&&i===3?'skiff':placing&&G.fieldwork&&i===11?'eat':binding(i,down(5),placing,G.player.swim?.active||G.player.climb||G.player.mount?.t?.fly)
       if(!name)continue
-      if(name==='sprint'){sprint=!sprint;neutral=0;if(sprint)press(name);else lift(name);continue}
+      if(name==='sprint'&&!placing){sprint=!sprint;neutral=0;if(sprint)press(name);else lift(name);continue}
       buttons.set(i,name);run(name)
+      if(G.ui.modal)break
       if(name==='light'||name==='dodge'||name==='ult')rumble(.06,.28,55)
     }
     const now=performance.now()

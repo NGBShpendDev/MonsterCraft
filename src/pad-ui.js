@@ -18,7 +18,7 @@ export function actions(G){
     ['bag','Pack'],['craft','Craft'],['skills','Skills'],['map','Map'],
     ['beasts','Beasts'],['hunts','Hunts'],['town','Town'],['journal','Journal'],
     ['build','Build'],['ride','Ride'],['whistle','Whistle'],['tame','Tame'],
-    ['river','River'],...(G.skyway?[['skyway','Skyway']]:[]),...(G.vault?[['vaults','Vaults']]:[]),
+    ['river','River'],...(G.skiff?[['skiff','Skiffs']]:[]),...(G.fieldwork?[['scout','Scout']]:[]),...(G.skyway?[['skyway','Skyway']]:[]),...(G.vault?[['vaults','Vaults']]:[]),
     ...(G.siege?[['siege','Siege table']]:[]),...(G.assault?[['camp','Field siege']]:[]),
     ['kit6','Kit 1'],['kit7','Kit 2'],['kit8','Kit 3'],
     ...(G.net.online?[['chat','Chat'],['ping','Ping']]:[['photo','Photo mode']]),
@@ -149,6 +149,11 @@ export function menuPad(G){
       else G.ui.close()
       return
     }
+    if(root.id==='lantern-vault'&&root.querySelector('.vt-summary')?.hidden){
+      const action=way?{Up:0,Right:1,Down:2,Left:3}[way]:hit(0)?4:hit(2)?5:hit(3)?'hint':hit(4)?'undo':hit(5)?'retry':null
+      if(action!=null)root.querySelector('[data-vt="'+action+'"]')?.click()
+      return
+    }
     const field=root.querySelector('#mapc,.st-field')
     if(hit(11))point=!point
     else if(field&&(a||b))point=true
@@ -169,7 +174,7 @@ export function menuPad(G){
     }
     cursor.remove()
     const active=document.activeElement
-    if(!root.contains(active)||active===root||!show(active)){
+    if(!root.contains(active)||active===root||!show(active)||active.closest('[inert]')){
       aim(root.querySelector('[data-t=go],[data-t=new].big,[data-do=padAction],.stack.on')||all(root).find(b=>b.closest('main'))||all(root)[0])
     }
     if(hit(4)||hit(5)){
