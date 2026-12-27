@@ -77,22 +77,23 @@ export function createCastleWars(G,B){
   }
   function start(b){
     if(!G.net.auth||state||G.t<readyAt||G.player.dead||!near(b,3)||!B.list.has(b.id))return
-    if(abs(b.y-height(b.x,b.z))>2)return G.hud.toast('Place the standard near ground level')
+    if(abs(b.y-height(b.x,b.z))>2)return G.hud.toast('Place the '+(elite(b)?'beacon':'standard')+' near ground level')
     local={id:b.id,wave:1,hp:300,phase:'ready',timer:8}
     publish()
     G.hud.banner(elite(b)?'Nightwatch':'Castle Wars',elite(b)?'Hold the beacon through three elite waves':'Defend the standard through three waves')
   }
   let confirmUntil=0
   function offer(b){
+    const mode=elite(b)?'Nightwatch':'Castle Wars'
     if(state){
-      if(!G.net.auth||state.id!==b.id)return ['Defend the active standard',()=>G.hud.toast('Defeat the attackers before time runs out')]
-      return [confirmUntil>G.t?'Confirm retreat · No reward':'Withdraw from Castle Wars',()=>{
+      if(!G.net.auth||state.id!==b.id)return [elite(flag())?'Defend the ember beacon':'Defend the active standard',()=>G.hud.toast('Defeat the attackers before time runs out')]
+      return [confirmUntil>G.t?'Confirm retreat · No reward':'Withdraw from '+mode,()=>{
         if(!local)return
         if(confirmUntil>G.t)publish('ended')
         else {confirmUntil=G.t+3;G.hud.toast('Press E again within 3s to end the siege')}
       }]
     }
-    if(!G.net.auth)return ['Castle Wars · Only the host can start',()=>G.hud.toast('Ask the host to start a siege')]
+    if(!G.net.auth)return [mode+' · Only the host can start',()=>G.hud.toast('Ask the host to start a siege')]
     if(G.t<readyAt)return ['Regroup · '+ceil(readyAt-G.t)+'s',()=>{}]
     return [elite(b)?'Start Nightwatch · 3 elite waves':'Start Castle Wars · 3 waves',()=>start(b)]
   }

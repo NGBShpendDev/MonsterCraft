@@ -101,6 +101,7 @@ try{
     press('use');step(260)
     window.mobs=()=>G.beasts.filter(m=>m.spot==='siege'&&!m.dead&&!m.gone)
     check(mobs().length===4&&document.querySelector('#siege').textContent.includes('Nightwatch'),'elite start')
+    check(B.war.offer(beacon)[0]==='Withdraw from Nightwatch','host beacon prompt')
     G.camera.position.set(34,11.5,277);G.camera.lookAt(25.5,3.4,264);for(let i=0;i<8;i++)G.draw(.1)
     console.log('Passed all new plans, bath, loom, hearth, ammunition and elite start')
   })
