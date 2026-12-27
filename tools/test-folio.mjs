@@ -80,7 +80,13 @@ try{
   await click('huntMap','gatorking')
   await p.evaluate(()=>check(G.ui.page==='map'&&G.marker.x===G.huntSpot().x,'hunt pin'))
   await p.locator('[data-zoom=me]').click()
-  await p.evaluate(()=>check(q('[data-zoom=reset]').textContent==='200%','centre'))
+  await p.evaluate(async()=>{
+    const {size}=await import('./src/layout.js')
+    const r=q('#mapc').getBoundingClientRect(),box=q('.chart-mask').getBoundingClientRect()
+    check(q('[data-zoom=reset]').textContent==='300%','expanded map zoom')
+    check(Math.abs(r.left+(.5+G.p.x/size)*r.width-box.left-box.width/2)<1,'centre east-west')
+    check(Math.abs(r.top+(.5+G.p.z/size)*r.height-box.top-box.height/2)<1,'centre north-south')
+  })
   const box=await p.locator('.chart-mask').boundingBox()
   const x=box.x+box.width/2,y=box.y+box.height/2
   await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+44,y-25,{steps:7});await p.mouse.up()
