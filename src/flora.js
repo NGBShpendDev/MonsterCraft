@@ -1,6 +1,7 @@
 // The jungle. Trees use two mesh levels and lit impostors, undergrowth is
 // grown cell by cell around the player. Every client grows the same forest.
 import * as T from 'three'
+import {onWharf} from './boroughs.js'
 import {size,half,weights,settlements,dens,temple,start,denAt,settlementAt} from './layout.js'
 import {hash,random,clamp,noise,smooth} from './noise.js'
 import {height,maskAt,normalAt,addSolid,removeSolid} from './world.js'
@@ -57,6 +58,7 @@ export function cell(ci,cj,variants){
     else kind=pick(r,[['tuft',46*(.35+open)],['fern',(7+17*jungle)*clump],['ear',(1.5+7*jungle)*clump*(y<9?1:.2)],['banana',(.4+3.4*jungle)*clump],['palmetto',(3+4*w[2])*clump],['bush',5+3*jungle],['reed',wet*(y<.7?22:1.5)*clump],['flower',2.1*open],['herb',.75],['rock',.5+4.5*w[3]],['log',.32+.2*w[0]],['root',.5*jungle+.3*w[0]],['none',10+46*w[3]+18*w[4]+16*(1-clump)]])
     if(kind==='none')continue
     const small=kind==='tuft'||kind==='herb'||kind==='flower'||kind==='fern'
+    if(onWharf(x,z,.3))continue
     if((den||town)&&(!small||r2>.35||town&&path>.05))continue
     if(kind==='rock')s=.35+r3*r3*(w[3]>.4?1.9:1.1);if(kind==='log')s=.7+.4*r3;if(kind==='tuft')s*=.62+.7*clump
     const flat=kind==='lily'

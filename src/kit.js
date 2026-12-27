@@ -59,22 +59,22 @@ export class Builder{
     const n=o.n||8,m=o.m||4,A=V(...a),B_=V(...b),C=V(...c),D=V(...d),ph=this.r()*6
     const P=(u,v)=>{const p=A.clone().lerp(B_,u).lerp(D.clone().lerp(C,u),v);p.y-=sag*4*u*(1-u)*.6+sag*4*v*(1-v)*.6;p.y+=(o.wave||.03)*sin(u*17+ph)*(.4+v);return p}
     for(const s of [1,-1]){const row=[];for(let j=0;j<=m;j++){row.push([]);for(let i=0;i<=n;i++){const u=i/n,v=j/m,p=P(u,v),dx=P(min(1,u+.02),v).sub(P(max(0,u-.02),v)),dz=P(u,min(1,v+.02)).sub(P(u,max(0,v-.02))),N=dx.cross(dz).normalize().multiplyScalar(-s)
-      const k=o.stripe&&Math.floor(u*n/2)%2?o.stripe:o.c;row[j].push(this.vert(p.x-N.x*.004*-1,p.y+N.y*.006,p.z+N.z*.006,N.x,N.y,N.z,u*A.distanceTo(B_)*.9,v*A.distanceTo(D)*.9,{l:L.cloth,...o,c:k}))}}
+      const k=o.stripe&&Math.floor(u*n/2)%2?o.stripe:o.c;row[j].push(this.vert(p.x-N.x*.004*-1,p.y+N.y*.006,p.z+N.z*.006,N.x,N.y,N.z,u*A.distanceTo(B_)*.9,v*A.distanceTo(D)*.9,{l:L.cloth,...o,c:k,v:o.flutter?-1-v:o.v}))}}
       for(let j=0;j<m;j++)for(let i=0;i<n;i++){const a=row[j][i],b=row[j][i+1],c=row[j+1][i+1],d=row[j+1][i];if(s>0)this.x.push(a,d,c,a,c,b);else this.x.push(a,b,c,a,c,d)}}
     return this}
   geometry(){
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(this.n,3));g.setAttribute('uv',new T.Float32BufferAttribute(this.u,2));g.setAttribute('kit',new T.Float32BufferAttribute(this.m,4));g.setAttribute('tint',new T.Float32BufferAttribute(this.c,3))
     g.setIndex(this.p.length/3>65535?new T.Uint32BufferAttribute(this.x,1):new T.Uint16BufferAttribute(this.x,1));g.computeBoundingSphere();return g}
 }
-export const lampGlow={value:.2}
+export const lampGlow={value:.2},houseHour={value:12}
 export function kitMaterial(gfx,surfaces,o={}){
   const m=new T.MeshStandardMaterial({roughness:.85,metalness:0,transparent:!!o.ghost,opacity:o.ghost?.55:1})
   m.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,{surf:{value:surfaces.map},surfN:{value:surfaces.normal},wetness:gfx.wetness,lampGlow,time:sky.time,ghost:o.ghost||{value:new T.Vector4(0,0,0,0)}})
+    Object.assign(s.uniforms,{surf:{value:surfaces.map},surfN:{value:surfaces.normal},wetness:gfx.wetness,lampGlow,houseHour,time:sky.time,ghost:o.ghost||{value:new T.Vector4(0,0,0,0)}})
     s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\nuniform float time;attribute vec4 kit;attribute vec3 tint;varying vec4 vKit;varying vec3 vTint3,vPos3,vN3;varying vec2 vU;`)
-      .replace('#include <begin_vertex>','vec3 transformed=position;vKit=kit;vTint3=tint;vU=uv;if(kit.x>9.5)transformed.xz+=vec2(.043,.025)*kit.w*sin(position.x*2.5+position.z+position.y*3.+time*2.);')
+      .replace('#include <begin_vertex>','vec3 transformed=position;vKit=kit;vTint3=tint;vU=uv;if(kit.w<0.){float freeEdge=-kit.w-1.;float gust=.35+.23*sin(time*.91+position.x*.3)+.42*sin(position.x*5.+time*3.6+position.y*2.);transformed+=freeEdge*freeEdge*gust*vec3(.14,.038,.17);vKit.w=.5;}if(kit.x>9.5)transformed.xz+=vec2(.043,.025)*kit.w*sin(position.x*2.5+position.z+position.y*3.+time*2.);')
       .replace('#include <project_vertex>',`#include <project_vertex>\nmat4 mm=modelMatrix;\n#ifdef USE_INSTANCING\nmm=modelMatrix*instanceMatrix;\n#endif\nvPos3=(mm*vec4(position,1.)).xyz;vN3=normalize(mat3(mm)*normal);`)
-    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec4 vKit;varying vec3 vTint3,vPos3,vN3;varying vec2 vU;uniform highp sampler2DArray surf,surfN;uniform float wetness,lampGlow,time;uniform vec4 ghost;${noiseGLSL}`)
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec4 vKit;varying vec3 vTint3,vPos3,vN3;varying vec2 vU;uniform highp sampler2DArray surf,surfN;uniform float wetness,lampGlow,time,houseHour;uniform vec4 ghost;${noiseGLSL}`)
       .replace('#include <map_fragment>',`float ly=min(9.,floor(vKit.x+.5));bool leaf=vKit.x>9.5;bool glass=ly==5.&&vKit.y>0.&&vKit.y<3.5;vec3 kc=texture(surf,vec3(vU,ly)).rgb,kn=texture(surfN,vec3(vU,ly)).xyz;kn.xy=kn.xy*2.-1.;vec3 gN=normalize(vN3);
         if(ly==5.){kc=mix(kc,vec3(.76),.68);kn.xy*=.38;}
         if(ly==7.)kc=vec3(.62)*(.35+.65*dot(kc,vec3(.33))/.12);kc*=vTint3*mix(.78,1.22,vKit.w);float big=vfbm(vPos3.xz*.7+vPos3.y*.9);kc*=mix(.74,1.14,big);
@@ -95,6 +95,18 @@ export function kitMaterial(gfx,surfaces,o={}){
           float rim=pow(max(0.,1.-abs(dot(ray,gN))),3.);
           float room=vnoise(floor(vPos3.xz*.32)+floor(vPos3.y*.33));
           float light=smoothstep(.09,.68,lampGlow);
+          // Curtains and lamplit rooms darken at different hours on each floor.
+          float bedtime=21.+room*3.9;
+          float localHour=houseHour<5.?houseHour+24.:houseHour;
+          float occupied=1.-smoothstep(bedtime-.45,bedtime,localHour)*(1.-smoothstep(28.,29.,localHour));
+          vec2 pane=vec2(dot(vPos3.xz,vec2(gN.z,-gN.x)),vPos3.y);
+          pane+=vec2(dot(ray.xz,vec2(gN.z,-gN.x)),ray.y)*.17;
+          float curtain=.7+.3*smoothstep(-.9,.35,sin(pane.x*24.+room*13.));
+          float pass=fract(pane.x*.14-time*.085+room)-.5;
+          float shadow=1.-smoothstep(.014,.053,abs(pass));
+          shadow*=smoothstep(.18,.65,1.-fract(pane.y*.36))*.78;
+          curtain*=1.-shadow*step(.36,room);
+          light*=mix(.045,curtain,occupied);
           totalEmissiveRadiance+=mix(vec3(.037,.065,.083),vec3(.48,.72,.94),skyMask)*(.34+.7*rim)*(1.-light*.93);
           totalEmissiveRadiance+=vTint3*vKit.y*(.012+light*(.14+.76*smoothstep(.17,.86,room)))*(.86+.14*sin(vPos3.y*5.));
         }else if(vKit.y>0.){
@@ -180,14 +192,14 @@ export function house(b,o={}){
     if(!plank)for(const s of [-1,1]){b.beam([-W/2+.15,y+.2,s*(D/2-.05)],[-W/2+W/nx-.1,y+h-.25,s*(D/2-.05)],.13,{c:dark});b.beam([W/2-.15,y+.2,s*(D/2-.05)],[W/2-W/nx+.1,y+h-.25,s*(D/2-.05)],.13,{c:dark});b.beam([s*(W/2-.05),y+.2,-D/2+.15],[s*(W/2-.05),y+h-.25,-D/2+D/nz],.13,{c:dark})}
     const dn=f?-1:Math.floor(nx/2)
     for(let i=0;i<nx;i++){const x=-W/2+W*(i+.5)/nx
-      if(i===dn){if(!o.open)doorAt(b,x,y,D/2-.08,0,{c:trim});lamp(b,x+1.0,y+2.2,D/2+.22,lamps);b.beam([x+1,y+2.45,D/2],[x+1,y+2.45,D/2+.3],.05,{c:dark})}
+      if(i===dn){b.door={x,wall:D/2,rise:stilt,z:D/2+(stilt?1+y0*1.35:.62)};if(!o.open)doorAt(b,x,y,D/2-.08,0,{c:trim});lamp(b,x+1.0,y+2.2,D/2+.22,lamps);b.beam([x+1,y+2.45,D/2],[x+1,y+2.45,D/2+.3],.05,{c:dark})}
       else windowAt(b,x,y+.95,D/2-.07,0,min(1,W/nx-.75),1.05,{shutter:trim,box:b.r()<.5})
       if(b.r()<.75)windowAt(b,x,y+.95,-D/2+.07,PI,.85,1,{lit:b.r()<.6})}
     for(let j=0;j<nz;j++)if(b.r()<.6)for(const s of [-1,1])windowAt(b,s*(W/2-.07),y+.95,-D/2+D*(j+.5)/nz,s*PI/2,.8,1,{lit:b.r()<.6,shutter:b.r()<.4?trim:0})
     if(f&&o.balcony!==false){ // a balcony that doubles as a climbing route
       const bw=W*.62,by=y-.02;b.box(0,by,D/2+.62,bw,.12,1.3,{l:L.plank,c:wood,g:'z'});rail(b,[-bw/2,D/2+1.22],[bw/2,D/2+1.22],by+.1);rail(b,[-bw/2,D/2+.05],[-bw/2,D/2+1.22],by+.1);rail(b,[bw/2,D/2+.05],[bw/2,D/2+1.22],by+.1)
       for(const s of [-1,1])b.beam([s*bw*.42,by-1,D/2-.4],[s*bw*.42,by,D/2+1.1],.13,{c:dark});solids.push({x:0,z:D/2+.62,w:bw/2,d:.65,top:by+.12,bottom:by-.15})
-      if(b.r()<.7)b.cloth([-bw*.3,by+.98,D/2+1.3],[bw*.1,by+.98,D/2+1.3],[bw*.1,by+.1,D/2+1.36],[-bw*.3,by+.1,D/2+1.36],.03,{c:b.pick(cloths),n:4,m:3})}
+      if(b.r()<.7)b.cloth([-bw*.3,by+.98,D/2+1.3],[bw*.1,by+.98,D/2+1.3],[bw*.1,by+.1,D/2+1.36],[-bw*.3,by+.1,D/2+1.36],.03,{c:b.pick(cloths),n:4,m:6,flutter:1})}
     y+=h}
   const over=o.over??.7,rk=o.roof||(style==='plank'||style==='stone'?'thatch':'shingle')
   gableFill(b,W,D,y,rise,{l:style==='plaster'?L.earth:L.plank,c:style==='plaster'?tone:light,v:.5});for(const e of [-1,1]){b.box(e*(W/2-.05),y,0,.16,rise*.94,.17,{l:L.beam,c:dark});windowAt(b,e*(W/2-.06),y+rise*.2,.0,e*PI/2,.7,.7,{lit:true})}
@@ -219,13 +231,13 @@ export function stall(b,o={}){
   for(const x of [-1,1])for(const z of [-1,1])b.cyl(x*(w/2-.08),-.5,z*(d/2-.08),.065,.055,(z>0?2.35:2.85)+.5,{l:L.bark,c:wood,n:6})
   b.box(0,.86,d/2-.35,w,.07,.75,{l:L.plank,c:light,g:'x'});for(let i=0;i<round(w/.25);i++)b.box(-w/2+.125+i*w/round(w/.25),0,d/2-.02,.235,.86,.035,{l:L.plank,c:i%2?wood:light});for(const s of [-1,1])b.box(s*w/2,0,d/2-.35,.05,.86,.7,{l:L.plank,c:wood})
   b.cloth([-w/2-.25,2.9,-d/2-.1],[w/2+.25,2.9,-d/2-.1],[w/2+.25,2.32,d/2+.45],[-w/2-.25,2.32,d/2+.45],.1,{c,stripe:o.c2||0xe9dcc0,n:14,m:5})
-  for(let i=0;i<14;i++){const k=(w+.5)/14,x=-w/2-.25+k*i;b.cloth([x,2.34,d/2+.45],[x+k,2.34,d/2+.45],[x+k*.72,2.06,d/2+.47],[x+k*.28,2.06,d/2+.47],0,{c:Math.floor(i/2)%2?o.c2||0xe9dcc0:c,n:1,m:1,wave:0})}
+  for(let i=0;i<14;i++){const k=(w+.5)/14,x=-w/2-.25+k*i;b.cloth([x,2.34,d/2+.45],[x+k,2.34,d/2+.45],[x+k*.72,2.06,d/2+.47],[x+k*.28,2.06,d/2+.47],0,{c:Math.floor(i/2)%2?o.c2||0xe9dcc0:c,n:1,m:3,wave:0,flutter:1})}
   goods(b,o.kind||'fruit',w,.93,d/2-.36);lamp(b,w/2-.3,2.05,d/2-.1,lamps,.25)
   crate(b,-w/2-.55,0,.4,.62,b.r(-.4,.4),b.pick(['fruit','veg','shroom','ore']));sack(b,w/2+.45,0,.5,.27);if(b.r()<.6)barrel(b,w/2+.5,0,-.3,.8)
   solids.push({x:0,z:d/2-.35,w:w/2,d:.42,top:.93},{x:0,z:0,w:w/2+.2,d:d/2+.2,top:2.6,bottom:2.35});return {solids,lamps,w:w+1.5,d:3}}
 export function post(b,x,z,h,lamps,c){b.cyl(x,-.6,z,.11,.08,h+.6,{l:L.bark,c:wood,n:7,wob:.05});b.beam([x,h-.2,z],[x+.75,h-.05,z],.08,{c:dark});lamp(b,x+.66,h-.55,z,lamps,.3);if(c){b.cloth([x,h-.35,z+.02],[x,h-.35,z+.02+.01],[x-.02,h-1.9,z+.02],[x-.55,h-1.8,z+.02],0,{c,n:2,m:4})}}
 export function garland(b,p,q,lamps,o={}){const n=round(hypot(q[0]-p[0],q[2]-p[2])/.75),P=t=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t-(o.sag||1.4)*4*t*(1-t),p[2]+(q[2]-p[2])*t],a=atan2(q[0]-p[0],q[2]-p[2])
-  for(let i=0;i<n;i++){const s=P(i/n),e=P((i+1)/n),m=P((i+.5)/n);b.beam(s,e,.018,{c:0x4a3a28,flat:1,l:L.cloth});if(i%3===1)b.ball(m[0],m[1]-.12,m[2],.085,{l:L.cloth,c:b.pick([0xffa040,0xff7a3a,0xffc860]),glow:7,n:6,m:5});else{const c=cloths[i%8],dx=sin(a)*.17,dz=cos(a)*.17;b.cloth([m[0]-dx,m[1],m[2]-dz],[m[0]+dx,m[1],m[2]+dz],[m[0]+.01,m[1]-.42,m[2]+.01],[m[0],m[1]-.42,m[2]],0,{c,n:1,m:1,wave:0})}}}
+  for(let i=0;i<n;i++){const s=P(i/n),e=P((i+1)/n),m=P((i+.5)/n);b.beam(s,e,.018,{c:0x4a3a28,flat:1,l:L.cloth});if(i%3===1)b.ball(m[0],m[1]-.12,m[2],.085,{l:L.cloth,c:b.pick([0xffa040,0xff7a3a,0xffc860]),glow:7,n:6,m:5});else{const c=cloths[i%8],dx=sin(a)*.17,dz=cos(a)*.17;b.cloth([m[0]-dx,m[1],m[2]-dz],[m[0]+dx,m[1],m[2]+dz],[m[0]+.01,m[1]-.42,m[2]+.01],[m[0],m[1]-.42,m[2]],0,{c,n:1,m:3,wave:0,flutter:1})}}}
 // A plank bridge from p to q at deck heights y0 and y1, arched by lift.
 export function bridge(b,p,q,y0,y1,w,solids,lamps,o={}){
   const l=hypot(q[0]-p[0],q[1]-p[1]),a=atan2(q[0]-p[0],q[1]-p[1]),n=ceil(l/.42),lift=o.lift||0,Y=t=>y0+(y1-y0)*t+lift*4*t*(1-t)

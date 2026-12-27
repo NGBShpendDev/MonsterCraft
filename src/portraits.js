@@ -1,6 +1,7 @@
 // Beast and townsfolk portraits for the menus: a small second renderer that draws the real
 // models, once for a card or every frame for the beast on show.
 import * as T from 'three'
+import {skyModel} from './sky-rig.js'
 import {prepareBeast,bindBeast,animateBeast} from './beast-motion.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {fit,model,load} from '../ape/scene.js'
@@ -17,8 +18,8 @@ export function createPortraits(G){
   // A resident is rendered on demand, then released.
   async function resident(n){const f=await G.folk?.crowd.figure(n);if(!f)return null;const g=new T.Group(),k=1.62/f.h;g.add(f.mesh);g.scale.setScalar(k);g.userData={h:1.62,b:f,off:f.off};return g}
   function body(kind,tint=0){if(kind.startsWith('mb-'))return resident(+kind.slice(3));const id=kind+':'+tint;if(!bodies.has(id))bodies.set(id,(async()=>{
-    const s=species[kind],raw=await model(s.model||kind);if(s.rig)raw.animations=await cloneClips(s.rig,raw);prepareBeast(raw,kind);const b=fit(raw,1,0),tone=tints[tint]?.c;raw.traverse(o=>{if(o.isMesh){o.material=o.material.clone();if(tone){const c=o.material.color;c.setRGB(c.r*tone[0],c.g*tone[1],c.b*tone[2])}}})
-    b.animate?.('idle',.6);b.updateMatrixWorld(true);const box=new T.Box3().setFromObject(b,true),size=box.getSize(new T.Vector3()),mid=box.getCenter(new T.Vector3()),g=new T.Group();g.add(b);b.position.set(-mid.x,-box.min.y,-mid.z);const k=1.7/max(size.y*1.05,Math.hypot(size.x,size.z)*.86);g.scale.setScalar(k);const actor={id:1,kind,s,h:1,body:b,pos:new T.Vector3(),yaw:0,speed:0}
+    const s=species[kind],raw=s.sky?await skyModel(kind):await model(s.model||kind);if(s.rig)raw.animations=await cloneClips(s.rig,raw);prepareBeast(raw,kind);const b=fit(raw,1,0),tone=tints[tint]?.c;raw.traverse(o=>{if(o.isMesh){o.material=o.material.clone();if(tone){const c=o.material.color;c.setRGB(c.r*tone[0],c.g*tone[1],c.b*tone[2])}}})
+    b.animate?.('idle',.6);b.updateMatrixWorld(true);const box=new T.Box3().setFromObject(b,true),size=box.getSize(new T.Vector3()),mid=box.getCenter(new T.Vector3()),g=new T.Group();g.add(b);b.position.set(-mid.x,-box.min.y,-mid.z);const k=s.sky?2.56/max(size.x,size.z):1.7/max(size.y*1.05,Math.hypot(size.x,size.z)*.86);g.scale.setScalar(k);const actor={id:1,kind,s,h:1,body:b,pos:new T.Vector3(),yaw:0,speed:0}
     bindBeast(actor)
     g.userData={h:size.y*k,b,actor,origin:b.position.clone()}
     return g})());return bodies.get(id)}
@@ -92,5 +93,5 @@ export function createPortraits(G){
     turn(d){live.yaw+=d;live.spin=0;live.held=2.5},cheer(){live.act=1.5},
     tick(dt,canvas){const id=canvas.dataset.live;if(live.wait>G.t&&live.miss===id)return;live.miss=id;if(live.id!==id){live.g?.userData.off?.();live.id=id;live.g=null;canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);live.yaw=.6;live.act=0;if(!R)setup();const [k,t]=id.split(':');body(k,+t).then(g=>{if(live.id===id&&g)live.g=g;else{g?.userData.off?.();if(live.id===id){live.id='';live.wait=G.t+4}}}).catch(e=>console.error('portrait',id,e))}
       const g=live.g;if(!g)return;live.held=max(0,(live.held||0)-dt);if(!live.held){if(g.userData.off){live.sway=(live.sway||0)+dt;live.yaw+=(.3+Math.sin(live.sway*.5)*.55-live.yaw)*Math.min(1,dt*2)}else live.yaw+=dt*.22}live.act=max(0,live.act-dt);posePreview(g,canvas.dataset.motion,dt);const q=Math.min(2,devicePixelRatio||1),w=Math.round(canvas.clientWidth*q),h=Math.round(canvas.clientHeight*q);if(w<8||h<8)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-      const tall=h>q*300,actor=g.userData.actor,fly=actor?.motion?.air||0;render(g,w,h,live.yaw,actor?(tall?.755:.82)*(1-.33*fly):(tall?.86:1),actor?(tall?.08:-.13)+fly*.21:(tall?.2:0));const c=canvas.getContext('2d');c.clearRect(0,0,w,h);c.drawImage(R.domElement,0,0)}}
+      const tall=h>q*300,actor=g.userData.actor,fly=actor?.motion?.air||0;render(g,w,h,live.yaw,actor?.s.sky?(tall?.84:.85):actor?(tall?.755:.82)*(1-.33*fly):(tall?.86:1),actor?.s.sky?(tall?-.06:-.075)+fly*.045:actor?(tall?.08:-.13)+fly*.21:(tall?.2:0));const c=canvas.getContext('2d');c.clearRect(0,0,w,h);c.drawImage(R.domElement,0,0)}}
 }

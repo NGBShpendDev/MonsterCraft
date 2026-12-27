@@ -128,6 +128,19 @@ function leaf(b, x, y, z, a, len, rise, c, wide = 0.32) {
   b.x.push(k, k + 1, k + 2, k, k + 2, k + 3, k + 2, k + 1, k, k + 3, k + 2, k)
 }
 
+// Cascading racemes at the new gates and on second-storey balconies.
+export function wisteria(b,x,y,z,width){
+  if(b.lite)return
+  for(let i=0;i<width*4;i++){
+    const u=x-width/2+i*.25,v=z+b.r(-.12,.12),n=4+Math.floor(b.r(0,11))
+    b.beam([u,y,v],[u+.045,y-n*.068,v+.055],.019,{...timber,flat:true})
+    for(let j=0;j<n;j++){
+      const a=i+j*2.4,len=.25-j/n*.17
+      leaf(b,u,y-j*.068,v,a,len,-len*.47,b.pick([0x557329,0x638d47,0x96b351]),.44)
+      if(j>n*.4)for(let k=0;k<3;k++)leaf(b,u,y-j*.068,v+.08,a+k*2.09,len*.83,-.13,b.pick([0xa776cc,0xd698d4,0xe5c2ec]),.59)
+    }
+  }
+}
 function shadeTree(b, pink) {
   const colors = pink
     ? [0xc74d79, 0xff98ab, 0xffe3cf, 0xed8892, 0xffc6bc]
@@ -274,6 +287,7 @@ export function buildWaterfront({ G, type, put, spots, stations, smokes, lamps }
           sign: true,
           smoke
         })
+        wisteria(b,0,4.25,4.53,4.75)
         return { ...h, smoke }
       },
       { seed: 736 + i, lod: 72 }

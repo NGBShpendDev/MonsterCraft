@@ -2,6 +2,7 @@
 import * as T from 'three'
 import {sky,skyGLSL,noiseGLSL} from './gfx.js'
 import {heightGLSL,land} from './terrain.js'
+import {wakes} from './harbor.js'
 import {half,size} from './layout.js'
 export async function createWater(gfx){
   const rings=64,seg=96,pos=[],idx=[]
@@ -10,10 +11,10 @@ export async function createWater(gfx){
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(idx)
   const nm=await new T.TextureLoader().loadAsync('./textures/water_n.webp');nm.wrapS=nm.wrapT=T.RepeatWrapping;nm.anisotropy=8
   const ripples=Array.from({length:10},()=>new T.Vector4(0,0,-99,0))
-  const u={...sky,...land,...gfx.view,normals:{value:nm},scene:{value:gfx.main.texture},depth:{value:gfx.main.depthTexture},shadow:{value:null},shadowM:{value:new T.Matrix4()},ripples:{value:ripples},rain:{value:0},proj:{value:gfx.camera.projectionMatrix},viewM:{value:gfx.camera.matrixWorldInverse},sunPower:{value:1},res:{value:new T.Vector2()}}
+  const u={...sky,...land,wakes,...gfx.view,normals:{value:nm},scene:{value:gfx.main.texture},depth:{value:gfx.main.depthTexture},shadow:{value:null},shadowM:{value:new T.Matrix4()},ripples:{value:ripples},rain:{value:0},proj:{value:gfx.camera.projectionMatrix},viewM:{value:gfx.camera.matrixWorldInverse},sunPower:{value:1},res:{value:new T.Vector2()}}
   const mat=new T.ShaderMaterial({uniforms:u,side:T.DoubleSide,vertexShader:'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader:skyGLSL+noiseGLSL+heightGLSL+`
-    varying vec3 w;uniform sampler2D normals,scene,depth,maskMap;uniform highp sampler2DShadow shadow;uniform mat4 shadowM,proj,viewM;uniform vec3 camPos;uniform float cameraNear,cameraFar,time,rain,sunPower;uniform vec4 ripples[10];uniform vec2 res;
+    uniform vec4 wakes[4];varying vec3 w;uniform sampler2D normals,scene,depth,maskMap;uniform highp sampler2DShadow shadow;uniform mat4 shadowM,proj,viewM;uniform vec3 camPos;uniform float cameraNear,cameraFar,time,rain,sunPower;uniform vec4 ripples[10];uniform vec2 res;
     float metres(float d){return cameraNear*cameraFar/(cameraFar-d*(cameraFar-cameraNear));}
     vec2 tapN(vec2 p){return texture2D(normals,p).xy*2.-1.;}
     void main(){
@@ -24,6 +25,19 @@ export async function createWater(gfx){
       vec2 n=(tapN(w.xz*.085+flow)+tapN(w.xz*.21-flow.yx*1.7)*.8+tapN(w.xz*.63+flow*2.6)*.5)*amp*.42;
       for(int i=0;i<10;i++){vec4 r=ripples[i];float age=time-r.z;if(age<0.||age>2.6)continue;vec2 d=w.xz-r.xy;float l=length(d)+1e-3,f=age*1.9,k=exp(-pow((l-f)*2.6,2.))*exp(-age*1.7)*r.w;n+=d/l*sin((l-f)*13.)*k*.42;}
       if(rain>.02&&dist<34.){vec2 g=w.xz*2.7;for(int k=0;k<2;k++){vec2 id=floor(g);float h=hash12(id+float(k)*17.),t=fract(time*1.3+h*9.);vec2 d=fract(g)-.5-.3*(vec2(hash12(id+3.),hash12(id+8.))-.5);float l=length(d)+1e-3;n+=d/l*sin((l-t*.5)*42.)*smoothstep(.09,0.,abs(l-t*.5))*(1.-t)*step(h,rain)*.5;g=g*1.31+5.2;}}
+      float wake=0.;
+      if(abs(length(w.xz)-137.)<18.){
+        for(int j=0;j<4;j++){
+          vec4 boat=wakes[j];vec2 delta=w.xz-boat.xy;
+          vec2 side=vec2(boat.w,-boat.z);
+          float aft=-dot(delta,boat.zw),beam=dot(delta,side);
+          if(aft< -3.||aft>16.||abs(beam)>7.)continue;
+          float wave=abs(beam)-.34*(aft+3.2);
+          float strength=(1.-smoothstep(3.,16.,aft))*exp(-abs(wave)*2.4);
+          n+=side*(.17*sign(beam)*sin(wave*10.)*strength);
+          wake+=strength*(.55+.4*vnoise(w.xz*8.+time*1.7));
+        }
+      }
       vec3 N=normalize(vec3(n.x,1.,n.y));
       // Duckweed gathers in still, shallow bays.
       vec2 wp=w.xz+n*.12;float still=(1.-open)*(1.-sea)*texture2D(maskMap,(w.xz+${half.toFixed(1)})/${size.toFixed(1)}).g;
@@ -42,13 +56,30 @@ export async function createWater(gfx){
       float day=clamp(sunPower/5.4,0.,1.2);
       vec3 amb=mix(horizon,zenith,.5)*(.55+.45*day);
       float canal=1.-smoothstep(109.,142.,length(w.xz));
-      cover*=1.-canal*.95;
+      canal=max(canal,1.-smoothstep(138.,158.,length(w.xz)));cover*=1.-canal*.95;
       vec3 absorb=mix(vec3(.95,.62,.92),vec3(.62,.30,.27),max(open*.6,sea));
       vec3 murk=mix(vec3(.040,.052,.020),vec3(.012,.050,.052),max(open*.55,sea))*(amb*1.5+sunTint*lit*.34*day);
       absorb=mix(absorb,vec3(1.06,.43,.39),canal);
       murk=mix(murk,vec3(.009,.057,.063)*(amb*1.42+sunTint*lit*.35*day),canal);
       vec3 col;
-      if(under){col=mix(bedC,skyBase(refract(V,-N,1.33)+vec3(0.,.001,0.))*.6,.5);gl_FragColor=vec4(col,1.);return;}
+      if(under){
+        // Above the critical angle the underside reflects the bed. The
+        // refracted sky is only visible through the moving window overhead.
+        vec3 exitRay=refract(V,-N,1.33);
+        float windowLight=smoothstep(.62,.78,dot(V,N));
+        vec3 canopy=skyBase(normalize(exitRay+vec3(0.,.001,0.)));
+        vec3 reflection=mix(bedC*vec3(.22,.42,.42),vec3(.015,.07,.056),.53);
+        col=mix(reflection,canopy*vec3(.46,.71,.62),windowLight);
+        gl_FragColor=vec4(col,1.);return;
+      }
+      // Refracted caustics move over submerged stone and sand, fading in deep water.
+      if(path<7. && day>.03 && lit>.01){
+        vec2 floorUV=(w.xz+V.xz*path*.61+N.xz*.19)*3.74;
+        vec2 flow=sin(floorUV.yx*1.7+time*.83)+.46*sin(floorUV*.93-time*.56);
+        vec2 net=sin(floorUV+flow*.79);
+        float web=1.-smoothstep(.025,.22,abs(net.x+net.y));
+        bedC+=vec3(.081,.202,.171)*web*day*lit*(1.-cover)*smoothstep(.12,.64,path)*(1.-smoothstep(2.5,7.,path));
+      }
       vec3 tr=exp(-absorb*path*1.15);col=bedC*tr+murk*(1.-tr);
       // Reflection: march the depth buffer, then fall back to sky and tree line.
       vec3 R=reflect(V,normalize(mix(vec3(0.,1.,0.),N,mix(1.,.45,smoothstep(8.,60.,dist)))));R.y=max(R.y,.015);R=normalize(R);
@@ -61,6 +92,7 @@ export async function createWater(gfx){
       col=mix(col,rs,mix(fres,.16+.84*fres,canal)*(1.-cover*.93));
       vec3 H=normalize(sunDir-V);float sp=pow(max(0.,dot(N,H)),mix(420.,140.,open));col+=sunTint*sp*sunPower*3.2*lit*(1.-cover)*step(0.,sunDir.y);
       if(cover>.003){vec3 wc=mix(vec3(.045,.078,.016),vec3(.085,.115,.028),lh)*mix(.55,1.2,vfbm(w.xz*.6));vec3 wl=wc*(amb*2.1+sunTint*lit*sunPower*.36*max(.15,sunDir.y+.2));col=mix(col,wl,cover*.94);}
+      col=mix(col,(amb+sunTint*lit*.38*day)*.76,clamp(wake,0.,.82));
       float foam=smoothstep(.16,.0,path)*(.35+.65*sea);foam*=smoothstep(.35,.75,vnoise(w.xz*5.+time*.3)+.25);col=mix(col,(amb*.9+sunTint*lit*.4*day)*.55,foam*.45);
       gl_FragColor=vec4(col,1.);
     }`})

@@ -49,7 +49,7 @@ export function trailPage({G,view,chapter,count,data,lights,routes,rank,medals,k
     </div>
     <dl><dt>Chapters</dt><dd>${data.chapter} / ${count}</dd><dt>Wandering lights</dt><dd>${lit} / 8</dd>
     <dt>Settlements</dt><dd>${known().length} / 6</dd><dt>Runs finished</dt><dd>${Object.keys(data.best).length} / 3</dd></dl>
-    <div class="trail-actions"><button data-do="page" data-v="map">World map</button>
+    <div class="trail-actions"><button data-do="page" data-v="map">World map</button><button data-do="page" data-v="river">River log</button>
     ${button('radar',0,'Minimap · '+(G.save.settings.radar===false?'Off':'On'),'aria-pressed="'+(G.save.settings.radar!==false)+'"')}</div>
     </aside>
     <section><nav>${tabs.map(([v,n])=>button('section',v,n,v===view?'aria-current="page" class="on"':'')).join('')}</nav>

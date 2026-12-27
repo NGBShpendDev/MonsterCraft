@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {skies} from './sky.js'
+import {createRiver} from './river-log.js'
 import {createTrails} from './trails.js'
 import {createGraphics} from './gfx.js'
 import {loadWorld,height} from './world.js'
@@ -65,7 +67,7 @@ G.saveNow=()=>{
 }
 addEventListener('pagehide',()=>G.saveNow());document.addEventListener('visibilitychange',()=>document.hidden&&G.saveNow())
 G.leave=()=>{
-  G.saveNow();G.playing=false;G.net.leave()
+  G.rooms?.leave();G.saveNow();G.playing=false;G.net.leave()
   const url=new URL(location.href)
   url.searchParams.delete('join');url.searchParams.delete('solo')
   if(url.href===location.href)location.reload();else location.replace(url)
@@ -85,8 +87,8 @@ async function boot(){
   G.glow=(color,size=1)=>{const o=new T.Sprite(new T.SpriteMaterial({map:halo,color:new T.Color(color).multiplyScalar(1.6),blending:T.AdditiveBlending,depthWrite:false,transparent:true}));o.scale.setScalar(size);return o}
   G.fx.dust??=(at,n=8)=>G.fx.emit(at,0x9a8a68,1.2,n)
   step(72,'Waking the beasts');createBuild(G,s);G.beastsys=createBeasts(G);G.foes=()=>{const l=G.beasts.filter(m=>!m.dead);if(G.world?.pvp&&!settlementAt(G.p.x,G.p.z,0))for(const p of G.net.peers.values())if(!p.dead&&!settlementAt(p.pos.x,p.pos.z,0))l.push(p);return l}
-  G.actors=()=>{const l=[];for(const m of G.beasts)if(!m.dead)l.push({pos:m.pos,solid:m.solid??m.r*.8,h:m.h});for(const p of G.net.peers.values())if(!p.dead)l.push(p);for(const e of G.pets.out)if(!e.fallen&&!e.mounted&&e.order==='stay')l.push({pos:e.pos,solid:e.r*.45,h:e.h});for(const n of G.folk.named)l.push({pos:n.pos,solid:.45,h:n.h});for(const n of G.folk.people)if((n.d??0)<12&&Math.abs(n.x-G.p.x)<4&&Math.abs(n.z-G.p.z)<4)l.push({pos:n,solid:.32,h:1.75});return l}
-  createGrowth(G);createPets(G);G.survival=createSurvival(G);await createCombat(G);G.trails=createTrails(G)
+  G.actors=()=>{const l=[];for(const m of G.beasts)if(!m.dead)l.push({pos:m.pos,solid:m.solid??m.r*.8,h:m.h});for(const p of G.net.peers.values())if(!p.dead)l.push(p);for(const e of G.pets.out)if(!e.fallen&&!e.mounted&&e.order==='stay')l.push({pos:e.pos,solid:e.r*.45,h:e.h});for(const n of G.folk.named)l.push({pos:n.pos,solid:.45,h:n.h});for(const n of G.folk.people)if(!n.asleep&&(n.d??0)<12&&Math.abs(n.x-G.p.x)<4&&Math.abs(n.z-G.p.z)<4)l.push({pos:n,solid:.32,h:1.75});return l}
+  createGrowth(G);createPets(G);G.survival=createSurvival(G);await createCombat(G);G.trails=createTrails(G);G.river=createRiver(G)
   step(86,'Calling the crowd');G.folk=await createFolk(G);G.ambience=createAmbience(G);G.settings();step(100,'Ready')
 }
 G.play=async({fresh:again,code,create,pvp}={})=>{
@@ -108,7 +110,9 @@ G.play=async({fresh:again,code,create,pvp}={})=>{
   const p=s.pos||s.spawn
   // Peer IDs increase as people leave and rejoin. Keep first spawns together.
   if(q.has('lanternrest')&&q.has('clean')&&!G.net.code){
-    G.player.reset(0,30.5,.32)
+    if(q.has('interior'))G.rooms.visit()
+    else if(q.has('wharf'))G.player.reset(-26,121,Math.PI,1.8)
+    else G.player.reset(0,30.5,.32)
     G.world.clock=.395
   }else if(!p)G.player.reset(start.x+G.net.peers.size*1.6,start.z,start.yaw)
   else G.player.reset(p.x,p.z,p.yaw||0,p.y)
@@ -142,10 +146,11 @@ G.tick=dt=>{
     I.end();return
   }
   G.t+=dt
-  const live=!G.ui.modal&&!G.talking&&!G.player.dead
+  const live=!G.rooms.active&&!G.ui.modal&&!G.talking&&!G.player.dead
   if(live&&!G.player.mount)G.build.tick(dt,I);if(live&&!G.build.active){if(G.player.mount)G.pets.rideInput(I);else G.combat.input(I)}
   let d=dt;if(freeze>0){freeze-=dt;d=dt*.06}
-  G.player.tick(d,G.t);G.combat.tick(d);G.beastsys.tick(d);G.pets.tick(d,I);G.fx.tick(d);freeze=max(freeze,G.combat.freeze());G.survival.tick(dt,I);G.trails.tick(dt);G.net.tick(dt)
+  if(G.rooms.active)G.rooms.tick(dt,I);else G.player.tick(d,G.t)
+  G.combat.tick(d);G.beastsys.tick(d);G.pets.tick(d,I);G.fx.tick(d);freeze=max(freeze,G.combat.freeze());G.survival.tick(dt,I);G.trails.tick(dt);G.river.tick(dt,I);G.net.tick(dt)
   dangerT-=dt;if(dangerT<=0){dangerT=.4;let k=0;for(const m of G.beasts)if(!m.dead&&(m.state==='chase'||m.act)&&hypot(m.pos.x-G.p.x,m.pos.z-G.p.z)<34)k=max(k,m.boss?2:1);G.danger=k}
   if(G.build.active!==G._ba){G._ba=G.build.active;G.hud.build()}
   if(dirty&&G.t>saveAt){saveAt=G.t+4;G.saveNow()}else if(G.t>saveAt+25){saveAt=G.t;G.saveNow()}
@@ -155,16 +160,22 @@ G.draw=dt=>{
   if(paused())dt=0
   const c=G.camera
   if(!G.playing&&!G.hold){orbit+=dt*.012;const r=74;c.position.set(Math.sin(orbit)*r,21,Math.cos(orbit)*r);c.lookAt(Math.sin(orbit+2.6)*30,7,Math.cos(orbit+2.6)*30);G.hero.root.visible=false}
-  const clock=G.world?.clock??.665;G.gfx.weather(clock,min(1,(G.rain||0)*1.15+.06),G.gloom||0,G.t,G.ambience?.flash()||0)
-  G.terrain.update(c.position);G.water.update(c.position,G.rain||0);G.flora.update(c.position,[G.p,...[...G.net.peers.values()].map(p=>p.pos)],.5,G.player.mount?.t.fly?G.hero.root.position:null);c.updateMatrixWorld();const at=G.playing?G.p:c.position;G.town.update(dt,c,at,G.gfx.state.night||0)
-  if(G.folk){const keep=G.p;if(!G.playing)G.p=c.position;G.folk.update(dt,c);G.p=keep}G.ambience?.tick(dt,G.t);G.gfx.render(dt,at)}
+  const shot=G.field?.shot
+  if(shot)G.field.frame()
+  const clock=shot?.clock>=0?shot.clock:G.world?.clock??.665;G.gfx.weather(clock,min(1,(G.rain||0)*1.15+.06),G.gloom||0,G.t,G.ambience?.flash()||0)
+  if(G.rooms?.active){G.folk.update(dt,c);G.rooms.draw(dt);return}
+  G.rooms?.outside();G.terrain.update(c.position);G.water.update(c.position,G.rain||0);G.flora.update(c.position,[G.p,...[...G.net.peers.values()].map(p=>p.pos)],.5,G.player.mount?.t.fly?G.hero.root.position:null);c.updateMatrixWorld();const at=G.playing?G.p:c.position;G.town.update(dt,c,at,G.gfx.state.night||0)
+  if(G.folk){const keep=G.p;if(!G.playing)G.p=c.position;G.folk.update(dt,c);G.p=keep}G.ambience?.tick(dt,G.t);G.gfx.render(dt,at,{underwater:c.position.y<-.05,exposure:shot?2**shot.exposure:1})}
 // ---- hooks for checking the game by hand
 G.run=(n,dt=1/60)=>{for(let i=0;i<n;i++)G.tick(dt);G.draw(dt)}
 G.view=(x,z,h,yaw,pitch)=>{G.hold=true;const c=G.camera;c.position.set(x,max(height(x,z),0)+h,z);c.rotation.set(pitch,yaw,0,'YXZ');for(let i=0;i<4;i++)G.draw(.4)}
 boot().then(async()=>{
   document.querySelector('#load')?.classList.add('done');if(q.has('solo')){await G.play({fresh:q.has('clean')});if(q.has('clean')){
     if(q.has('castle'))G.build.practice()
-    else if(q.has('stormwing')||q.has('taming'))await G.pets.practice(q.has('stormwing'))
+    else{
+      const flight=['stormwing',...Object.keys(skies)].find(k=>q.has(k))
+      if(flight||q.has('taming'))await G.pets.practice(flight)
+    }
   }
   G.ui.ready()}else G.ui.title();G.draw(.1);window.ready=true;if(q.has('hold'))return
   let l=performance.now();(function f(n){requestAnimationFrame(f);const ms=n-l,dt=min(.05,max(.001,ms/1000));l=n;G.tick(dt);G.draw(dt);if(G.save.settings.pace!==false&&!document.hidden)G.gfx.pace(ms)})(l)

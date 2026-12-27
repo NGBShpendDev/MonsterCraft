@@ -1,4 +1,5 @@
 // The map. North is -z. One metre per unit, water at y = 0.
+import {onWharf} from './boroughs.js'
 export const size=1536,half=size/2
 export const city={id:'city',name:'Lanternrest',x:0,z:0,r:122,y:1.7,blurb:'The market city'}
 export const villages=[
@@ -55,7 +56,8 @@ export function weights(x,z){
   return w
 }
 export function biomeAt(x,z){const w=weights(x,z);let k=0;for(let i=1;i<5;i++)if(w[i]>w[k])k=i;return k}
-export const settlementAt=(x,z,pad=0)=>settlements.find(s=>Math.hypot(x-s.x,z-s.z)<s.r+pad)
+export const oldSettlementAt=(x,z,pad=0)=>settlements.find(s=>Math.hypot(x-s.x,z-s.z)<s.r+pad)
+export const settlementAt=(x,z,pad=0)=>oldSettlementAt(x,z,pad)||(onWharf(x,z,pad)?city:undefined)
 export const denAt=(x,z,pad=0)=>dens.find(s=>Math.hypot(x-s.x,z-s.z)<s.r+pad)
 // Inside the city walls. Canal, bridges and streets share these numbers.
 export const plan={plaza:36,inner:[41,57],canal:[64,75],outer:[80,108],wall:116,spokes:6,gates:[Math.PI/2,0,-Math.PI/2,Math.PI]}

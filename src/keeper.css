@@ -99,3 +99,20 @@
 :is(#hud:has(#flight:not([hidden])) #reveal,#reveal:has(.tamedc)) :is(h2,.mast b,.medal b){font-size:17px}
 :is(#hud:has(#flight:not([hidden])) #reveal,#reveal:has(.tamedc)) p{font-size:12px}
 #ui:has(#flight:not([hidden])):has(#menu[hidden]) #toast{bottom:auto;top:12%;text-align:center}
+
+/* Leave a clear vertical corridor from the saddle to the end of the tail. */
+#hud #flight{
+  --flight:var(--accent,#9ee4ea);top:24px;right:22px;bottom:auto;left:auto;
+  transform:none;min-width:258px;border-top:2px solid var(--flight);border-radius:8px;
+  background:linear-gradient(117deg,#122522f5,#061918ed)
+}
+#hud #flight.tired{--flight:#ffd477}
+#flight .talents{margin-top:7px;letter-spacing:.2px;font-size:11px;color:#c1cfca;text-transform:capitalize}
+#flight .power{display:flex;align-items:center;gap:10px;margin:8px 0 3px;color:var(--flight);font-size:11px}
+#flight .power>i{flex:1;background:#eef3e625;height:4px;border-radius:3px;overflow:hidden}
+#flight .power>i>i{display:block;width:100%;height:100%;transform-origin:left;background:var(--flight)}
+#hud:has(#flight:not([hidden])) #track{top:152px}
+@media(max-width:990px){
+  #hud #flight{top:64px;right:12px;transform:scale(.88);transform-origin:top right}
+  #hud:has(#flight:not([hidden])) #track{top:178px}
+}

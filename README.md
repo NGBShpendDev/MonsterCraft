@@ -49,6 +49,8 @@ The host can press **E** at a war standard to start Castle Wars or at an ember b
 ## Out in the mire
 
 - Press **Shift + M** for the Field journal. Track chapters, find wandering lights, try a timed route or travel to a settlement you have visited.
+- Open the **River log** with **Shift + F** to check eight fish records, choose tackle or mark a dive site. Dive with **C**, use **Q** to locate a relic and hold **E** to recover it.
+- Save three equipment kits in the Pack and switch with **6**, **7** or **8** when safe. In solo play, **Shift + P** opens the photo controls.
 
 - Solo play pauses in menus and when you leave the window. Shared worlds keep running. Continuing restores your vitals, timed effects and world marker. Reopening after a death returns you home at the usual coin cost.
 - Press **M** to mark a town, home, nearby station or any point on the map. Follow the arrow and distance at the upper right. The dashed line shows the direct bearing, including across water.
@@ -65,7 +67,7 @@ The host can press **E** at a war standard to start Castle Wars or at an ember b
 - **Earn trust.** Throw Sweet Bait with **T** from within 19 m of a Moss Stag before approaching. Other beasts need their preferred bait and low health. Stand close, hold **E** during green, release at the bell and wait for green again. A well-timed release earns extra trust and two starting bond points, up to six. Three misses end the attempt.
 - **Look after your companions.** Open **O → Companions** to feed them, check bond and preview movement. Hold **E** nearby to pet one. **T** gives orders when you have no eligible bait target. **Y** calls your team or sends them home.
 - **Ride.** A rideable companion needs two hearts and a Mire Saddle. Press **U** nearby or choose **Ride now** in the stable. Land before dismounting with **U**.
-- **Fly.** On Stormwing, hold **Space** to climb and **W** to move forward. Release Space to glide. **F** extends the glide, **C** dives and **Shift** adds speed. Use the flight gauge to judge speed and height above the ground.
+- **Fly.** Hold **Space** to climb and **W** to move forward. Release Space to glide. **C** dives and **Shift** adds speed. **F** extends Stormwing’s glide or activates one of the [six new flight techniques](BEASTS.md#six-mounts-from-mudtopia). [Try the Fire Drake on SwampDock](https://www.theswampdock.com/mirewild/?solo&clean&wyvern) in a temporary world.
 
 [Practise taming a golden stag](http://127.0.0.1:4310/?solo&clean&taming) or [ride Stormwing](http://127.0.0.1:4310/?solo&clean&stormwing) with the local server running. Both links start temporary solo worlds and leave your saves alone. [Read the ten creature updates](BEASTS.md).
 
@@ -78,6 +80,8 @@ The host can press **E** at a war standard to start Castle Wars or at an ember b
 Press **M** and choose **Lanternrest** for the street map. Select a pier to mark it, then press **E** under the guild sign to collect its seal. Each character can earn 120 coins once by visiting all eight. Cooking fires, workbenches and herb planters line the waterfront. Trail guides can mark the nearest settlement.
 
 The map shows friends in blue and downed teammates in coral. Everyone in a shared world sees the same resident assignments, harvested planters and opened chests. Your seals travel with your ape.
+
+Visit the eight gate markets to pick up deliveries. Gold diamonds mark available jobs and blue diamonds show your next handoff. Walk up to a shop or home and press **E** to enter. Residents work, eat and sleep on a schedule. Trade at the counter during business hours or cook at the hearth.
 
 ## Townsfolk by number
 
@@ -115,10 +119,12 @@ node tools/test-castle-coop.mjs
 node tools/test-adventure.mjs
 node tools/test-motion.mjs
 node tools/test-keeper.mjs
+node tools/test-skies.mjs
 node tools/test-flight-coop.mjs
 node tools/test-trails.mjs
 node tools/test-interface.mjs
 node tools/test-skills-ui.mjs
+node --test tools/test-land.mjs
 ```
 
 ## Equipment artwork

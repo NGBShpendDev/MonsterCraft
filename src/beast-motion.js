@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {mountMotion,fitSeat} from './flight.js'
+import {poseSky} from './sky-motion.js'
+import {detailSkin,bindSky} from './sky-rig.js'
 import {rigGator} from './beast-rig.js'
 const {sin,cos,atan2,abs,min,max,PI}=Math,{damp,clamp,smoothstep,lerp}=T.MathUtils
 const rot=new T.Euler(),q=new T.Quaternion()
@@ -10,8 +12,10 @@ export function bindBeast(m){
   const b=m.body
   m.bones={}
   b.body.traverse(o=>{
+    if(m.s.sky&&o.isMesh)detailSkin(o,m.kind)
     if(o.isBone)m.bones[o.name]={b:o,base:o.quaternion.clone(),pos:o.position.clone()}
   })
+  if(m.s.sky)bindSky(m)
   m.anim={phase:0,time:(m.id%79)*.413,run:0,gaze:0,feed:0,wary:0,hit:0,fall:0,tilt:0,roll:0,previous:[]}
   if(m.t?.ride)fitSeat(m)
 }
@@ -145,7 +149,8 @@ export function animateBeast(m,dt,normal,focus,mood=-1){
   const attack=k?.a,anticipate=smoothstep(u,.03,.64)*(1-smoothstep(u,.64,.95))
   const strike=smoothstep(u,.63,1.03)*(1-smoothstep(u,1.03,1.55))
   const a=.8*strike-.38*anticipate
-  if(s.proc)groundGait(m,f,a)
+  if(s.sky)poseSky(m,f,dt,a,anticipate,strike,joint)
+  else if(s.proc)groundGait(m,f,a)
   else{
     const has=x=>b.clips.includes(x)
     let clip='idle',pace=1

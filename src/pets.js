@@ -2,6 +2,7 @@
 // by hand, and it is yours: it follows, fights, levels, learns and can be ridden.
 // Each player's client thinks for its own companions. Everyone else sees them.
 import * as T from 'three'
+import {skies,skyTames} from './sky.js'
 import {placeSeat,seatRider} from './flight.js'
 import {species,tints} from './beasts.js'
 import {height} from './world.js'
@@ -27,6 +28,7 @@ export const tames={
   imp:{diet:'spirit',role:'caster',mastery:5,scale:1,home:'Forest edges after dark',note:'Steals small shiny things. Mostly gives them back.'},
   golem:{diet:'spirit',role:'guardian',mastery:8,scale:.8,home:'Highland ruins',note:'It has been waiting a long time for new orders.'},
   gargoyle:{diet:'spirit',role:'caster',mastery:11,scale:.85,home:'Highland cliffs',note:'Wakes slowly. Never forgets.'},
+  ...skyTames,
   toad:{diet:'royal',role:'skirmisher',mastery:18,scale:.68,ride:7,seat:.80,swim:1,hp:420,dmg:.52,home:'Bloatback Hollow',note:'The Glutton eats from your hand now.'},
   gatorking:{diet:'royal',role:'striker',mastery:18,scale:.72,ride:7.8,seat:.60,swim:1,hp:480,dmg:.52,home:"The Gator King's Wallow",note:'A king may kneel once.'},
   spider:{diet:'royal',role:'skirmisher',mastery:18,scale:.66,ride:8.3,seat:.72,hp:400,dmg:.52,home:'Silkfall Hollow',note:'She weaves you into everything she makes.'},
@@ -84,10 +86,11 @@ export function createPets(G){
   // The boot path calls this only for an explicitly requested clean solo world.
   E.practice=async flight=>{
     const s=S()
-    P.reset(26,262,0)
+    if(flight==='ray')P.reset(-69,409,0)
+    else P.reset(26,262,0)
     G.world.clock=.365
     G.graceUntil=G.t+90
-    G.practice=flight?'stormwing':'taming'
+    G.practice=flight||'taming'
     if(!flight){
       s.bag['bait-sweet']=4
       const stag=B.spawn('stag',26,250.5,{yaw:PI-.55,tint:2})
@@ -96,7 +99,8 @@ export function createPets(G){
       return
     }
     s.bag.saddle=1
-    const q={id:'practice-heron',kind:'heron',name:'Kestrel',lvl:6,xp:0,bond:80,hp:1,trait:'swift',tint:0,sk:{},kills:0,day:1,down:0}
+    const kind=flight==='stormwing'?'heron':flight
+    const q={id:'practice-'+kind,kind,name:skies[kind]?.pet||'Kestrel',lvl:6,xp:0,bond:80,hp:1,trait:'swift',tint:0,sk:{},kills:0,day:1,down:0}
     s.pets.push(q);g.see(q.kind);E.call(q)
     const e=out.find(e=>e.q===q)
     await e.loaded
@@ -130,14 +134,15 @@ export function createPets(G){
   function hit(e,o,a,k=1){
     if(!usable(o))return 0
     const f=e.f;let n=a.dmg*f.pw*k*(.92+random()*.16);if(f.ambush&&!e.met?.has(o.id)){n*=f.ambush;(e.met??=new Set()).add(o.id)}if(f.scent&&o.hp<o.max*.4)n*=1+f.scent;if(f.fury)n*=1+f.fury
-    const st={pet:true,school:'beast',name:'',element:a.elem==='poison'?null:a.elem,weight:.35,crit:f.crit+(e.t.dmg?.04:0)};if(f.burn)st.burn=f.burn;if(f.slow)st.slow=f.slow;if(f.stun&&!o.boss)st.stun=f.stun;if(f.mark)st.mark=f.mark
+    const st={pet:true,school:'beast',name:'',element:a.elem==='poison'?null:a.elem,weight:.35,crit:f.crit+(e.t.dmg?.04:0)};if(f.burn||a.burn)st.burn=max(f.burn||0,a.burn||0);if(f.slow||a.slow)st.slow=max(f.slow||0,a.slow||0);if(f.stun&&!o.boss)st.stun=f.stun;if(f.mark)st.mark=f.mark
+    if(e.s.sky&&a.kb){st.petPush=a.kb;st.source=e.pos}
     const d=G.combat.damage(o,n,st);if(f.flurry&&random()<f.flurry)setTimeout(()=>usable(o)&&G.combat.damage(o,n*.8,st),140);if(f.drain&&!G.player.dead)G.heal(d*f.drain,true)
     if(f.splash)for(const q of G.foes())if(q!==o&&usable(q)&&gap(q.pos,o.pos)<3.4+(q.r||0))G.combat.damage(q,n*f.splash,{...st,burn:0});return d}
   E.missile=(e,o,a)=>hit(e,o,a)
   const usable=o=>o&&!o.dead&&!o.gone&&!o.pvp&&!o.ghost&&o.state!=='bait'&&o.state!=='calm'&&
     o!==T_.m&&!T_.flying.some(b=>b.m===o)&&o.kind!==S().tameTrail
   function attack(e,i,x,z,yaw,send=true){
-    const a=e.s.moves[i];if(!a)return;e.act={a,t:0,tx:x,tz:z,yaw,x0:e.pos.x,z0:e.pos.z,rate:1.2*(1+(e.f?.haste||0)*.4)};if(!e.mounted)e.yaw=yaw;e.state='attack';if(a.shape==='circle'&&!a.leap){e.act.tx=e.pos.x+sin(yaw)*(a.ahead||2);e.act.tz=e.pos.z+cos(yaw)*(a.ahead||2)}
+    const a=e.s.moves[i];if(!a)return;e.act={a,t:0,tx:x,tz:z,yaw,x0:e.pos.x,z0:e.pos.z,rate:1.2*(1+(e.f?.haste||0)*.4)};if(!e.mounted)e.yaw=yaw;e.state='attack';if(a.shape==='circle'&&!a.leap&&!a.targeted){e.act.tx=e.pos.x+sin(yaw)*(a.ahead||2);e.act.tz=e.pos.z+cos(yaw)*(a.ahead||2)}
     if(a.shape==='rain'){e.act.drops=[];for(let k=0;k<a.n;k++){const q=k*2.4,r=k?2+k%3:0;e.act.drops.push({x:x+sin(q)*r,z:z+cos(q)*r,at:a.wind+k*.09})}e.act.end=a.wind+a.n*.09+.5}
     if(send&&!e.ghost)G.net.send('act',{s:'pet',p:e.q.id,i,x:+x.toFixed(1),z:+z.toFixed(1),y:+yaw.toFixed(2)})}
   function acting(e,dt){
@@ -151,9 +156,19 @@ export function createPets(G){
     if(!e.mounted){if(a.leap){const q=clamp((k.t/a.wind-.42)/.58,0,1);if(k.t<a.wind&&q>0){e.pos.x=k.x0+(k.tx-k.x0)*q*.85;e.pos.z=k.z0+(k.tz-k.z0)*q*.85;e.lift=min(a.leap,2.4)*4*q*(1-q)}else e.lift=0}
       if(a.dash){const d=smoothstep(k.t,a.wind*.8,a.wind+.5),n=(d-(k.d||0))*min(a.dash,gap({x:k.x0,z:k.z0},{x:k.tx,z:k.tz}));k.d=d;e.pos.x+=sin(k.yaw)*n;e.pos.z+=cos(k.yaw)*n}}
     if(k.drops)for(const d of k.drops)if(!d.hit&&k.t>=d.at){d.hit=1;B.boom(a,d.x,d.z,a.reach*.7);if(!e.ghost)for(const o of G.foes())if(usable(o)&&hypot(o.pos.x-d.x,o.pos.z-d.z)<a.reach+o.r)hit(e,o,a,.6)}
-    if(!k.done&&k.t>=a.wind){k.done=true;if(a.shape==='bolt')B.shoot(e,a);else if(!k.drops){const reach=a.reach*(e.s.boss===0&&e.t.dmg?.8:1)+e.r*.4;let n=0
+    if(!k.done&&k.t>=a.wind){k.done=true
+      if(a.heal){
+        if(!e.ghost){
+          G.heal(22,true)
+          for(const friend of out)if(!friend.fallen&&friend.pos.distanceTo(e.pos)<12){
+            friend.hp=min(friend.max,friend.hp+friend.max*.18);keep(friend)
+          }
+        }
+        const at=e.pos.clone().setY(e.pos.y+e.h*.55)
+        G.fx.seal(at,0x6ffbaf,3);G.fx.emit(at,0x8bffc1,1.6,18)
+      }else if(a.shape==='bolt')B.shoot(e,a);else if(!k.drops){const reach=a.reach*(e.s.boss===0&&e.t.dmg?.8:1)+e.r*.4;let n=0
       const near=o=>{const R=(o.r||.5)*.9;if(a.shape==='circle')return hypot(o.pos.x-k.tx,o.pos.z-k.tz)<reach+R;const dx=o.pos.x-e.pos.x,dz=o.pos.z-e.pos.z,d=hypot(dx,dz);if(a.shape==='ring')return d<reach+R;if(d>reach+R)return false;return d<e.r+R||abs(wrapA(atan2(dx,dz)-k.yaw))<(a.shape==='line'?.5:(a.arc||1.3)/2+.25)}
-      if(!e.ghost)for(const o of G.foes())if(usable(o)&&near(o)&&abs(o.pos.y-e.pos.y)<5){hit(e,o,a);n++}
+      if(!e.ghost)for(const o of G.foes())if(usable(o)&&near(o)&&(a.targeted||abs(o.pos.y-e.pos.y)<5)){hit(e,o,a);n++}
       if(a.shape!=='cone'&&(e.t.dmg||a.elem))B.boom(a,a.shape==='circle'?k.tx:e.pos.x+sin(k.yaw)*min(3,reach*.6),a.shape==='circle'?k.tz:e.pos.z+cos(k.yaw)*min(3,reach*.6),2.2)}}
     if(k.t>=(k.end||a.end)){e.act=null;e.lift=0;e.state='chase';e.wait=(.28+random()*.36)/(1+(e.f?.haste||0))}}
   E.hurt=(e,n,o={})=>{
@@ -174,7 +189,7 @@ export function createPets(G){
     if(!usable(e.target))e.target=null
     const o=e.target
     if(o){const dx=o.pos.x-e.pos.x,dz=o.pos.z-e.pos.z,q=hypot(dx,dz)-o.r*.6,yaw=atan2(dx,dz);e.wait-=dt
-      if(e.wait<=0){const c=[];s.moves.forEach((a,i)=>{if(a.rage||a.shape==='summon'||a.shape==='blink'||(e.cds[a.id]||0)>G.t)return;const far=a.shape==='bolt'||a.shape==='rain'?a.range[1]:min(a.range[1],a.leap?a.range[1]:(a.reach||3)+e.r*.4);if(q>=a.range[0]-1.2&&q<=far)c.push(i)});if(c.length&&abs(wrapA(yaw-e.yaw))<.6){const i=c[floor(random()*c.length)],a=s.moves[i];e.cds[a.id]=G.t+(a.cd||1.1)*.8/(1+f.haste);attack(e,i,o.pos.x,o.pos.z,yaw);return}}
+      if(e.wait<=0){const c=[];s.moves.forEach((a,i)=>{if(a.heal||a.rage||a.shape==='summon'||a.shape==='blink'||(e.cds[a.id]||0)>G.t)return;const far=a.shape==='bolt'||a.shape==='rain'?a.range[1]:min(a.range[1],a.leap?a.range[1]:(a.reach||3)+e.r*.4);if(q>=a.range[0]-1.2&&q<=far)c.push(i)});if(c.length&&abs(wrapA(yaw-e.yaw))<.6){const i=c[floor(random()*c.length)],a=s.moves[i];e.cds[a.id]=G.t+(a.cd||1.1)*.8/(1+f.haste);attack(e,i,o.pos.x,o.pos.z,yaw);return}}
       const stop=s.keep&&!e.cramped?s.keep*.8:e.r*.8+.9;if(q>stop)go(o.pos.x,o.pos.z,f.run*1.1,8);else e.yaw+=clamp(wrapA(yaw-e.yaw),-dt*6,dt*6);e.stuck=0;return}
     if(e.order==='stay'){if(d>40)e.order='follow';else return}
     // walk at the keeper's shoulder
@@ -188,23 +203,30 @@ export function createPets(G){
     b.beam([side*.18,.04,.21],[side*.29,.265,.415],.03,{l:L.metal,c:0xc9a453})
     b.beam([side*.29,.265,.31],[side*.29,.265,.52],.047,{l:L.cloth,c:0x553424})
   }b.at(0,.0,.3,0,0,0,1,()=>{b.cyl(0,0,0,.05,.07,.2,{l:L.metal,c:0xd0a850,n:10});b.ball(0,.22,0,.08,{l:L.metal,c:0xe8c468,n:10,m:7})});for(const s of [-1,1]){b.beam([s*.34,-.04,.05],[s*.5,-.5,.1],.045,{l:L.cloth,c:0x5a3820});b.beam([s*.42,-.56,.1],[s*.58,-.56,.1],.05,{l:L.metal,c:0xd0a850})}return b.geometry()})()
+  // A raised pad leaves room for the rider's boots above the ray's fins.
+  const rayPad=new Builder(8)
+  rayPad.ball(0,-.31,0,.5,{l:L.cloth,c:0x643821,n:24,m:12,sy:.67,sz:1.17})
+  rayPad.ball(0,-.21,0,.47,{l:L.cloth,c:0x833329,n:24,m:12,sy:.42,sz:1.21})
+  const padG=rayPad.geometry()
   function tackUp(e){
     e.seated=true
     if(!e.t.ride)return
     e.tack=new T.Mesh(saddleG,G.kit)
+    if(e.kind==='ray')e.tack.add(new T.Mesh(padG,G.kit))
     e.tack.castShadow=true
     e.body.add(e.tack)
   }
   E.mountable=e=>e&&!e.fallen&&e.t.ride&&hearts(e.q)>=2&&G.count('saddle')>0
   const airborne=()=>P.mount?.t.fly&&P.falling
   const landFirst=()=>G.hud.toast("Land before leaving the saddle. Hold C to descend.")
+  E.resetFlight=e=>Object.assign(e,{side:0,hover:false,skim:false,ignite:false,vaultTime:0,charge:e.kind==='umbra'?1:0,updraft:false,slip:0,spring:0,braking:false})
   E.ride=preferred=>{
     if(P.mount)return airborne()?landFirst():E.dismount()
     const e=out.filter(e=>(!preferred||preferred===e.q)&&e.t.ride&&!e.fallen).sort((a,b)=>Number(E.mountable(b))-Number(E.mountable(a))||gap(a.pos,G.p)-gap(b.pos,G.p))[0]
     if(!e)return G.hud.toast(out.length?out[0].q.name+' cannot carry a rider':'No companion to ride');if(!G.count('saddle'))return G.hud.toast('You need a saddle. Make one at a workbench.');if(hearts(e.q)<2)return G.hud.toast(e.q.name+' does not trust you enough yet. Two hearts are needed.')
     if(gap(e.pos,G.p)>14)return G.hud.toast(e.q.name+' is too far away');if(P.busy()||G.combat.action||P.falling&&!P.swim.active||G.tame.m||G.tame.flying.length||G.build.active)return G.hud.toast("Finish what you are doing first")
     G.combat.cancel();G.combat.lock=null;P.sit=false;P.guarding=false;P.swim.reset();P.vault(true);G.p.set(e.pos.x,max(e.pos.y,height(e.pos.x,e.pos.z)),e.pos.z);G.velocity.set(0,0,0);P.travel.reset();P.dy=0;P.falling=false;e.act=null;e.lift=0;e.mounted=true;e.target=null;e.order='follow';P.mount=e;P.mountAt=G.t;sound('take');G.hud.school();G.hud.pets()}
-  E.dismount=()=>{const e=P.mount;if(!e)return;if(!P.dead)P.vault(false);P.mount=null;P.dismountAt=G.t;e.mounted=false;e.airborne=false;e.act=null;e.lift=0;const a=e.yaw+PI/2;G.p.x+=sin(a)*(e.r+.7);G.p.z+=cos(a)*(e.r+.7);if(!P.dead)P.launch(3);G.hud.school();G.hud.pets()}
+  E.dismount=()=>{const e=P.mount;if(!e)return;if(!P.dead)P.vault(false);P.mount=null;P.dismountAt=G.t;E.resetFlight(e);e.mounted=false;e.airborne=false;e.act=null;e.lift=0;const a=e.yaw+PI/2;G.p.x+=sin(a)*(e.r+.7);G.p.z+=cos(a)*(e.r+.7);if(!P.dead)P.launch(3);G.hud.school();G.hud.pets()}
   E.rideInput=I=>{const e=P.mount;if(I.hit('ride')||I.hit('build')||I.hit('low')&&!e.t.fly)return airborne()?landFirst():E.dismount();if(e.act)return;let i=I.hit('light')||I.down('light')&&!(e.wait>0)?0:-1;for(let k=1;k<=3;k++)if(I.hit('m'+k))i=k;const m=e.s.moves.filter(a=>!a.rage&&a.shape!=='summon'&&a.shape!=='blink')[i];if(!m)return;if(e.wait>0&&!i)return;if((e.cds[m.id]||0)>G.t)return
     const o=G.combat.lock||G.combat.soft,far=o&&gap(o.pos,e.pos)<(m.range[1]||6)+6,yaw=far?atan2(o.pos.x-e.pos.x,o.pos.z-e.pos.z):atan2(G.aim.x,G.aim.z),d=far?gap(o.pos,e.pos):min(8,m.range[1]);e.cds[m.id]=G.t+(m.cd||.9)/(1+e.f.haste);attack(e,e.s.moves.indexOf(m),e.pos.x+sin(yaw)*d,e.pos.z+cos(yaw)*d,yaw)}
   E.rideMoves=e=>e.s.moves.filter(a=>!a.rage&&a.shape!=='summon'&&a.shape!=='blink').slice(0,4)
@@ -240,7 +262,9 @@ export function createPets(G){
       const d=gap(m.pos,G.p)
       if(d<distance){near=m;distance=d}
     }
-    return {kind,near,distance,bait:diets[tames[kind].diet].bait}
+    const roost=skies[kind]
+    if(!near&&roost)distance=gap(roost,G.p)
+    return {kind,near,roost,distance,bait:diets[tames[kind].diet].bait}
   }
   E.focusGuide=()=>{
     if(P.mount)return null
@@ -388,8 +412,12 @@ export function createPets(G){
     }
   }
   const rootDelta=V()
-  E.pack=()=>out.map(e=>[e.q.id,e.kind,+e.pos.x.toFixed(2),+e.pos.z.toFixed(2),+e.yaw.toFixed(2),round(e.hp/e.max*100),+(e.speed||0).toFixed(1),e.fallen?1:0,+(e.lift||0).toFixed(2),e.q.name,e.tint,e.mounted?1:0,e.q.lvl,e.f.pull||0])
-  E.unpack=(p,rows)=>{p.pets??=new Map();const seen=new Set();for(const r of Array.isArray(rows)?rows.slice(0,2):[]){const [id,kind,x,z,yaw,hp,v,down,lift,name,tint,mounted,lvl,pull]=r;if(!tames[kind]||![x,z,yaw,hp,v,lift].every(Number.isFinite))continue;seen.add(id);let e=p.pets.get(id);if(!e){e=make(kind,x,z,{yaw,tint:tints[tint]?tint:0,ghost:true,name:String(name).slice(0,14)});p.pets.set(id,e);B.dress(e).catch(()=>{});puff(e)}e.net={x,z,yaw,v,lift};e.hp=hp;e.max=100;e.name=String(name).slice(0,14);e.lvl=+lvl||1;e.pull=+pull||0;e.mounted=!!mounted;if(down&&!e.dead){e.dead=true;e.deadT=0}}
+  E.pack=()=>out.map(e=>[e.q.id,e.kind,+e.pos.x.toFixed(2),+e.pos.z.toFixed(2),+e.yaw.toFixed(2),round(e.hp/e.max*100),+(e.speed||0).toFixed(1),e.fallen?1:0,+(e.lift||0).toFixed(2),e.q.name,e.tint,e.mounted?1:0,e.q.lvl,e.f.pull||0,e.ignite?1:e.hover?2:e.skim?3:e.vaultTime?4:e.braking?5:e.spring?6:e.updraft?7:e.slip?8:0,round((e.side||0)*100)])
+  E.unpack=(p,rows)=>{p.pets??=new Map();const seen=new Set();for(const r of Array.isArray(rows)?rows.slice(0,2):[]){const [id,kind,x,z,yaw,hp,v,down,lift,name,tint,mounted,lvl,pull,mode,side]=r;if(!tames[kind]||![x,z,yaw,hp,v,lift].every(Number.isFinite))continue;seen.add(id);let e=p.pets.get(id);if(!e){e=make(kind,x,z,{yaw,tint:tints[tint]?tint:0,ghost:true,name:String(name).slice(0,14)});p.pets.set(id,e);B.dress(e).catch(()=>{});puff(e)}e.net={x,z,yaw,v,lift};e.hp=hp;e.max=100;e.name=String(name).slice(0,14);e.lvl=+lvl||1;e.pull=+pull||0;e.mounted=!!mounted
+      e.ignite=mode===1;e.hover=mode===2;e.skim=mode===3;e.vaultTime=mode===4?1:0
+      e.braking=mode===5;e.spring=mode===6?1:0;e.updraft=mode===7;e.slip=mode===8?1:0
+      e.side=Number.isFinite(side)?clamp(side*.01,-1,1):0
+      if(down&&!e.dead){e.dead=true;e.deadT=0}}
     for(const [id,e] of p.pets)if(!seen.has(id)){B.undress(e);p.pets.delete(id)}}
   E.leave=p=>{for(const e of p.pets?.values()||[])B.undress(e);p.pets?.clear()}
   E.ghostAct=(p,m)=>{const e=p.pets?.get(m.p);if(e&&Number.isInteger(m.i)&&[m.x,m.z,m.y].every(Number.isFinite))attack(e,m.i,m.x,m.z,m.y,false)}

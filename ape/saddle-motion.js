@@ -7,10 +7,10 @@ const v=()=>new Vector3(),q=()=>new Quaternion()
 // Shoulder and eyes lead the bank. Hips absorb the vertical acceleration
 // a little later. All offsets are relative to the rotating Rider socket.
 export function saddleMotion(){
- let turn=0,roll=0,dive=0,rush=0,lift=0,load=0,stroke=1
+ let turn=0,roll=0,dive=0,rush=0,lift=0,load=0,stroke=1,heave=0,shoulder=0
  const pose={lean:0,tilt:0,twist:0,eyes:0,nod:0,sink:0,clamp:0,slide:0}
  return (dt,f)=>{
-   if(!f){turn=roll=dive=rush=lift=load=0;stroke=1;return null}
+   if(!f){turn=roll=dive=rush=lift=load=heave=shoulder=0;stroke=1;return null}
    const {launchAge:launch,landAge:land,landingForce:force}=f
    stroke=f.thump?0:stroke+dt
    const pulse=(t,peak,end)=>smoothstep(t,0,peak)*(1-smoothstep(t,peak,end))
@@ -34,6 +34,47 @@ export function saddleMotion(){
    pose.sink=-.01*current+.022*stride+.063*brace-.016*rebound+.017*rush-.019*push+.014*kick+.013*wing
    pose.slide=.045*dive+.027*rush-.027*kick-.04*load
    pose.clamp=min(1,.14+.35*abs(turn)+.52*dive+.42*lift+.78*brace+.19*rush)
+   if(['moth','ray','wyvern','cinder','umbra','frost'].includes(f.kind)){
+     // Hips yield with the saddle. Shoulders settle later and the eyes
+     // counter-rotate. Fast moth beats are absorbed mostly at the pelvis.
+     const moth=f.kind==='moth',ray=f.kind==='ray'
+     const power=f.power||0,brake=f.brake||0,recoil=f.recoil||0
+     heave=damp(heave,f.stroke,moth?6:ray?8:12,dt)
+     shoulder=damp(shoulder,heave,moth?4:ray?6:8,dt)
+     const lag=heave-shoulder
+     pose.sink+=(moth?.019:ray?.028:.04)*heave+.023*recoil
+     pose.nod+=.058*lag-.082*recoil-.05*brake
+     pose.lean+=.078*lag-.15*brake-.084*recoil
+     pose.clamp=clamp(pose.clamp+.26*power+.17*abs(brake),0,1)
+     if(moth){
+       pose.lean-=.19*power+.07*lift
+       pose.tilt+=.12*f.side
+       pose.eyes+=.18*f.side
+       pose.slide-=.024*power
+     }else if(ray){
+       pose.tilt-=.054*shoulder+.08*roll
+       pose.twist-=.078*turn
+       pose.lean+=.085*power+.046*shoulder
+     }else if(f.kind==='cinder'){
+       pose.lean+=.35*f.spring-.12*power
+       pose.slide+=.045*f.spring-.02*power
+       pose.nod+=.1*power-.16*f.spring
+     }else if(f.kind==='frost'){
+       pose.sink+=.029*power
+       pose.lean+=.089*power+.05*shoulder
+       pose.nod+=.07*power
+     }else if(f.kind==='umbra'){
+       pose.lean+=.19*power
+       pose.tilt+=.155*f.side
+       pose.twist+=.128*f.side
+       pose.slide+=.039*power
+     }else{
+       pose.lean+=.205*power+.05*heave
+       pose.slide+=.042*power
+       pose.tilt+=.06*roll
+       pose.nod-=.092*power
+     }
+   }
    return pose
  }
 }

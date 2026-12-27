@@ -1,3 +1,4 @@
+import {createFieldTools} from './field-tools.js'
 import {buildMenu,buildBar} from './build-menu.js'
 // Title, HUD and every menu. Plain DOM over the canvas.
 import * as T from 'three'
@@ -11,6 +12,7 @@ import {createPolish} from './polish.js'
 import {species,tints} from './beasts.js'
 import {need,titleAt} from './growth.js'
 import {hearts,tames} from './pets.js'
+import {boroughs} from './boroughs.js'
 import {atlas,drawAtlas,span} from './chart.js'
 import {wards,stamps} from './wards.js'
 import {createPages,ring,heartRow} from './pages.js'
@@ -102,9 +104,10 @@ export function createUI(G){
       if(row){row.scrollIntoView({block:'center'});row.classList.add('from-pack');row.querySelector('button:enabled')?.focus({preventScroll:true})}
     })
   }
+  const fieldTools=G.field=createFieldTools(G,menu,pic,glyph)
   const pack=createPack(G,{esc,glyph,pic,ring,menu,draw,craft:showRecipe})
   U.open=(page,a)=>{if(G.player?.dead&&page!=='settings')return;if(page==='craft')sel.craft=null;if(page==='map')sel.chart=a==='city';U.page=page;arg=a??null;U.modal=true;I().free();I().clear();menu.hidden=false;hud.classList.add('dim');draw();sound('take')}
-  U.close=()=>{polish.close();pack.reset();U.modal=false;U.page=null;menu.hidden=true;menu._open=false;who();talk.hidden=true;hud.classList.remove('dim');if(G.talking){G.talking=null;if(G.folk)G.folk.talking=null}I().clear();slow=0;if(G.playing&&!G.player.dead){document.querySelector('#view').focus({preventScroll:true});I().grab()}}
+  U.close=()=>{fieldTools.leave();polish.close();pack.reset();U.modal=false;U.page=null;menu.hidden=true;menu._open=false;who();talk.hidden=true;hud.classList.remove('dim');if(G.talking){G.talking=null;if(G.folk)G.folk.talking=null}I().clear();slow=0;if(G.playing&&!G.player.dead){document.querySelector('#view').focus({preventScroll:true});I().grab()}}
   const row=(p,h,d='')=>`<div class="row">${p}<div class="grow">${h}</div>${d}</div>`
   // The marker belongs to this world. A pinned recipe travels with the pack.
   const distance=o=>round(hypot(o.x-G.p.x,o.z-G.p.z))
@@ -136,7 +139,7 @@ export function createUI(G){
     if(sel.chart)return atlas(G)
     return `<div class="mapwrap"><canvas id="mapc" width="1024" height="1024" aria-label="World map. Click to mark a destination."></canvas><aside>
       <small class="eyebrow">Day ${G.world.day} · ${esc(G.area?.name||biomes[biomeAt(G.p.x,G.p.z)])}</small>
-      <h2>Mirewild</h2><button data-do="page" data-v="journal">Field journal · Shift + M</button><button class="big" data-do="atlas">Lanternrest · ${stamps(G.save)}/8 seals</button>
+      <h2>Mirewild</h2><button data-do="page" data-v="journal">Field journal · Shift + M</button><button data-do="page" data-v="river">River log · Shift + F</button><button class="big" data-do="atlas">Lanternrest · ${stamps(G.save)}/8 seals</button>
       <div class="map-key"><span><i class="dot vil"></i>Town</span><span><i class="dot den"></i>Den</span><span><i class="dot hun"></i>Hunt</span><span><i class="dot hom"></i>Camp</span></div>
       ${G.marker?`<div class="destination"><b>${esc(G.marker.name)} · ${distance(G.marker)} m</b><button data-do="unmark">Clear marker</button></div>`:'<p class="dim">Click the map or choose a destination.</p>'}
       <div class="places">${destinations().map((o,i)=>`<button data-do="mark" data-v="${i}">${glyph(o.icon)}${esc(o.name)}<small>${distance(o)} m</small></button>`).join('')}</div>
@@ -229,24 +232,25 @@ export function createUI(G){
       <div class="list">${h||'<p class="empty">Nothing ready here. Show all recipes to see what you need.</p>'}</div>`
   }
   const P={
+    kits:fieldTools.kits,photo:fieldTools.photo,river(){return G.river.page()},
     construction(){return buildMenu(G,arg,pic)},
     bag:pack.page,
     craft:workshop,
     journal(){return G.trails.page()},
-    hunts(){const s=G.save;return `<div class="cols"><section class="grow"><h3>Great hunts <small>${s.trophies.length} of 9 trophies</small></h3><div class="list">${boards.map(b=>{const z=species[b.id],done=s.trophies.includes(b.id),shut=b.id==='sovereign'&&s.trophies.filter(t=>t!=='sovereign').length<8;return row(pic('trophy-'+b.id),`<b>${shut?'???':z.name}</b> <small>${shut?'Bring down the other eight to open the temple.':b.text}</small><div class="dim">${'◆'.repeat(b.tier)} · ${b.coins} coins${z.weak&&!shut?' · weak to '+(styles[z.weak]?.name.toLowerCase()||z.weak):''}${done?' · <span class="good">Taken</span>':''}</div>`,shut?'':`<button data-do="hunt" data-v="${b.id}" class="${s.hunt===b.id?'on':''}">${s.hunt===b.id?'Tracking':'Track'}</button>`)}).join('')}</div></section><section class="detail wide"><button data-do="page" data-v="journal">Field journal · Shift + M</button><h3>Jobs <small>${s.jobs.length} / 4</small></h3>${s.jobs.map(jobPanel).join('')||'<p class="dim">Notice boards in the city and villages have paid work.</p>'}</section></div>`},
+    hunts(){const s=G.save;return `<div class="cols"><section class="grow"><h3>Great hunts <small>${s.trophies.length} of 9 trophies</small></h3><div class="list">${boards.map(b=>{const z=species[b.id],done=s.trophies.includes(b.id),shut=b.id==='sovereign'&&s.trophies.filter(t=>t!=='sovereign').length<8;return row(pic('trophy-'+b.id),`<b>${shut?'???':z.name}</b> <small>${shut?'Bring down the other eight to open the temple.':b.text}</small><div class="dim">${'◆'.repeat(b.tier)} · ${b.coins} coins${z.weak&&!shut?' · weak to '+(styles[z.weak]?.name.toLowerCase()||z.weak):''}${done?' · <span class="good">Taken</span>':''}</div>`,shut?'':`<button data-do="hunt" data-v="${b.id}" class="${s.hunt===b.id?'on':''}">${s.hunt===b.id?'Tracking':'Track'}</button>`)}).join('')}</div></section><section class="detail wide"><button data-do="page" data-v="journal">Field journal · Shift + M</button>${G.dispatch.tracker(true)}<h3>Jobs <small>${s.jobs.length} / 4</small></h3>${s.jobs.map(jobPanel).join('')||'<p class="dim">Notice boards in the city and villages have paid work.</p>'}</section></div>`},
     board(){const s=G.save,t=settlements.find(q=>q.id===arg)||settlements[0],list=jobsFor(t.id,G.world.day),here=s.jobs.filter(j=>j.town===t.id);return `<div class="cols"><section class="grow"><h3>${t.name} notice board <small>Day ${G.world.day}</small></h3><div class="list">${here.map(j=>row(glyph(j.type==='kill'?'hunt':'pack'),`<b>${jobText(j)}</b><small>${j.have||0} of ${j.n} · ${j.coins} coins</small>`,`<button data-do="turnin" data-v="${j.id}" ${j.done?'':'disabled'}>${j.done?'Collect':'In progress'}</button>`)).join('')}${list.filter(j=>!s.done.includes(j.id)&&!here.some(q=>q.id===j.id)).map(j=>row(glyph(j.type==='kill'?'hunt':'pack'),`<b>${jobText(j)}</b><small>Pays ${j.coins} coins</small>`,`<button data-do="job" data-v="${j.id}">Take it</button>`)).join('')}</div></section><section class="detail wide"><h3>Great hunts</h3>${boards.slice(0,8).map(b=>`<button class="hunt ${s.hunt===b.id?'on':''}" data-do="hunt" data-v="${b.id}">${pic('trophy-'+b.id)}<span><b>${species[b.id].name}</b><small>${b.coins} coins ${s.trophies.includes(b.id)?'· taken':''}</small></span></button>`).join('')}</section></div>`},
     shop(){const s=G.save,k=arg.kind,sh=shops[k],buy=sel.sell!==true;const h=1-.1*G.growth.rank('haggle');const list=buy?sh.sells:Object.keys(s.bag).filter(i=>items[i].value);return `<h3>${sh.name} <small>${esc(arg.name)} · you have ${s.coins} coins</small></h3><nav class="pills"><button data-do="buying" class="${buy?'on':''}">Buy</button><button data-do="selling" class="${buy?'':'on'}">Sell</button>${sh.smith?'<button data-do="smith">Make gear</button>':''}</nav><div class="list two">${list.map(i=>{const c=max(1,round(price(i,!buy)*(buy?h:2-h)));return row(pic(i),`<b>${items[i].name}</b><small>${items[i].desc}</small>`,`<span class="coin">${c}</span><button data-do="${buy?'buy':'sell'}" data-v="${i}" ${buy&&s.coins<c?'disabled':''}>${buy?'Buy':'Sell'}</button>${buy?'':`<button data-do="sellall" data-v="${i}">All ${s.bag[i]}</button>`}`)}).join('')}${buy&&sh.vests?Object.entries(vests).filter(([r])=>!s.vests.includes(r)).map(([r,[n,c]])=>row(pic('vest-'+r),`<b>${n}</b><small>The same cut in another colour.</small>`,`<span class="coin">${c}</span><button data-do="vest" data-v="${r}" ${s.coins<c?'disabled':''}>Buy</button>`)).join(''):''}</div>`},
     store(){const w=G.world.store[arg]||{},s=G.save,cell=(b,d)=>Object.entries(b).map(([i,n])=>`<button class="cell" data-do="${d}" data-v="${i}" title="${esc(items[i].name)}">${pic(i)}<b>${n}</b></button>`).join('')||'<p class="empty">Empty</p>';return `<div class="cols"><section class="grow"><h3>Storage chest <small>Click to take out</small></h3><div class="grid">${cell(w,'take')}</div></section><section class="grow"><h3>Your pack <small>Click to put in</small></h3><div class="grid">${cell(s.bag,'put')}</div></section></div>`},
     map:mapPage,
     settings(){const s=G.save.settings,on=(k,d=true)=>(s[k]??d);return `<div class="cols">${G.net.online?lobby.invite():''}<section class="grow set-list"><h3>Settings <small>${G.net.code?'World is live':'Paused'}</small></h3>
-      <h4>Graphics and camera</h4><label>Graphics <select data-set="quality">${['Low','Medium','High','Ultra'].map((n,i)=>`<option value="${i}" ${(+s.quality||0)===i&&s.quality!=null||s.quality==null&&i===2?'selected':''}>${n}</option>`).join('')}</select></label>
+      <h4>Graphics and camera</h4>${G.net.code?'':'<button data-do="page" data-v="photo">Photo mode · Shift + P</button>'}<label>Graphics <select data-set="quality">${['Low','Medium','High','Ultra'].map((n,i)=>`<option value="${i}" ${(+s.quality||0)===i&&s.quality!=null||s.quality==null&&i===2?'selected':''}>${n}</option>`).join('')}</select></label>
       <label>Hold 60 frames a second <input type="checkbox" data-set="pace" ${on('pace')?'checked':''}></label>
       <label>Look speed <input type="range" min="0.3" max="2.5" step="0.1" value="${s.look||1}" data-set="look"></label><label>Invert look <input type="checkbox" data-set="invert" ${on('invert',false)?'checked':''}></label>
       <h4>Audio</h4><label>Sound <input type="checkbox" data-set="audio" ${audioEnabled()?'checked':''}></label><label>Music <input type="checkbox" data-set="music" ${on('music')?'checked':''}></label>${displayOptions(on)}<label>Damage numbers <input type="checkbox" data-set="numbers" ${on('numbers')?'checked':''}></label><label>Calmer effects and camera <input type="checkbox" data-set="calm" ${on('calm',false)?'checked':''}></label><label>Show frame rate <input type="checkbox" data-set="fps" ${on('fps',false)?'checked':''}></label>
       ${!G.net.online?'<div class="pause-actions"><button class="big" data-do="close">Resume</button><button data-do="quit">Save and leave to title</button></div>'+dockLink:''}</section><section class="detail wide">${controls()}</section></div>`},
     help(){return `<section class="detail wide help">${controls()}</section>`},
     ending(){const s=G.save;return `<section class="end"><h1>The temple is quiet</h1><p>The Umbral Sovereign is gone and the mire belongs to whoever keeps it. ${esc(s.name)} took ${s.trophies.length} trophies, swung at timber ${s.stats.chops||0} times, set ${s.stats.built||0} pieces and fell ${s.stats.deaths||0} times in ${G.world.day} days.</p><p>Every den fills again in time. The market is still open.</p><button class="big" data-do="close">Keep playing</button></section>`}}
-  const controls=()=>`<h3>Controls</h3><div class="keys">${[['Shift + M','Field journal, fast travel, runs and minimap'],['W A S D','Move'],['Shift','Sprint'],['Space','Jump. Hold near a trunk or ledge to climb'],['Q','Dodge. A perfect dodge or guard gives your next basic melee hit +35% base damage'],['F','Swing on a vine, or glide while falling'],['C','Dive, slide or sit'],['E','Use or talk. Hold to gather, carve or revive. At water, cast and tap again on a bite'],['Click','Strike. With a bow, hold to draw and let go to shoot'],['Right click','Guard, or aim with a bow'],['1 to 4','Weapon moves'],['Z','Finisher when charged'],['X','Guard. Time it for a perfect guard. With a bow, change arrows'],['G','Swap weapon, bow and magic'],['Tab','Lock on'],['R','Use quick potion'],['V','Eat quick food'],['/','Search the Pack'],['Arrows','Move through items in the Pack'],['B','Build and dig'],['Tab in build mode','Open the builder’s book'],['R / X','Turn piece / toggle furniture grid'],['2 then E','Move furniture, including full chests'],['E at a standard','Start Castle Wars as host'],['T','Throw bait, or command your beast'],['Y','Call your beast or send it home'],['U','Mount or dismount on the ground'],['Space / F / C','Stormwing climbs with Space, coasts with F and dives with C'],['E','Calm a baited beast. Release at the bell, then wait for green.'],['I J K O L M P','Pack, craft, skills, beasts, hunts, map, town'],['H','Controls'],['Esc','Settings and save'],...(!G.net.online?[]:[['Enter','Chat'],['N','Ping a spot for friends']])].map(([a,b])=>`<kbd>${a}</kbd><span>${b}</span>`).join('')}</div>`
+  const controls=()=>`<h3>Controls</h3><div class="keys">${[['6 / 7 / 8','Equip a kit saved in Pack'],['Shift + P','Solo photo mode'],['Shift + F','River log, fishing and diving'],['Q in water','Scan for treasure'],['Shift + M','Field journal, fast travel, runs and minimap'],['W A S D','Move'],['Shift','Sprint'],['Space','Jump. Hold near a trunk or ledge to climb'],['Q','Dodge. A perfect dodge or guard gives your next basic melee hit +35% base damage'],['F','Swing on a vine, or glide while falling'],['C','Dive, slide or sit'],['E','Use or talk. Hold to gather, carve or revive. At water, cast and tap again on a bite'],['Click','Strike. With a bow, hold to draw and let go to shoot'],['Right click','Guard, or aim with a bow'],['1 to 4','Weapon moves'],['Z','Finisher when charged'],['X','Guard. Time it for a perfect guard. With a bow, change arrows'],['G','Swap weapon, bow and magic'],['Tab','Lock on'],['R','Use quick potion'],['V','Eat quick food'],['/','Search the Pack'],['Arrows','Move through items in the Pack'],['B','Build and dig'],['Tab in build mode','Open the builder’s book'],['R / X','Turn piece / toggle furniture grid'],['2 then E','Move furniture, including full chests'],['E at a standard','Start Castle Wars as host'],['T','Throw bait, or command your beast'],['Y','Call your beast or send it home'],['U','Mount or dismount on the ground'],['Space / F / C','Stormwing climbs with Space, coasts with F and dives with C'],['E','Calm a baited beast. Release at the bell, then wait for green.'],['I J K O L M P','Pack, craft, skills, beasts, hunts, map, town'],['H','Controls'],['Esc','Settings and save'],...(!G.net.online?[]:[['Enter','Chat'],['N','Ping a spot for friends']])].map(([a,b])=>`<kbd>${a}</kbd><span>${b}</span>`).join('')}</div>`
   const pages=createPages(G,{esc,glyph,pic,sel:new Proxy({},{get:(_,k)=>sel[k],set:(_,k,v)=>(sel[k]=v,true)})});Object.assign(P,pages.pages)
   const jobText=j=>j.type==='tame'?(j.what==='any'?'Tame any beast':`Tame a ${species[j.what].name}`):j.type==='kill'?`Clear ${j.n} ${species[j.what].name}s`:`Gather ${j.n} × ${items[j.what].name}`
   const menuControls='button:enabled:not([tabindex="-1"]),summary,a[href],input:enabled,select:enabled,textarea:enabled,[tabindex="0"]'
@@ -260,7 +264,7 @@ export function createUI(G){
     e.stopPropagation();e.preventDefault()
     controls[i<0?(e.shiftKey?n-1:0):(i+n+(e.shiftKey?-1:1))%n].focus()
   },true)
-  function draw(){const pg=U.page;if(!pg)return
+  function draw(){const pg=U.page;fieldTools.leave(pg);if(!pg)return
     const active=menu.contains(document.activeElement)?document.activeElement:null
     const focused=active?.closest('[data-do]')?.dataset
     const caret=active?.id==='pack-search'?[active.selectionStart,active.selectionEnd]:null
@@ -270,7 +274,7 @@ export function createUI(G){
     if(preserve)menu.querySelectorAll(scrollers).forEach((e,i)=>offsets.set(e.dataset.scroll||i,[e.scrollTop,e.scrollLeft]))
     const previous=polish.before()
     menu.className='p-'+pg
-    menu.innerHTML=`<div class="frame">${menuHeader(tabs,pg==='journal'?'map':pg,G,glyph)}<main>${P[pg]()}</main></div>`
+    menu.innerHTML=`<div class="frame">${menuHeader(tabs,pg==='journal'||pg==='river'?'map':pg==='kits'?'bag':pg,G,glyph)}<main>${P[pg]()}</main></div>`
     menu.querySelectorAll(scrollers).forEach((e,i)=>{
       const at=offsets.get(e.dataset.scroll||i)
       if(at){e.scrollTop=at[0];e.scrollLeft=at[1]}
@@ -298,7 +302,6 @@ export function createUI(G){
     if(!menu.contains(document.activeElement))menu.focus({preventScroll:true})
   }
   U.draw=draw
-  U.townChanged=()=>{if(U.page==='town'&&!/^mb/.test(document.activeElement?.id||''))draw()}
   // ---- map
   const mapImg=new Image();mapImg.src='data/map.webp';mapImg.onload=()=>U.page==='map'&&paintMap()
   const m2=(x,z,s)=>[(x/size+.5)*s,(z/size+.5)*s]
@@ -318,11 +321,12 @@ export function createUI(G){
     const [a,b]=m2(G.p.x,G.p.z,s);g.save();g.translate(a,b);g.rotate(G.player.yaw);g.beginPath();g.moveTo(0,-17);g.lineTo(11,13);g.lineTo(0,6);g.lineTo(-11,13);g.closePath();g.fillStyle='#fff';g.strokeStyle='#111';g.lineWidth=4;g.stroke();g.fill();g.restore()}
   // ---- talking
   const say={sage:['The mire remembers every hunter. Eight great beasts hold eight seals. Break them and the temple opens.','Any stick will do at first. Points in Skills change every blow.','A beast that eats from your hand will die for you. Try not to need it to.'],hunts:['I pay for trophies and I pay fast. Track a beast, bring supper, and hit it when it falls.','Watch the ground. If it glows, stand somewhere else.'],smith:['Bring me hide and ore and I will make you hard to kill.','Set pieces work together. Two is good. Four is better.'],trade:['Everything has a price here. Mine are the fair ones.'],arena:['Outside my walls you may settle things however you like. Inside, hands off.'],talk:['See that rooftop? I have slept on it. Sprint, jump, hold on.','Every beast has a favourite bait. The stag likes fruit. So do I.','There is a vine near the south gate that swings right over the canal.'],elder:['We are few and the reeds are tall. Any help is welcome. The board has the details.'],ferry:['The canals run slow. My punt runs slower. But it runs.'],vendor:['Fresh this morning!','Take your time.'],guard:['Keep to the road after dark.'],chat:['Busy today, is it not?','They say the King moved his bank again.','I would not go west without a torch.'],walk:['Mind the carts.','Lovely light this evening.'],buyer:['I only came for herbs. Look at me now.'],sit:['Best seat in the city.']}
-  U.talk=n=>{G.talking=n.pos?n:{...n,pos:{x:n.x,y:n.y,z:n.z}};if(G.folk)G.folk.talking=n;U.modal=true;hud.classList.add('dim');I().free();I().clear();const l=n.lines||say[n.role]||say.chat,line=l[(n.said=(n.said??-1)+1)%l.length],o=[];if(n.role==='vendor'||n.role==='trade')o.push(['shop','See the goods']);if(n.role==='smith')o.push(['smith','Make gear'],['shop','Buy ore and bone']);if(n.role==='hunts')o.push(['hunts','Great hunts'],['arena','Any news from the dens?']);if(n.role==='sage')o.push(['skillpage','Teach me']);if(n.role==='elder')o.push(['boardof','What needs doing?']);if(n.role==='ferry')o.push(['ferry','Take me somewhere']);if(n.destination)o.push(['guide','Mark '+n.destination.name+' on my map']);if(n.wear)o.push(['face','Who are you?']);o.push(['close','Goodbye'])
-    talk.hidden=false;talk.innerHTML=`<div><b>${esc(n.name)}</b>${n.title||n.wear?`<small>${esc(n.title||'Reedfolk · #'+n.wear.id)}</small>`:''}<p>${line}</p><nav>${o.map(([a,b])=>`<button data-do="t-${a}">${b}</button>`).join('')}</nav></div>`}
+  U.talk=n=>{G.talking=n.pos?n:{...n,pos:{x:n.x,y:n.y,z:n.z}};if(G.folk)G.folk.talking=n;U.modal=true;hud.classList.add('dim');I().free();I().clear();const l=n.lines||say[n.role]||say.chat,o=[],line=G.dispatch.dialogue(n,o)||(n.life&&!n.onDuty?(n.activity==='Walking home'?'I’m heading home. See you after I get some sleep.':'My shift is starting. Meet me at work.'):l[(n.said=(n.said??-1)+1)%l.length]);if(n.role==='vendor'&&n.onDuty!==false||n.role==='trade')o.push(['shop','See the goods']);if(n.role==='smith')o.push(['smith','Make gear'],['shop','Buy ore and bone']);if(n.role==='hunts')o.push(['hunts','Great hunts'],['arena','Any news from the dens?']);if(n.role==='sage')o.push(['skillpage','Teach me']);if(n.role==='elder')o.push(['boardof','What needs doing?']);if(n.role==='ferry')o.push(['ferry','Take me somewhere']);if(n.destination)o.push(['guide','Mark '+n.destination.name+' on my map']);if(n.wear)o.push(['face','Who are you?']);o.push(['close','Goodbye'])
+    talk.hidden=false;talk.innerHTML=`<div><b>${esc(n.name)}</b>${n.title||n.wear?`<small>${esc(n.title||'Reedfolk'+' · #'+n.wear.id+(n.activity?' · '+n.activity:''))}</small>`:''}<p>${line}</p><nav>${o.map(([a,b])=>`<button data-do="t-${a}">${b}</button>`).join('')}</nav></div>`}
   const shopOf=n=>({name:n.name,kind:n.role==='smith'?'tools':n.role==='trade'?'books':Object.keys(shops).find(k=>shops[k]===wares(n.kind))})
   // ---- every button
   const D={
+    ...fieldTools.acts,
     bcat(v){arg=v},bpick(v){G.build.choose(+v);U.close()},
     keeperRecipe(id){showRecipe('basics',id)},
     pin(v){G.save.recipePin=G.save.recipePin===v?null:v;G.persist();slow=0},
@@ -336,9 +340,10 @@ export function createUI(G){
     },
     readyOnly(){sel.ready=!sel.ready;menu.querySelector('.list').scrollTop=0},
     batch(v){G.makeBatch(recipes.find(r=>r.id===v))},
+    river(v,b){G.river.act(b.dataset.k,v,markAt)},
     trail(v,b){G.trails.act(b.dataset.k,v,markAt)},
     close:U.close,respawn(){G.respawn();G.input.grab()},page(v){arg=null;sel={};U.page=v;draw()},...pack.acts,eat(v){G.eat(v)},ctab(v){sel.craft=v;menu.querySelector('.list').scrollTop=0},craft(v){G.craft(recipes.find(r=>r.id===v))},forge(v,e){if(G.forge(e.dataset.k,v)&&weapons[v]?.school==='bow')menu.querySelector('.list').scrollTop=0},wear(v){G.wear(gear[v].slot,v);pack.finishTrial()},wield(v){G.wield(v)},vest(v){G.vest(v)},nock(v){G.save.arrow=v;G.persist();readouts.quickbar();sound('take')},useschool(){G.combat.equip(sel.school||G.save.school)},school(){G.combat.next()},finisher(v){if(G.combat.book.equip(sel.school||G.save.school,v==='base'?null:+v)){sound('take');bar()}},...pages.acts,hunt(v){G.hunt(v)},job(v){const [t,d]=v.split('-');G.takeJob(jobsFor(arg||'city',G.world.day).find(j=>j.id===v))},turnin(v){G.turnIn(v,arg||'city')},buying(){sel.sell=false},selling(){sel.sell=true},buy(v){G.trade(v,false)},sell(v){G.trade(v,true)},sellall(v){G.trade(v,true,G.count(v))},smith(){U.open('craft','bench')},
-    take(v){const n=G.world.store[arg]?.[v];if(n){G.world.op({k:'store',id:arg,i:v,n:-n});G.give(v,n)}},put(v){const n=G.count(v);if(n){G.pay({[v]:n});G.world.op({k:'store',id:arg,i:v,n})}},atlas(){sel.chart=!sel.chart},pinWard(i){markAt(wards[i])},unmark(){markAt(null)},mark(v){markAt(destinations()[+v])},
+    take(v){const n=G.world.store[arg]?.[v];if(n){G.world.op({k:'store',id:arg,i:v,n:-n});G.give(v,n)}},put(v){const n=G.count(v);if(n){G.pay({[v]:n});G.world.op({k:'store',id:arg,i:v,n})}},atlas(){sel.chart=!sel.chart},pinWharf(i){markAt(boroughs[i])},pinWard(i){markAt(wards[i])},unmark(){markAt(null)},mark(v){markAt(destinations()[+v])},
     abandon(v){if(sel.dropJob===v){G.abandon(v);sel.dropJob=null}else sel.dropJob=v},
     routeJob(v){
       const job=G.save.jobs.find(j=>j.id===v)
@@ -347,6 +352,8 @@ export function createUI(G){
       if(place){markAt({...station||place,name:place.name+' board'});D.page('map')}
     },quit(){G.leave()},
     't-shop'(){const n=shopOf(G.talking);talk.hidden=true;sel={};U.open('shop',n)},'t-smith'(){talk.hidden=true;sel={};U.open('craft','bench')},'t-hunts'(){talk.hidden=true;U.open('hunts')},'t-arena'(){const b=boards.find(b=>!G.save.trophies.includes(b.id));talk.querySelector('p').textContent=b?b.text+' Look near '+(dens.find(d=>d.id===b.spot)?.name||'the temple')+'.':'Nothing left that scares me but you.'},'t-skillpage'(){talk.hidden=true;U.open('skills')},'t-boardof'(){const t=G.talking.town;talk.hidden=true;U.open('board',t)},'t-close':U.close,'t-face'(){const id=G.talking.wear.id;talk.hidden=true;sel={mb:id};U.open('town')},
+    't-accept'(){G.dispatch.act('accept')},'t-deliver'(){G.dispatch.act('deliver')},
+    't-route'(){G.dispatch.act('route')},cancelRun(){G.dispatch.act('cancel')},
     't-guide'(){const {x,z,name}=G.talking.destination;G.marker={x,z,name};G.persist();U.close();H.toast(name+' marked on the map')},
     't-ferry'(){talk.querySelector('nav').innerHTML=settlements.filter(v=>v.id!=='city').map(v=>`<button data-do="sail" data-v="${v.id}">${v.name} · 15 coins</button>`).join('')+'<button data-do="t-close">Not today</button>'},sail(v){if(G.save.coins<15)return H.toast('Not enough coins');const s=settlements.find(q=>q.id===v);U.close();H.fade(()=>{G.coins(-15);G.player.reset(s.x+3,s.z+s.r*.55,0);G.world.clock=min(.99,G.world.clock+.03)})}}
   root.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b.disabled&&D[b.dataset.do]){const k=b.dataset.do;D[k](b.dataset.v,b);if(U.page&&!['page','close'].includes(k))draw()}
@@ -355,7 +362,7 @@ export function createUI(G){
       if(abs(x)>.5||abs(z)>.5)return
       markAt({x:x*width,z:z*width})
       if(sel.chart){
-        const w=wards.find(w=>hypot(w.x-G.marker.x,w.z-G.marker.z)<7)
+        const w=[...wards,...boroughs].find(w=>hypot(w.x-G.marker.x,w.z-G.marker.z)<7)
         if(w)markAt(w)
       }
       draw()}})
@@ -374,11 +381,25 @@ export function createUI(G){
       if(G.playing&&!U.modal&&box.hidden&&!I().locked&&!G.net.reconnecting&&!G.player.dead&&!G.build.active)U.open('settings')
     },80)
   }
-  addEventListener('keydown',e=>{if($('#reconnect').open||e.target.id==='title'||$('#title').contains(e.target))return;if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;if(e.shiftKey&&e.code==='KeyM'&&G.playing&&!G.talking&&!e.target.matches('input,select,textarea')){
+  addEventListener('keydown',e=>{if($('#reconnect').open||e.target.id==='title'||$('#title').contains(e.target))return;if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;if(G.playing&&!G.talking&&!G.player.dead&&box.hidden&&!e.target.matches('input,select,textarea')){
+      if(!U.modal&&/^Digit[678]$/.test(e.code)&&!G.build.active){e.preventDefault();fieldTools.equip(+e.code.at(-1));return}
+      if(e.shiftKey&&e.code==='KeyF'){
+        e.preventDefault();e.stopImmediatePropagation()
+        if(U.page==='river')U.close();else U.open('river')
+        return
+      }
+      if(e.shiftKey&&e.code==='KeyP'&&!G.net.code&&!G.net.online){
+        e.preventDefault();e.stopImmediatePropagation()
+        if(U.page==='photo')U.close();else U.open('photo')
+        return
+      }
+    }
+    if(e.shiftKey&&e.code==='KeyM'&&G.playing&&!G.talking&&!e.target.matches('input,select,textarea')){
       e.preventDefault();e.stopImmediatePropagation()
       if(U.page==='journal')U.close();else U.open('journal')
       return
     }
+    if(U.page==='photo'&&e.code!=='Escape')return
     if(e.code==='Escape'&&U.modal&&G.playing&&!e.repeat){e.stopPropagation();e.preventDefault();U.close()}else if(U.modal&&U.page&&G.playing&&!document.activeElement?.matches('input:not([type=checkbox]):not([type=range]),select,textarea')){const t=e.code==='KeyH'?['help']:tabs.find(t=>'Key'+t[2]===e.code);if(t){e.stopPropagation();if(U.page===t[0])U.close();else D.page(t[0])}}},true)
   // ---- each frame
   const set=(e,k,v)=>{if(e[k]!==v){e[k]=v}},style=(e,k,v)=>{if(e['_'+k]!==v){e['_'+k]=v;e.style[k]=v}}
@@ -397,7 +418,7 @@ export function createUI(G){
     })
   }
   function warnings(){
-    const threat=!G.player.dead&&G.beastsys.incoming()
+    const threat=!G.rooms?.active&&!G.player.dead&&G.beastsys.incoming()
     alert.hidden=!threat
     hud.classList.toggle('threatened',!!threat)
     pr.hidden=!!threat&&!G.player.work&&!G.build.active&&!G.survival.prompt?.assist
@@ -418,7 +439,7 @@ export function createUI(G){
     for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.t+=dt;if(f.t>1){f.e.remove();floats.splice(i,1);continue}const s=w2s(f.at);if(!s){f.e.style.opacity=0;continue}f.e.style.opacity=min(1,(1-f.t)*3);f.e.style.transform=`translate(${s[0]+f.dx*f.t}px,${s[1]-60*Math.sqrt(f.t)}px) scale(${1.35-.35*min(1,f.t*7)})`}
     if(!G.playing)return
     if(U.modal&&I.pad&&I.hit('menu')){U.close();return}
-    if(U.page){if(U.page==='bag')pack.tick(dt);const c=menu.querySelector('canvas[data-live]');if(c)pages.art.tick(dt,c)}
+    if(U.page){if(U.page==='bag')pack.tick(dt);const c=menu.querySelector('canvas[data-live]');if(c)pages.art.tick(dt,c);}
     if(!U.modal&&!G.player.dead&&box.hidden){for(const [k,,,] of tabs)if(I.hit(k==='settings'?'menu':k==='bag'?'bag':k)){if(k==='settings'&&G.build.active){G.build.toggle(false);break}const kind=k==='beasts'&&G.pets.focusGuide();sel=kind?{btab:'guide',kind_:kind}:{};U.open(k);break}
       if(I.hit('help'))U.open('help');if(G.net.online&&I.hit('chat')){box.hidden=false;I.free();I.clear();setTimeout(()=>box.focus())}if(G.net.online&&I.hit('ping')){const x=G.p.x+G.aim.x*18,z=G.p.z+G.aim.z*18;H.ping(x,z,'');G.net.send('ping',{x,z})}}
     // vitals
@@ -429,7 +450,7 @@ export function createUI(G){
     slow-=dt;if(slow<=0){slow=.25;readouts.quickbar();if(U.page==='map'&&G.net.online)paintMap();for(const e of $('#party').children){const p=G.net.peers.get(+e.dataset.p);if(p){e.querySelector('i').style.width=(p.hp||0)+'%';e.classList.toggle('down',p.dead)}}
       $('#buffs').innerHTML=Object.entries(G.buffs).filter(([,t])=>t>G.t).map(([b,t])=>`<span>${{power:'Power',guard:'Tough',mind:'Focus',stam:'Breath',cry:'War cry'}[b]} ${t-G.t<60?Math.ceil(t-G.t)+'s':Math.ceil((t-G.t)/60)+'m'}</span>`).join('')+Object.entries({poison:'Poisoned',burn:'Burning',web:'Webbed',chill:'Chilled'}).filter(([a])=>G.ail[a]>G.t).map(([,n])=>`<span class="bad">${n}</span>`).join('')
       const c=G.world.clock*24,h=floor(c),t=`Day ${G.world.day} · ${h%12||12}:${String(floor((c%1)*6)*10).padStart(2,'0')} ${h<12?'am':'pm'}`;if(t!==lastClock){lastClock=t;$('#when').textContent=t}
-      const j=G.save.jobs,tip=tipNow(),tracking=G.build.goal()+G.trails.tracker()+keeper.trail()+pinnedGoal()+j.map(j=>`<div class="${j.done?'done':''}"><span>${jobText(j)}</span><small>${j.done?'Return to '+settlements.find(s=>s.id===j.town).name:(j.have||0)+' / '+j.n}</small></div>`).join('')+(!G.danger&&tip?`<div class="tipbox">${tip}</div>`:'')
+      const j=G.save.jobs,tip=tipNow(),tracking=G.build.goal()+G.dispatch.tracker()+G.trails.tracker()+keeper.trail()+pinnedGoal()+j.map(j=>`<div class="${j.done?'done':''}"><span>${jobText(j)}</span><small>${j.done?'Return to '+settlements.find(s=>s.id===j.town).name:(j.have||0)+' / '+j.n}</small></div>`).join('')+(!G.danger&&tip?`<div class="tipbox">${tip}</div>`:'')
       if($('#track')._h!==tracking){$('#track')._h=tracking;$('#track').innerHTML=tracking}
       if(shown!==(G.player.mount?'mount':G.save.school+G.save.weapon))bar();mates();const hn=!U.modal&&!G.player.dead&&!G.build.active?G.pets.hint():'';const he=$('#hint');if(he._h!==hn){he._h=hn;he.innerHTML=hn}}
     for(const [i,c] of [...$('#mates').querySelectorAll('.mateh')].entries()){const p=G.pets.out[i];if(p)style(c.querySelector('.hpb i'),'width',(max(0,p.hp/p.max)*100).toFixed(0)+'%')}
@@ -456,13 +477,14 @@ export function createUI(G){
     // compass
     const yaw=G.player.yaw,mk=(x,z,c,t)=>{let a=Math.atan2(x-G.p.x,-(z-G.p.z))-yaw;a=Math.atan2(sin(a),cos(a));return abs(a)<1.15?`<span class="${c}" style="left:${50+a/1.15*50}%">${t}</span>`:''},far=(a,b,c,t)=>mk(a,b,c,t)
     let h=''
-    const tracked=G.pets.trail()?.near
-    if(tracked)h+=mk(tracked.pos.x,tracked.pos.z,'trail',glyph('paw'))
+    const trail=G.pets.trail(),tracked=trail?.near?.pos||trail?.roost
+    if(tracked)h+=mk(tracked.x,tracked.z,'trail',glyph('paw'))
     for(const [i,t] of ['N','NE','E','SE','S','SW','W','NW'].entries()){const a=i*PI/4;h+=mk(G.p.x+sin(a)*1e4,G.p.z-cos(a)*1e4,t.length>1?'min':'dir',t)}for(const s of settlements)if(hypot(s.x-G.p.x,s.z-G.p.z)<520||s.id==='city')h+=mk(s.x,s.z,'pl',glyph('home'));const hs=G.huntSpot();if(hs)h+=mk(hs.x,hs.z,'hn',glyph('hunt'));if(G.marker)h+=mk(G.marker.x,G.marker.z,'mk','▼');if(G.growth.rank('sense'))for(const c of chests)if(!G.world.chests[c.id]&&hypot(c.x-G.p.x,c.z-G.p.z)<90)h+=mk(c.x,c.z,'pl',glyph('star'));for(const q of G.net.peers.values())h+=mk(q.pos.x,q.pos.z,'pr',esc(q.name));for(let i=pings.length-1;i>=0;i--){if(pings[i].t<G.t)pings.splice(i,1);else h+=mk(pings[i].x,pings[i].z,'mk','◆')}if(tape._h!==h){tape._h=h;tape.innerHTML=h}
     if(G.save.settings.fps){ft+=dt;frames++;if(ft>.5){$('#fps').textContent=round(frames/ft)+' fps · '+round(G.gfx.size[2]*100)+'%';ft=frames=0}}$('#fps').hidden=!G.save.settings.fps}
   // ---- first steps, one at a time
   const steps=[['arm',()=>G.save.arms.length>1,'Press J to craft your first weapon. You have enough for a sword, spear, club or bow.'],['reeds',()=>G.count('fibre')>=3||G.save.tool,'Walk up to reeds or grass and hold E to gather fibre.'],['wood',()=>(G.save.stats.chops||0)>2,'Stand beside a tree and hold E to chop it.'],['tool',()=>G.save.tool>0,'Break a rock for stone, then press J and choose Tools to make Flint Tools.'],['fight',()=>(G.save.stats.kills||0)>0,()=>G.save.hand==='bow'?'Hold click to draw, let go to shoot. G swaps weapons. Something in the reeds is hungry.':'Click to strike, Q to dodge, right click to guard. Something in the reeds is hungry.'],['build',()=>(G.save.stats.built||0)>0,'Press B to build. Start with a campfire or a foundation.'],['cook',()=>(G.save.stats.crafted||0)>1,'Cook at a campfire with E, or make salves with J.'],['city',()=>G.save.seen.includes('city'),'Follow the road north to Lanternrest, the market city.'],['tame',()=>G.save.pets.length>0,'Make bait with J, wear a beast down, then press T to throw it and hold E to calm it.'],['hunt',()=>G.save.hunt||G.save.trophies.length,'Press L and track your first great hunt.']]
   const tipNow=()=>{
+    if(G.practice&&G.practice!=='stormwing'&&G.practice!=='taming')return 'Flight practice · No saves. Press U to ride your companion.'
     if(G.practice==='stormwing')return 'Flight practice · No saves. U to ride Kestrel. Hold Space to climb.'
     if(G.practice==='taming')return G.save.pets.length?'Practice complete · Press O to care for your new companion. Progress here is temporary.':'Taming practice · No saves. Aim at the golden stag and press T before approaching.'
     if(G.build?.list.has('demo-nightfire'))return G.build.war.active?'Red dots are raiders. Sound the drum with E near the east wall, or fire the ballista upstairs.':'Nightwatch practice · No saves. Use E at the gate, then E at the burning beacon. B then Tab opens the builder’s book.'

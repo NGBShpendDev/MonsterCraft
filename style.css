@@ -423,3 +423,14 @@ kbd{font:600 11px/1 inter;display:inline-block;padding:4px 6px;border:1px solid 
 .chart-key span:before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#fff}
 .chart-key span:nth-child(2):before{background:#8fe3ff}
 .chart-key span:nth-child(3):before{background:#ff997b}
+
+/* Inside an address, the compass and combat bar give way to the house name. */
+#hud[data-room] :is(#compass,#skills,#quick,#hint,#track,#cross,#lock,#banner,#bearings,#trail-radar,#party-tags){display:none}
+#hud[data-room]::before,#hud[data-room]::after{
+  position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;text-align:center;
+  padding:8px 22px;color:#ffebbf;background:linear-gradient(90deg,transparent,#19150ff2 12%,#19150ff2 88%,transparent)
+}
+#hud[data-room]::before{content:attr(data-room);top:12px;bottom:auto;right:auto;min-width:240px;font:small-caps bold 21px Georgia;letter-spacing:.6px}
+#hud[data-room]::after{content:attr(data-doors);bottom:20px;font-size:13px}
+#hud[data-room] #prompt{bottom:13%}
+@media(max-width:950px){#hud[data-room]::after{bottom:146px}#hud[data-room] #prompt{bottom:193px}}

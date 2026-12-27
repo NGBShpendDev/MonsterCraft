@@ -1,46 +1,56 @@
 import * as T from 'three'
+import {wake} from './sky-fx.js'
+import {skies} from './sky.js'
 import {height} from './world.js'
 const {max,min,abs,sin,cos}=Math,{smoothstep}=T.MathUtils
 const tip=new T.Vector3(),edge=new T.Vector3(),point=new T.Vector3()
 const count=20
 
-// Sample an actual primary feather at bind time. Store that point in the
-// wrist's local frame so the two trails split and twist with the skeleton.
+// Save the weighted vertices themselves. On Mudtopia's drakes several
+// fingers share the membrane and the widest point needn't be on the wrist.
 export function wingTips(m){
-  if(m.kind!=='heron')return
-  const mesh=m.body.body.getObjectByProperty('isSkinnedMesh',true)
-  if(!mesh)return
+  if(m.kind!=='heron'&&!m.s.sky)return
   m.body.updateMatrixWorld(true)
-  const inv=m.body.matrixWorld.clone().invert()
-  const ends=[new T.Vector3(),new T.Vector3()]
-  for(let i=0;i<mesh.geometry.attributes.position.count;i++){
-    mesh.getVertexPosition(i,tip).applyMatrix4(mesh.matrixWorld).applyMatrix4(inv)
-    if(tip.x<ends[0].x)ends[0].copy(tip)
-    if(tip.x>ends[1].x)ends[1].copy(tip)
-  }
-  m.wings=ends.map((p,i)=>{
-    const bone=m.bones[i?'tipL':'tipR'].b
-    return {bone,local:bone.worldToLocal(m.body.localToWorld(p)),side:i?1:-1}
+  const inv=m.body.matrixWorld.clone().invert(),ends=[{span:0,side:-1},{span:0,side:1}]
+  m.body.body.traverse(mesh=>{
+    if(!mesh.isSkinnedMesh)return
+    for(let i=0;i<mesh.geometry.attributes.position.count;i++){
+      mesh.getVertexPosition(i,tip).applyMatrix4(mesh.matrixWorld).applyMatrix4(inv)
+      const end=ends[tip.x>0?1:0]
+      if(abs(tip.x)>end.span){
+        end.span=abs(tip.x)
+        end.mesh=mesh
+        end.index=i
+      }
+    }
   })
+  for(const w of ends){
+    const left=m.sampleDrake?w.side<0:w.side>0
+    const name=(m.sampleDrake?'Fan':m.s.sky?'Tip':'tip')+(left?'L':'R')
+    w.bone=m.bones[name].b
+    w.at=new T.Vector3()
+  }
+  m.wings=ends
 }
 
-function ribbon(scene){
+function ribbon(scene,m){
+  const sky=skies[m.kind]
   const geom=new T.PlaneGeometry(1,1,1,count-1)
   const attr=geom.attributes.position
   attr.setUsage(T.DynamicDrawUsage)
   const mat=new T.ShaderMaterial({
     transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
-    uniforms:{intensity:{value:0}},
+    uniforms:{intensity:{value:0},ink:{value:sky?new T.Color(sky.color):new T.Color(.10,.52,1.)}},
     vertexShader:`varying vec2 v;
       void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 v;uniform float intensity;
+    fragmentShader:`varying vec2 v;uniform float intensity;uniform vec3 ink;
       void main(){
         float x=abs(v.x*2.-1.);
         float w=(1.-smoothstep(.0,1.,x))*.42+.58*(1.-smoothstep(.0,.22,x));
-        gl_FragColor=vec4(mix(vec3(.10,.52,1.),vec3(.68,1.,1.),w),w*v.y*v.y*intensity);
+        gl_FragColor=vec4(mix(ink,ink+.46,w),w*v.y*v.y*intensity);
       }`})
   const strip=new T.Mesh(geom,mat)
-  strip.name='Stormwing slipstream'
+  strip.name=m.s.name+' slipstream'
   strip.frustumCulled=false
   scene.add(strip)
   let age=0
@@ -48,7 +58,7 @@ function ribbon(scene){
   return {
     dispose(){strip.removeFromParent();geom.dispose();mat.dispose()},
     tick(dt,wing,power){
-      wing.bone.localToWorld(tip.copy(wing.local))
+      tip.copy(wing.at)
       if(!strip.visible||samples[0].distanceToSquared(tip)>9)for(const p of samples)p.copy(tip)
       strip.visible=power>.015
       if(!strip.visible)return
@@ -75,13 +85,22 @@ export function beastEffects(G,m,dt,far){
   const f=m.motion
   if(!f)return
   if(m.wings){
-    const power=far>64||G.save.settings?.calm?0:f.air*smoothstep(f.speed,5,13)*(.38+.58*f.dive+.73*abs(f.bank))
+    const enabled=far<=64&&!G.save.settings?.calm&&!m.dead
+    const power=enabled?f.air*smoothstep(f.speed,4,13)*(.38+.58*f.dive+.73*abs(f.bank)+.55*f.power)*(m.kind==='moth'?.38:1):0
+    if(enabled){
+      m.body.updateMatrixWorld(true)
+      for(const w of m.wings)w.mesh.getVertexPosition(w.index,w.at).applyMatrix4(w.mesh.matrixWorld)
+    }
+    if(m.s.sky){
+      if(enabled&&!m.wake&&(f.air>.03||m.act))m.wake=wake(G,m)
+      m.wake?.tick(dt,enabled)
+    }
     for(const wing of m.wings){
-      if(power>.015&&!wing.trail)wing.trail=ribbon(G.overlay)
+      if(power>.015&&!wing.trail)wing.trail=ribbon(G.overlay,m)
       wing.trail?.tick(dt,wing,power)
     }
   }
-  if(far>32||m.dead)return
+  if(far>32||m.dead||G.save.settings?.calm)return
   const flying=f.wasAir
   const touchdown=f.landAge===0,launch=f.launchAge===0
   const wash=flying&&(launch||f.thump&&f.alt<2.5)

@@ -37,7 +37,7 @@ export function river(){
  const r={active:false,depth:0,breath:1,forced:false,vertical:0,blend:0}
  return Object.assign(r,{
    reset(){Object.assign(r,{active:false,depth:0,breath:1,forced:false,vertical:0,blend:0})},
-   update(dt,bed,allowed,down,up,rank){
+   update(dt,bed,allowed,down,up,rank,airBell=false){
      const limit=max(0,-bed-1.32)
      r.active=!!allowed&&bed<(r.active?-.81:-1.19)
      if(!r.active){r.depth=r.vertical=0;r.forced=false}
@@ -48,7 +48,7 @@ export function river(){
        if(!r.depth||r.depth===limit)r.vertical=0
      }
      r.blend+=(Number(r.active)-r.blend)*(1-exp(-dt*10))
-     r.breath=clamp(r.breath+dt*(r.depth>.32?-1/(rank>=4?32:22):.27),0,1)
+     r.breath=clamp(r.breath+dt*(r.depth>.32?-1/((rank>=4?32:22)*(airBell?1.5:1)):.27),0,1)
      if(!r.breath)r.forced=true
      if(r.breath>.45&&!down)r.forced=false
    },

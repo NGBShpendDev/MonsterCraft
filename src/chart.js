@@ -1,10 +1,12 @@
 // The street atlas uses the actual building transforms and compass coordinates.
+import { boroughs } from './boroughs.js'
 import { wards, stamps } from './wards.js'
 const { cos, sin, PI, hypot, round } = Math
-export const span = 268
+export const span = 322
 const hex = (n) => '#' + n.toString(16).padStart(6, '0')
 export function atlas(G) {
   const n = stamps(G.save)
+  const gates=boroughs.map(({name,i,x,z,color})=>`<button data-do="pinWharf" data-v="${i}"><b style="--guild:${hex(color)}">${'ESWN'[i>>1]}</b><span>${name}<small>${i%2?'Clock exchange':'Windmill'}</small></span><small>${round(hypot(G.p.x-x,G.p.z-z))} m</small></button>`).join('')
   const rows = wards
     .map(({ name, trade, color, id, x, z }, i) => {
       const done = G.save.seen.includes(id),
@@ -19,7 +21,7 @@ export function atlas(G) {
     <aside class="list"><h3>Lanternrest <small>${n} / 8</small></h3>
       <p class="dim">${n === 8 ? 'Guild circuit complete.' : 'Mark a pier, then press E under its sign. Collect all eight seals for 120 coins.'}</p>
       ${G.net.online ? '<div class="chart-key"><span>You</span><span>Party</span><span>Down</span></div>' : ''}
-      <div class="ward-list">${rows}</div>
+      <div class="ward-list">${rows}</div><h3>Gate markets</h3><p class="dim">Look for gold diamonds to take a delivery. Main stalls open from 7 am to 6 pm.</p><div class="ward-list">${gates}</div>
       <div class="acts"><button data-do="atlas">World map</button>${G.marker ? '<button data-do="unmark">Clear marker</button>' : ''}</div>
     </aside></div>`
 }
@@ -58,13 +60,17 @@ export function drawAtlas(G, c) {
     g.fillText(label, x, y)
   }
   g.fillStyle = ink
-  g.fillRect(-134, -134, 268, 268)
-  for (let i = -128; i <= 128; i += 16) {
+  g.fillRect(-161, -161, 322, 322)
+  for (let i = -160; i <= 160; i += 16) {
     g.fillStyle = '#ffffff09'
-    g.fillRect(i, -134, 0.2, 268)
-    g.fillRect(-134, i, 268, 0.2)
+    g.fillRect(i, -161, 0.2, 322)
+    g.fillRect(-161, i, 322, 0.2)
   }
   disk(0, 0, 121, '#273c34', '#8f865d', 0.6)
+  for(const {x,z,yaw} of boroughs){
+    g.save();g.translate(x,z);g.rotate(-yaw)
+    g.fillStyle='#aa8456';g.fillRect(-16,-12,32,24);g.fillRect(-4,-16,8,4);g.restore()
+  }
   disk(0, 0, 114, '#524b38', gold, 1.4)
   for (let i = 0; i < 8; i++) {
     const a = (i * PI) / 4
@@ -78,14 +84,14 @@ export function drawAtlas(G, c) {
   disk(0, 0, 69.5, null, '#267884', 10.6)
   for (const [key, t] of G.town.pieces.types) {
     if (
-      !/^(home-|loft-|hall|stall-|townhall|barracks|conservatory|wayhouse|shop|shipyard|tower|arch|pier|rose-tree|lime-tree)/.test(
+      !/^(home-|terrace-|loft-|hall|stall-|townhall|barracks|conservatory|wayhouse|shop|shipyard|tower|arch|pier|rose-tree|lime-tree)/.test(
         key
       )
     )
       continue
     for (const { m } of t.list) {
       const e = m.elements
-      if (hypot(e[12], e[14]) > 117) continue
+      if (hypot(e[12], e[14]) > 151) continue
       g.save()
       g.translate(e[12], e[14])
       g.rotate(Math.atan2(e[2], e[0]))
@@ -121,30 +127,31 @@ export function drawAtlas(G, c) {
     text(G.save.seen.includes(id) ? '✓' : String(i + 1), x, z + 0.25, 6)
     text(name, cos(a) * 90, sin(a) * 90, 5.3)
   })
-  if (G.marker && hypot(G.marker.x, G.marker.z) < 129) disk(G.marker.x, G.marker.z, 7.8, null, '#85f6ff', 1.5)
+  for(const {x,z,color} of boroughs)disk(x,z,3.2,hex(color),light)
+  if (G.marker && hypot(G.marker.x, G.marker.z) < 155) disk(G.marker.x, G.marker.z, 7.8, null, '#85f6ff', 1.5)
   // Project distant players onto the rim. Stagger labels when friends
   // stand on the same pier, keeping all names inside the canvas.
   for (const peer of G.net.peers.values()) {
     if (!peer.d) continue
     const { x, z } = peer.pos
     const distance = hypot(x, z)
-    const factor = Math.min(1, 119 / (distance || 1))
+    const factor = Math.min(1, 150 / (distance || 1))
     const px = x * factor, pz = z * factor
     const color = peer.dead ? '#ff997b' : '#8fe3ff'
     disk(px, pz, 3.2, color, ink, 0.9)
     const name = peer.name
     g.font = 'bold 5.6px Georgia'
     const half = g.measureText(name).width / 2 + 1.5
-    const left = Math.max(-132 + half, Math.min(132 - half, px))
+    const left = Math.max(-158 + half, Math.min(158 - half, px))
     const y = [-8, 9, -16, 17, -24, 25].map(offset => pz + offset).find(y =>
-      Math.abs(y) < 130 && occupied.every(l => Math.abs(y - l.y) > 7 || Math.abs(left - l.x) > half + l.half)
+      Math.abs(y) < 156 && occupied.every(l => Math.abs(y - l.y) > 7 || Math.abs(left - l.x) > half + l.half)
     )
     text(name, left, y ?? pz - Math.sign(pz || 1) * 8, 5.6, color)
   }
   const p = G.p,
     d = hypot(p.x, p.z),
-    f = Math.min(1, 119 / (d || 1))
+    f = Math.min(1, 150 / (d || 1))
   disk(p.x * f, p.z * f, 3.1, '#fff', ink, 1)
-  if (d > 119) text('YOU · ' + round(d) + ' m', -97, 125, 4.4)
+  if (d > 150) text('YOU · ' + round(d) + ' m', -97, 125, 4.4)
   g.restore()
 }

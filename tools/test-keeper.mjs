@@ -181,7 +181,7 @@ try{
       G.input.held.add('forward')
       for(let i=0;i<35;i++){
         frames(1)
-        check(m.tack.getWorldPosition(new T.Vector3()).distanceTo(G.hero.root.position)<.025,'seat drift '+m.kind)
+        check(m.tack.getWorldPosition(new T.Vector3()).distanceTo(G.hero.root.position)<.025,'seat drift '+m.kind+' at frame '+i)
       }
       G.input.held.clear()
       if(m.kind!=='heron'){

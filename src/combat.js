@@ -59,8 +59,9 @@ export async function createCombat(G){
     if(e.pvp){G.net.send('pvp',{to:e.id,n:round(n*.42),e:o.element||'',kb:o.weight||.4});return n}
     e.flash=1;if(!e.boss)e.hurtT=.3
     const status={};if(o.burn)status.burn=o.burn;if(o.soak)status.soak=o.soak;if(o.freeze)status.freeze=o.freeze;if(o.stun)status.stun=o.stun;if(o.mark)status.mark=o.mark;if(o.slow)status.slow=o.slow
-    const part=o.dot?null:partFor(e,o);const kb=o.dot||o.pet||e.boss?0:(o.weight||.35)*6
-    const hit={m:e.id,n,by:G.net.pid,s:status,part,kx:kb?(e.pos.x-p.x)/max(.5,gap(e.pos,p))*kb:0,kz:kb?(e.pos.z-p.z)/max(.5,gap(e.pos,p))*kb:0,w:o.weight||.3,pb:o.pet?1:1+.2*g.rank('breaker'),pet:o.pet?1:0}
+    const part=o.dot?null:partFor(e,o);const kb=o.dot||e.boss?0:o.pet?o.petPush||0:(o.weight||.35)*6
+    const source=o.petPush?o.source:p
+    const hit={m:e.id,n,by:G.net.pid,s:status,part,kx:kb?(e.pos.x-source.x)/max(.5,gap(e.pos,source))*kb:0,kz:kb?(e.pos.z-source.z)/max(.5,gap(e.pos,source))*kb:0,w:o.weight||.3,pb:o.pet?1:1+.2*g.rank('breaker'),pet:o.pet?1:0}
     const intact=part&&e.partHp[part]>0
     if(G.net.auth)C.applyHit(hit);else{G.net.send('hit',hit);stat(e,status)}
     contacts.strike(e,o,crit,intact&&e.partHp[part]<=0)

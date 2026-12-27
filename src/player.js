@@ -25,7 +25,7 @@ export function createPlayer(G){
   const gear=traversalGear(G.scene),effects=movementEffects(G)
   const hitDirection=V()
   let dodgeRequest=-1
-  P.reset=(x,z,yaw=0,y)=>{p.set(x,y??max(height(x,z),0),z);vel.set(0,0,0);P.yaw=yaw
+  P.reset=(x,z,yaw=0,y)=>{G.rooms?.leave();p.set(x,y??max(height(x,z),0),z);vel.set(0,0,0);P.yaw=yaw
     aim.set(sin(yaw),0,-cos(yaw));hero.root.rotation.y=PI-yaw
     P.climb=P.swing=null;P.work=null;P.dodge=0;P.dodgeAt=-1;dodgeRequest=-1;
     P.transfer=null;gear.reset();effects.reset();P.glide=false;hitDirection.setScalar(0);air=run=cool=0
@@ -105,7 +105,7 @@ export function createPlayer(G){
     if(dir.lengthSq()&&P.work&&!P.work.still)P.work=null
     if(P.sit&&(dir.lengthSq()||I.hit('jump')))P.sit=false
     const bed=height(p.x,p.z),was=swim.active
-    swim.update(dt,bed,!ride&&!travel.supported&&!travel.active&&!P.climb&&!P.swing&&(!P.falling||p.y<-.4&&P.dy<=0),live&&I.down('low'),live&&I.down('jump')||dead,st.breathRank||0)
+    swim.update(dt,bed,!ride&&!travel.supported&&!travel.active&&!P.climb&&!P.swing&&(!P.falling||p.y<-.4&&P.dy<=0),live&&I.down('low'),live&&I.down('jump')||dead,st.breathRank||0,G.river?.owned.lung)
     if(was!==swim.active){steps.reset();travel.cancelInput();sound('splash');G.water.ripple(p.x,p.z,1.6)}
     const wet=bed<-.05&&p.y<.05&&!travel.supported,deep=wet&&!swim.active&&!(ride&&ride.t.swim)
     // ---- what the ape wants to do
@@ -136,7 +136,7 @@ export function createPlayer(G){
     const flying=ride?.t.fly&&P.falling
     const alt=p.y-floor(p.x,p.z)
     const dive=flying&&live&&I.down('low')
-    if(!flying||!I.down('jump')||st.stamina>18)P.winded=false
+    if(!flying||!I.down('jump')&&!(ride.kind==='moth'&&I.down('vine'))||st.stamina>18)P.winded=false
     if(flying&&st.stamina<1)P.winded=true
     const climbKey=flying&&live&&!dive&&I.down('jump')&&!P.winded
     if(climbKey&&alt<46)stam(dt*7)
@@ -144,7 +144,7 @@ export function createPlayer(G){
     const canGlide=!roll&&!travel.active&&!ride&&st.glide!==false&&P.falling&&(I.down('jump')||I.down('vine'))&&P.dy<-.5&&air>.5&&!P.climb&&!P.swing&&!tech&&st.stamina>1&&live&&p.y-floor(p.x,p.z)>1.4
     if(canGlide&&!P.glide)sound('take');P.glide=canGlide;if(P.glide&&!ride){stam(dt*4.5*(st.grip||1));far('glide',dt*7,16)}
     run=damp(run,sprint&&hypot(vel.x,vel.z)>6.6&&!P.falling&&!wet&&!locked&&!P.guarding&&P.dodge<=0?1:0,sprint?1.5:9,dt)
-    const rate=(ride?f_.ride*(deep?.5:1):(swim.active?4.2*(st.swim||1):deep?3.1:5.4+1.5*run)*(st.speed||1)*(1+(G.aura?.speed||0)))*(P.guarding?.42:G.combat?.drawing?.55:1)*(P.slow>t?.62:1)
+    const rate=(ride?f_.ride*(deep?.5:1):(swim.active?4.2*(st.swim||1)*(G.river?.owned.fins?1.25:1):deep?3.1:5.4+1.5*run)*(st.speed||1)*(1+(G.aura?.speed||0)))*(P.guarding?.42:G.combat?.drawing?.55:1)*(P.slow>t?.62:1)
     const free=!ride&&!swim.active&&!P.climb&&!P.swing&&!tech&&P.dodge<=0&&!P.work&&!travel.active
     const plunge=free&&P.falling&&P.dy<=0&&live&&I.down('low')&&!travel.coast
     P.sight=damp(P.sight,live&&!ride&&(I.down('aim')||G.combat?.drawing)&&G.combat?.ranged&&!P.busy()?I.down('aim')?1:.55:0,12,dt);const sight=P.sight>.3
@@ -153,7 +153,12 @@ export function createPlayer(G){
     if(free&&!P.falling&&steps.sliding)steps.carve(vel,dir,dt,jump)
     const sliding=steps.update(vel,dt,swim.active||P.falling||P.dodge>0||tech||jump||P.work)
     let flightSpeed
-    if(flying)flightSpeed=steerFlight(dt,ride,vel,dir,rate*(sprint?1.55:1)*throttle,alt,{dive,climb:climbKey,glide:live&&I.down('vine')})
+    if(flying){
+      flightSpeed=steerFlight(dt,ride,vel,dir,rate*(sprint?1.55:1)*throttle,alt,{
+        dive,climb:climbKey,glide:live&&I.down('vine'),water:bed<-.025,y:p.y,exhausted:P.winded,tap:I.hit('vine'),side:sx})
+      ride.side=ride.hover?sx:ride.slip?ride.slipSide:0
+      if(ride.hover)stam(dt*3.5)
+    }
     else if(!P.climb&&!P.swing&&!travel.coast&&!sliding&&steps.spring!==1){const pace=rate*(sprint?1.55:1)*terrain*throttle;steer(vel,dir.x,dir.z,P.glide?max(pace,7.5*throttle):P.work?0:pace,P.falling,dt)}
     if(tech){vel.copy(tech.dir).multiplyScalar(tech.stride||0);if(tech.freedom)vel.addScaledVector(dir,rate*tech.freedom)
       const rem=tech.m.contact-tech.age;if(P.falling&&tech.m.form==='leap'&&rem<.23)travel.launch(min(-1,(travel.surface(p.x,p.z)-p.y)/max(dt,rem+dt)))}
@@ -184,6 +189,7 @@ export function createPlayer(G){
     else if(locked&&steps.quick&&roll)face=atan2(locked.pos.x-p.x,locked.pos.z-p.z)
     else if((locked||P.guarding||P.cast>.2)&&e&&!sprint&&P.dodge<=0)face=atan2(e.pos.x-p.x,e.pos.z-p.z);else if(sight||P.guarding||P.cast>0||P.bow?.aim)face=atan2(aim.x,aim.z)
     else if(P.work)face=atan2(P.work.x-p.x,P.work.z-p.z);else if(G.talking)face=atan2(G.talking.pos.x-p.x,G.talking.pos.z-p.z);else if(speed>.3)face=atan2(vel.x,vel.z)
+    if(flying&&(ride.hover||ride.slip))face=atan2(aim.x,aim.z)
     const delta=atan2(sin(face-f.rotation.y),cos(face-f.rotation.y)),turn=clamp(delta*(1-exp(-dt*17)),-dt*(tech||parkour?40:14),dt*(tech||parkour?40:14));f.rotation.y+=ride?clamp(turn,-dt*4.2,dt*4.2):turn;f.position.copy(p)
     if(P.transfer){
       const v=P.transfer
@@ -194,6 +200,7 @@ export function createPlayer(G){
     if(ride){
       ride.yaw=f.rotation.y
       ride.clearance=max(0,p.y-ground)
+      if(!P.falling&&ride.airborne)G.pets.resetFlight(ride)
       ride.airborne=P.falling
       ride.vertical=P.dy
       f.position.y+=G.pets.saddleY(ride)
@@ -201,7 +208,7 @@ export function createPlayer(G){
     const a=f.rotation.y
     if(!P.falling||parkour||P.climb||P.swing||P.dead)P.glide=false
     const canopy=gear.update(dt,t,p,a,turn,P.climb,P.swing,P.glide&&!ride,!!G.save.settings?.calm)
-    wild.vertical=swim.vertical
+    wild.vertical=swim.vertical;wild.salvage=G.river?.reach||0
     P.idle=speed<.2&&!tech&&!P.work&&!P.falling&&!locked?P.idle+dt:0
     wild.canopy=canopy;wild.run=run;wild.swim=swim.blend;wild.depth=swim.depth;wild.dive=max(0,-swim.vertical)*.2;wild.idle=P.idle;wild.sit=P.sit;wild.rain=G.rain||0;wild.look=sin(t*.6)*.4;wild.reach=damp(wild.reach,P.reach?1:0,9,dt)
     const s=P.pose={wild,downed:P.dead,hitX:hitDirection.x*cos(a)-hitDirection.z*sin(a),
@@ -215,22 +222,24 @@ export function createPlayer(G){
     effects.tick(dt,s,gear.sail,impact,airstep,wet)
     camera_(dt,t,{dx,dz,sprint,sight,locked,ground,tech,e})
   }
-  let parkourKind,mountW=0,mountH=2,soar=0,flightView=0
+  let parkourKind,mountW=0,mountH=2,soar=0,flightView=0,span=0
   function camera_(dt,t,{dx,dz,sprint,sight,locked,ground,tech,e}){
     const m=follow.tick(dt,{dx,dz,y:p.y,vertical:P.dy,air:P.falling,active:!P.climb,aim:sight&&!P.work,range:e?hypot(e.pos.x-p.x,e.pos.z-p.z):30,sprint,roll:P.dodge,reduced:G.save.settings?.calm})
     if(P.mount)mountH=P.mount.h;mountW=damp(mountW,P.mount?1:0,5,dt);const tight=P.sight,size=locked?smoothstep(locked.h||2,2.6,7)*(1-.6*smoothstep(hypot(locked.pos.x-p.x,locked.pos.z-p.z),7,29)):0;tall=damp(tall,size,5,dt)
     const cine=tech?.m.ultimate&&!G.save.settings?.calm?sin(PI*tech.age/tech.m.duration):0
     const flight=P.mount?.t.fly&&P.mount.motion
     soar=damp(soar,flight?flight.air:0,4,dt)
+    span=damp(span,P.mount?.s.sky?(P.mount.kind==='ray'||P.mount.kind==='cinder'?2.25:P.mount.kind==='moth'?.55:1.35):0,4,dt)
     flightView=damp(flightView,flight&&!G.save.settings?.calm?flight.air*(.38*flight.dive-.11*flight.climb):0,4,dt)
-    const dist=lerp(P.zoom+soar*1.35+mountW*(1.2+.75*(P.mount?.h||mountH))+m.run*.5+m.roll*.7+lockW*.7+tall*3.2+cine*2.6+(P.swing||P.glide?1.6:0)+(G.build?.active?1.6:0),2.2,tight)
-    const incline=lerp(P.pitch+flightView,clamp(.2-.10*tall+(P.pitch-.16)*.35,-.1,.7),lockW)
+    const submerge=smoothstep(swim.depth,.08,.48)
+    const dist=lerp(lerp(P.zoom+soar*1.35+span+mountW*(1.2+.75*(P.mount?.h||mountH))+m.run*.5+m.roll*.7+lockW*.7+tall*3.2+cine*2.6+(P.swing||P.glide?1.6:0)+(G.build?.active?1.6:0),2.2,tight),3.15,submerge)
+    const incline=lerp(P.pitch+flightView-submerge*.13,clamp(.2-.10*tall+(P.pitch-.16)*.35,-.1,.7),lockW)
     look.copy(p);if(P.transfer)look.lerp(P.transfer.origin,P.transfer.weight)
-    look.y+=soar*.28+mountW*mountH*.45+1.58+.25*lockW+tall*.9+m.y+(swim.active?.2:0);look.x+=m.x;look.z+=m.z
+    look.y+=soar*.28-span*.28+mountW*mountH*.45+1.58+.25*lockW+tall*.9+m.y+(swim.active?.2:0)-submerge*.69;look.x+=m.x;look.z+=m.z
     goal.copy(look);goal.x-=aim.x*dist*cos(incline);goal.z-=aim.z*dist*cos(incline);goal.y+=dist*sin(incline)
     const off=lerp(.52*smoothstep(dist,1,4)*(1-lockW*.4),.78,tight),rx=cos(P.yaw)*off,rz=sin(P.yaw)*off;goal.x+=rx;goal.z+=rz
     let clear=dist;const n=Math.ceil(dist/.2)
-    for(let i=1;i<=n;i++){q.lerpVectors(look,goal,i/n);if(q.y<max(swim.depth>.4?-99:.16,height(q.x,q.z)+.24)||solids.some(a=>!a.person&&!(a.plant)&&cameraBlocked(a,q,height))){clear=max(.4,(i-1)*.2);break}}
+    for(let i=1;i<=n;i++){q.lerpVectors(look,goal,i/n);if(q.y<max(submerge>.1?-99:.16,height(q.x,q.z)+.24)||solids.some(a=>!a.person&&!(a.plant)&&cameraBlocked(a,q,height))){clear=max(.4,(i-1)*.2);break}}
     P.arm=min(clear,damp(P.arm,clear,7,dt));goal.lerpVectors(look,goal,P.arm/dist);const lift=1-smoothstep(P.arm,.3,2);goal.y+=lift*.6
     P.shake=max(0,P.shake-dt*1.7);if(!G.save.settings?.calm&&P.shake>0){goal.x+=sin(t*71)*P.shake*.10;goal.y+=sin(t*83)*P.shake*.13}
     look.x+=rx*P.arm/dist*.96;look.z+=rz*P.arm/dist*.96

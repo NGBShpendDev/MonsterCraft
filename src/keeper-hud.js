@@ -1,3 +1,4 @@
+import {skies} from './sky.js'
 import {species} from './beasts.js'
 import {tames} from './pets.js'
 import {items} from './items.js'
@@ -33,15 +34,33 @@ export function keeperHUD(G,root,glyph){
   flight.innerHTML=`<div class="flight-line">${glyph('wing')}<b></b>
     <span>${glyph('rise')}<strong></strong> m</span>
     <span>${glyph('swift')}<strong></strong> m/s</span></div>
-    <small><kbd>Space</kbd> Climb <kbd>F</kbd> Coast <kbd>C</kbd> Dive</small>`
+    <small><kbd>Space</kbd> Climb <kbd>F</kbd> <span>Coast</span> <kbd>C</kbd> Dive</small>
+    <div class="power" hidden><span></span><i><i></i></i></div><div class="talents"></div>`
+  const verb=flight.querySelector('small span'),power=flight.querySelector('.power'),charge=power.querySelector('i i'),powerText=power.querySelector('span'),talents=flight.querySelector('.talents')
   const mode=flight.querySelector('b'),[alt,speed]=flight.querySelectorAll('strong')
   function flying(){
     const e=G.player.mount
     flight.hidden=!e?.t.fly||G.player.dead
     if(flight.hidden)return
-    const f=e.motion,winded=G.player.winded&&e.airborne
-    const label=!e.airborne?'Take off':winded?'Resting':e.clearance>45&&G.input.down('jump')?'Ceiling':
-      e.vertical>1?'Climbing':e.clearance<3&&e.vertical<0?'Landing':e.vertical<-4?'Diving':G.input.down('vine')?'Coasting':'Gliding'
+    const f=e.motion,winded=G.player.winded&&e.airborne,sky=skies[e.kind]
+    if(flight.dataset.mount!==e.kind){
+      flight.dataset.mount=e.kind
+      flight.style.setProperty('--accent',sky?.ink||'#9ee4ea')
+      text(verb,sky?.verb||'Coast')
+      text(talents,G.pets.rideMoves(e).map((a,i)=>(i||'Click')+' '+a.id).join('   ·   '))
+      power.hidden=!sky||e.kind==='moth'
+    }
+    if(!power.hidden){
+      const q=e.charge||0,r=e.kind==='ray'
+      const hint=e.kind==='cinder'?(e.spring?'Surging':e.braking?'Release F to surge':'Brake at speed'):
+        e.kind==='frost'?(e.updraft?'Rising':q>.22?'F to rise':'Glide for frost'):
+        e.kind==='umbra'?(q>=1?'F + direction':'Recovering'):
+        e.ignite?'Burning heat':q>(r?.25:.18)?(r?'Space to vault':'F to ignite'):(r?'Skim water':'Dive for heat')
+      text(powerText,hint)
+      charge.style.transform='scaleX('+q+')'
+    }
+    const label=!e.airborne?'Take off':e.updraft?'Updraft':e.slip?'Slipping':e.braking?'Braking':e.spring?'Surging':e.ignite?'Igniting':e.hover?'Hovering':e.vaultTime?'Vaulting':e.skim?'Skimming':winded?'Resting':e.clearance>45&&G.input.down('jump')?'Ceiling':
+      e.vertical>1?'Climbing':e.clearance<3&&e.vertical<0?'Landing':e.vertical<-4?'Diving':G.input.down('vine')&&(!sky||e.kind==='ray')?'Coasting':'Gliding'
     text(mode,label)
     flight.classList.toggle('tired',!!winded)
     text(alt,String(Math.round(e.clearance||0)))
@@ -50,8 +69,8 @@ export function keeperHUD(G,root,glyph){
   function trail(){
     const t=G.pets.trail()
     if(!t||G.tame.m)return ''
-    const {kind,near,distance,bait}=t,have=G.count(bait)
-    const where=near?Math.round(distance)+' m · '+(tames[kind].shy?'No fighting needed':'Tame at '+(near.boss?20:45)+'% health'):tames[kind].home
+    const {kind,near,distance,bait,roost}=t,have=G.count(bait)
+    const where=near?Math.round(distance)+' m · '+(tames[kind].shy?'No fighting needed':'Tame at '+(near.boss?20:45)+'% health'):roost?Math.round(distance)+' m · '+tames[kind].home:tames[kind].home
     return `<div class="tame-trail"><b>${glyph('paw')} ${species[kind].name}</b>
       <small>${where}</small><small>${items[bait].name} ×${have} · O for guide</small></div>`
   }

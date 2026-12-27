@@ -1,4 +1,5 @@
 // The growth and beast menus: hunter rank, masteries, companions, field guide.
+import {skies} from './sky.js'
 import {trees,trackIds,milestones,titleAt,need,guideSteps,guidePoints,guideTier,RANKS,MASTERY} from './growth.js'
 import {tames,diets,traits,roles,skillLevels,petNeed,PETCAP,hearts,skillsOf,weakAt} from './pets.js'
 import {species,tints} from './beasts.js'
@@ -33,7 +34,7 @@ export function createPages(G,{esc,glyph,pic,sel,bar}){
   const hpOf=q=>{const e=G.pets.out.find(e=>e.q===q);return e&&!e.fallen?e.hp/e.max:q.hp}
   const pills=on=>`<nav class="pills beastnav"><button data-do="btab" data-v="mine" class="${on==='mine'?'on':''}">Companions <small>${S().pets.length} of ${g().stable()}</small></button><button data-do="btab" data-v="guide" class="${on==='guide'?'on':''}">Field guide <small>${Object.keys(S().guide).length} of ${Object.keys(species).length}</small></button>${on==='mine'&&S().pets.length?`<span class="stances">${[['guard','Defend me'],['wild','Hunt freely'],['calm','Do not fight']].map(([k,t])=>`<button data-do="stance" data-v="${k}" class="${S().stance===k?'on':''}">${t}</button>`).join('')}</span>`:''}</nav>`
   const preview=(kind,small=false)=>`<div class="beast-view ${small?'compact':''}">${[
-    ['idle','Rest'],['move','Run'],['attack','Strike'],...(kind==='heron'?[['fly','Fly']]:[])
+    ['idle','Rest'],['move',skies[kind]?'Move':'Run'],['attack','Strike'],...(tames[kind]?.fly?[['fly','Fly']]:[])
   ].map(([id,label])=>`<button data-do="beastView" data-v="${id}" aria-pressed="${(sel.view||'idle')===id}">${label}</button>`).join('')}</div>`
   function supplies(id){
     const recipe=recipes.find(r=>r.id===id)
@@ -52,7 +53,7 @@ export function createPages(G,{esc,glyph,pic,sel,bar}){
       ${t.ride?`<div class="ride-ready"><b>${t.fly?glyph('wing'):glyph('paw')}${h<2?40-bond+' bond to ride':!G.count('saddle')?'Needs a saddle':mounted?'In the saddle':out?'Ready to ride':'Call to ride'}</b>
         ${out&&!mounted&&h>=2&&G.count('saddle')&&!G.player.mount?`<button data-do="petRide" data-v="${q.id}">Ride now</button>`:''}</div>
         ${!G.count('saddle')?supplies('saddle'):''}
-        ${t.fly?'<small>Space to climb · F to coast · C to dive</small>':t.swim?'<small>Swims across deep water</small>':''}`:''}
+        ${skies[q.kind]?`<small>${skies[q.kind].power}</small><small>${species[q.kind].moves.map((a,i)=>`${i||'Click'} · ${a.id}`).join(' / ')}</small>`:t.fly?'<small>Space to climb · F to coast · C to dive</small>':t.swim?'<small>Swims across deep water</small>':''}`:''}
     </div>`
   }
   function mine(){const s=S();if(!s.pets.length)return pills('mine')+`<div class="nobeasts"><div><h2>Your stable is empty</h2><p>Start with a Moss Stag in a forest clearing.</p><ol><li><b>Wear it down</b>Fight until its health is low. A Moss Stag only needs a quiet approach.</li><li><b>Throw bait</b>Face a stag within 19 m and press T to throw Sweet Bait.</li><li><b>Calm it by hand</b>Hold E while calm. Release at the bell for extra trust. Wait for green before holding again.</li><li><b>Raise it</b>It levels up, learns skills, fights beside you and may carry you.</li></ol>${supplies("bait-sweet")}<button class="big" data-do="btab" data-v="guide">Open the field guide</button></div><div class="show big"><canvas data-live="stag:0"></canvas></div></div>`
@@ -67,10 +68,10 @@ export function createPages(G,{esc,glyph,pic,sel,bar}){
         <p class="dim">${esc(q.name)} joined you on day ${q.day} and has helped with ${q.kills} ${q.kills===1?'kill':'kills'}.</p><button class="quiet" data-do="petfree" data-v="${q.id}">${sel.free===q.id?`Yes, let ${esc(q.name)} go for good`:'Return to the wild'}</button></section></div>`}
   function guide(){const s=S(),ks=Object.keys(species),k=sel.kind_||G.pets.trail()?.kind||ks.find(k=>s.guide[k])||ks[0],e=s.guide[k],z=species[k],t=tames[k],n=guideTier(k,e),steps=guideSteps(k),p=guidePoints(e),km=g().mastery('keeper').level,known=!!e
     const selected=k
-    const card=k=>{const e=s.guide[k],n=guideTier(k,e),t=tames[k];return `<button class="beast ${e?'':'dark'} ${k===selected?'on':''}" data-do="species" data-v="${k}">${art.mug(k)}<b>${e?species[k].name:'Unknown'}</b><span class="tiers">${[1,2,3].map(i=>`<i class="${n>=i?'on':''}"></i>`).join('')}</span>${e?.t?`<em>${glyph('paw')}${e.t>1?e.t:''}</em>`:''}</button>`}
+    const card=k=>{const e=s.guide[k],n=guideTier(k,e),t=tames[k];return `<button class="beast ${e||skies[k]?'':'dark'} ${k===selected?'on':''}" data-do="species" data-v="${k}">${art.mug(k)}<b>${e||skies[k]?species[k].name:'Unknown'}</b><span class="tiers">${[1,2,3].map(i=>`<i class="${n>=i?'on':''}"></i>`).join('')}</span>${e?.t?`<em>${glyph('paw')}${e.t>1?e.t:''}</em>`:''}</button>`}
     const need_=t?z.boss?g().rank('king')?s.trophies.includes(k)?'':'Slay it once first':'Needs the Kingmaker skill':km<t.mastery?`Needs Beastkeeper mastery ${t.mastery}`:'':''
-    return pills('guide')+`<div class="cols guide"><div class="grow list"><h4>The wild</h4><div class="beasts">${ks.filter(k=>!species[k].boss).map(card).join('')}</div><h4>Great beasts</h4><div class="beasts">${ks.filter(k=>species[k].boss).map(card).join('')}</div></div>
-      <section class="detail wide card list"><div class="show small ${known?'':'dark'}"><canvas data-live="${k}:0" data-motion="${known?sel.view||'idle':'idle'}"></canvas>${known?preview(k,true):''}</div><h3>${known?z.name:'Unknown beast'}</h3>${known?`<p>${t?.note||z.title||'It wants nothing from you but distance.'}</p>
+    return pills('guide')+`<div class="cols guide"><div class="grow list"><h4>Flying mounts</h4><div class="beasts">${Object.keys(skies).map(card).join('')}</div><h4>The wild</h4><div class="beasts">${ks.filter(k=>!species[k].boss&&!skies[k]).map(card).join('')}</div><h4>Great beasts</h4><div class="beasts">${ks.filter(k=>species[k].boss).map(card).join('')}</div></div>
+      <section class="detail wide card list"><div class="show small ${known||skies[k]?'':'dark'}"><canvas data-live="${k}:0" data-motion="${known||skies[k]?sel.view||'idle':'idle'}"></canvas>${known||skies[k]?preview(k,true):''}</div><h3>${known||skies[k]?z.name:'Unknown beast'}</h3>${known||skies[k]?`<p>${skies[k]?`<b>${t.home}.</b> `:''}${t?.note||z.title||'It wants nothing from you but distance.'}</p>
         <div class="tamebox ${t?need_?'shut':'ok':'never'}">${t?`${pic(diets[t.diet].bait)}<div><b>${need_||(s.pets.length>=g().stable()?'Stable full':G.count(diets[t.diet].bait)?'Bait packed':'Pack bait first')}</b><small>${t.shy?'No need to hurt it. Bait it before it runs.':`Bring it below ${round(weakAt({boss:z.boss})*100)}% health, then throw ${items[diets[t.diet].bait].name}.`}</small><small>${glyph(roles[t.role].icon)} ${roles[t.role].name}. ${roles[t.role].text}${t.ride?' Can be ridden.':''}${t.fly?' Flies.':''}</small></div>`:'<div><b>Cannot be tamed</b><small>Some things in the mire only know how to fight.</small></div>'}</div>
         ${t?`${supplies(diets[t.diet].bait)}
         <button class="trail-toggle" data-do="tameTrail" data-v="${k}" aria-pressed="${s.tameTrail===k}">${glyph('paw')}${s.tameTrail===k?'Stop tracking':'Track for taming'}</button>

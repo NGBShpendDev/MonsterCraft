@@ -61,7 +61,7 @@ export function createSurvival(G){
       if(P.climb||P.swing){P.climb=P.swing=null}const k=1-.3*K('swamp');if(o.elem==='poison')ail.poison=G.t+6*k;if(o.elem==='fire')ail.burn=G.t+3.5*k;if(o.elem==='web'){ail.web=G.t+3*k;P.slow=G.t+3*k}if(o.elem==='ice'){ail.chill=G.t+3*k;P.slow=G.t+3*k}}
     if(S.health<=0&&K('second')&&!(P.secondAt>G.t)){P.secondAt=G.t+180;S.health=round(S.maxHealth*.3);P.iframes=1.4;for(const k in ail)ail[k]=0;sound('relic');G.fx.seal(V(p.x,p.y+.1,p.z),0xffd98a,4);G.hud.banner('Second wind','Not yet')}
     if(S.health<=0)die(o.by||(o.beast?.s?.name)||{fall:'a long fall',hunger:'hunger',poison:'poison'}[why]||why)}
-  function die(by){G.trails.fall();G.pets.dismount();S.health=0;P.dead=true;P.sit=false;G.combat.cancel();G.combat.lock=null;sound('gate');G.stat('deaths');G.hud.dead(by);G.net.send('down',{by})}
+  function die(by){G.rooms?.leave();G.trails.fall();G.pets.dismount();S.health=0;P.dead=true;P.sit=false;G.combat.cancel();G.combat.lock=null;sound('gate');G.stat('deaths');G.hud.dead(by);G.net.send('down',{by})}
   G.revive=(here)=>{const s=save(),q=s.spawn||start;P.dead=false;S.health=S.maxHealth*(here?.5:1);S.hunger=max(45,S.hunger);S.stamina=S.maxStamina;for(const k in ail)ail[k]=0;P.slow=0;G.trails.revive(here);if(!here){P.reset(q.x,q.z,q.yaw||0,q.y)}G.graceUntil=G.t+4;G.hud.alive();G.net.send('up',{})}
   G.respawn=()=>{if(P.dead)G.revive(false)}
   // ---- food and drink
@@ -72,7 +72,7 @@ export function createSurvival(G){
   G.quick=()=>{const id=belt(save()).potion;if(!id)return G.hud.toast('No salves left. Craft some from Bogmint.');G.eat(id)}
   G.snack=()=>{const id=belt(save()).food;if(!id)return G.hud.toast('Nothing cooked. Try a campfire.');if(S.hunger>95&&!(items[id].mana&&S.mana<S.maxMana))return G.hud.toast('Not hungry');G.eat(id)}
   // ---- crafting
-  G.stationNear=k=>stations.some(s=>(k==='fire'?s.kind==='cook':k==='bench'?s.kind==='bench'||s.kind==='market':s.kind===k)&&(s.y==null||abs(p.y-s.y)<2)&&hypot(s.x-p.x,s.z-p.z)<s.r+3.5)||k==='bench'&&G.folk?.named.some(n=>n.role==='smith'&&hypot(n.x-p.x,n.z-p.z)<6)
+  G.stationNear=k=>G.rooms?.active?k==="fire"&&Math.hypot(G.rooms.p.x-3.52,G.rooms.p.z+3.3)<1.88:stations.some(s=>(k==='fire'?s.kind==='cook':k==='bench'?s.kind==='bench'||s.kind==='market':s.kind===k)&&(s.y==null||abs(p.y-s.y)<2)&&hypot(s.x-p.x,s.z-p.z)<s.r+3.5)||k==='bench'&&G.folk?.named.some(n=>n.role==='smith'&&hypot(n.x-p.x,n.z-p.z)<6)
   G.batches=r=>min(5,...Object.entries(r.cost).map(([id,n])=>floor(G.count(id)/n)),r.coins?floor(save().coins/r.coins):5)
   G.makeBatch=r=>{
     const n=G.batches(r),before=G.count(r.id)
@@ -167,6 +167,16 @@ export function createSurvival(G){
   cork.scale.y=1.45;cork.add(band,stem)
   cord.frustumCulled=false;cork.visible=cord.visible=false;G.scene.add(cord,cork)
   const hand=V(),line=cord.geometry.attributes.position
+  function land(f){
+    const r=random(),q=.86-.08*K('fisher')
+    G.harvest('fish',1+floor(random()*speedy()))
+    if(r>=q)G.harvest(r<.95?'shell':'crystal',1)
+    G.xp((f.perfect?10:6)+(f.fight?5:0),'survivor');G.stat('fish');G.water.ripple(f.x,f.z,2.4)
+    G.river.caught(f,f.perfect)
+    G.fx.emit(cork.position,0x9fe8ef,1.1,12)
+    P.reach=1;setTimeout(()=>P.reach=0,360)
+    endCast()
+  }
   function reel(dt,I){
     const f=fishing
     if(!P.work||P.dead||G.build.active||G.ui.modal){endCast();return}
@@ -177,20 +187,21 @@ export function createSurvival(G){
       G.water.ripple(f.x,f.z,2.2);sound('splash');fieldSound('alarm')
     }
     const biteTime=1.1+.15*K('fisher')
-    if(f.state&&f.t>biteTime){
-      f.state=0;f.t=0;f.bite=2+random()*3;G.hud.toast('It got away. Another will bite.')
+    if(f.state===2){
+      const status=G.river.pull(f,dt,I.down('use'))
+      if(status==='land'){land(f);return}
+      if(status==='miss'){G.hud.toast('The line slipped. Cast again.');endCast();return}
+      prompt=status
+    }else if(f.state&&f.t>biteTime){
+      f.state=0;f.t=0;f.bite=2+random()*3;G.river.cast(f);G.hud.toast('It got away. Another will bite.')
     }else if(!first&&I.hit('use')){
-      if(f.state){
-        const r=random(),q=.86-.08*K('fisher'),perfect=f.t<=.38
-        G.harvest(r<q?'fish':r<.95?'shell':'crystal',r<q?1+floor(random()*speedy()):1)
-        G.xp(perfect?10:6,'survivor');G.stat('fish');G.water.ripple(f.x,f.z,2.4)
-        if(perfect)G.hud.toast('Clean catch · +4 XP')
-        G.fx.emit(cork.position,0x9fe8ef,1.1,12)
-        P.reach=1;setTimeout(()=>P.reach=0,360)
-      }else G.hud.toast('Too soon. Wait for the float to dip.')
-      endCast();return
+      if(!f.state){G.hud.toast('Too soon. Wait for the float to dip.');endCast();return}
+      f.perfect=f.t<=.38
+      if(!f.fight){land(f);return}
+      f.t=f.progress=f.strain=0;f.state=2
+      prompt=G.river.pull(f,0,false)
     }
-    prompt={label:f.state?'Pull now!':'Waiting for a bite',meter:f.state?1-f.t/biteTime:0,bite:!!f.state,float:cork.position}
+    if(f.state!==2)prompt={label:f.state?'Pull now!':'Waiting for a bite',meter:f.state?1-f.t/biteTime:0,bite:!!f.state,float:cork.position}
     f.age=(f.age||0)+dt
     P.work.phase=f.state?.65+.05*sin(G.t*26):min(.52,f.age*.65)
     G.hero.staff.getWorldPosition(hand)
@@ -215,11 +226,13 @@ export function createSurvival(G){
   const variants=()=>G.flora.variants;let prompt=null,scan=0
   const label=o=>o&&o.label
   function look(){
+    if(G.rooms.active)return G.rooms.prompt()
+    const entry=!P.mount&&G.rooms.entry(p);if(entry)return entry
     const c=[],add=(d,w,o)=>{if(d<2.6+w)c.push({s:d-w,...o})}
     const bt=G.pets.offer();if(bt)return bt;const gr=G.pets.greet();if(gr)c.push(gr)
     const dm=G.net.peers?[...G.net.peers.values()].find(q=>q.dead&&hypot(q.pos.x-p.x,q.pos.z-p.z)<3):null;if(dm)return {label:'Help '+dm.name+' up',hold:1.6,assist:true,x:dm.pos.x,z:dm.pos.z,type:'foraging',valid:()=>G.net.peers.has(dm.id)&&dm.dead&&hypot(dm.pos.x-p.x,dm.pos.z-p.z)<3,run:()=>{G.net.send('help',{to:dm.id})}}
     for(const m of G.beasts)if(m.dead&&m.carves>0&&m.deadT>.8)add(hypot(m.pos.x-p.x,m.pos.z-p.z)-m.r,m.boss?4:1.4,{label:'Carve '+m.s.name+' · '+m.carves+' left',repeat:'carve',valid:()=>!m.gone&&m.carves>0,hold:m.boss?1.1:.7,type:'craft',x:m.pos.x,z:m.pos.z,run:()=>{m.carves--;drop(m);if(m.boss&&!m.trophy){m.trophy=1;G.give('trophy-'+m.kind,1)}else if(m.boss&&random()<.5)G.give('trophy-'+m.kind,1,true);if(!m.carves){m.carved=true;if(!m.boss)m.deadT=max(m.deadT,2)}}})
-    const n=G.folk?.nearest(p,2.7);if(n&&abs((n.y??p.y)-p.y)<1.9)c.push({s:-.8,label:(n.role==='vendor'?'Trade with ':'Talk to ')+n.name,run:()=>G.ui.talk(n)})
+    const n=G.folk?.nearest(p,2.7);if(n&&abs((n.y??p.y)-p.y)<1.9)c.push({s:-.8,label:(n.role==='vendor'&&n.onDuty!==false?'Trade with ':'Talk to ')+n.name,run:()=>G.ui.talk(n)})
     const repair=G.build.house&&G.build.war.repair()
     if(repair)c.push(repair)
     for(const s of stations){const d=hypot(s.x-p.x,s.z-p.z);if(d>s.r+.6||s.built&&abs(p.y-s.y)>1.9)continue
@@ -237,7 +250,7 @@ export function createSurvival(G){
     for(const q of chests){const d=hypot(q.x-p.x,q.z-p.z);if(d<2.2&&!G.world.chests[q.id])c.push({s:d-1.5,label:'Open the chest',valid:()=>!G.world.chests[q.id],hold:.5,type:'foraging',x:q.x,z:q.z,run:()=>openChest(q)})}
     const l=[];plantsNear(p.x+G.aim.x*.8,p.z+G.aim.z*.8,2.4,variants(),l);for(const o of l)if(abs(o.y-p.y)<2.2)add(hypot(o.x-p.x-G.aim.x*.5,o.z-p.z-G.aim.z*.5),{herb:.8,flower:.7,rock:.8,log:.8,root:.7}[o.kind]||-.3,{label:{herb:'Pick Bogmint',reed:'Cut reeds',rock:'Break the rock',log:'Split the log',flower:'Pick Lantern Petals',root:'Tap the root for resin',tuft:'Pull fibre'}[o.kind],repeat:'gather',valid:()=>!G.world.take[o.id],hold:{rock:1.3,log:1.2}[o.kind]||.45,type:{rock:'construction',log:'chop'}[o.kind]||'foraging',x:o.x,z:o.z,run:()=>pickPlant(o)})
     const t=G.flora.near(p.x,p.z,3.4).filter(t=>t.r<2.6&&!t.gone&&!settlementAt(t.x,t.z,4)).map(t=>[hypot(t.x-p.x,t.z-p.z)-t.r,t]).filter(t=>t[0]<1.25).sort((a,b)=>a[0]-b[0])[0];if(t)c.push({s:t[0]+.35,label:'Chop the '+{cypress:'cypress',kapok:'kapok',broad:'tree',mangrove:'mangrove',palm:'palm',dead:'dead tree'}[t[1].kind],hold:.62,type:'chop',repeat:'tree',valid:()=>!t[1].gone,x:t[1].x,z:t[1].z,run:()=>chopTree(t[1])})
-    c.sort((a,b)=>a.s-b.s);if(c[0])return c[0];if(!P.swim.active){const w=water();if(w)return {label:'Cast a line',run:()=>{fishing={...w,t:0,bite:(2+random()*4)*(1-.3*K('fisher')),state:0};P.work={x:w.x,z:w.z,phase:0,type:'fishing',still:false};G.water.ripple(w.x,w.z,1.2);sound('splash')}}}
+    c.sort((a,b)=>a.s-b.s);if(c[0])return c[0];if(!P.swim.active){const w=water();if(w)return {label:'Cast a line',run:()=>{fishing={...w,t:0,bite:(2+random()*4)*(1-.3*K('fisher')),state:0};G.river.cast(fishing);P.work={x:w.x,z:w.z,phase:0,type:'fishing',still:false};G.water.ripple(w.x,w.z,1.2);sound('splash')}}}
     if(P.idle>1&&!P.falling&&!P.swim.active)return null;return null}
   G.sleep=()=>{G.hud.fade(()=>{const w=G.world;if(w.clock>.5)w.day++;w.clock=.27;S.health=S.maxHealth;S.hunger=max(20,S.hunger-15);G.growth.rest();G.hud.banner('Day '+w.day,'Well rested. The next stretch of XP comes 50% faster.')})}
   function collectSeal(w){

@@ -134,6 +134,14 @@ export async function createTerrain(gfx,surfaces){
           landC=cs;landRough=mix(landRough,mix(.77,.21,polish),k*(1.-puddle));
           landAO=mix(landAO,.41+.59*st.z,pave);
           ns.xy=mix(ns.xy,ns.xy*mix(.58,.18,polish),k);
+          if(wetness>.25&&dist<18.){
+            vec2 cell=p*2.35;
+            float age=fract(time*1.62+vnoise(floor(cell)*1.8)*13.);
+            vec2 q=fract(cell)-.5;
+            float radial=length(q);
+            float ring=sin(42.*(radial-age*.46))*exp(-24.*abs(radial-age*.46));
+            ns.xy+=q/(.001+radial)*ring*polish*wetness*(1.-age)*.34;
+          }
           if(R<116.&&mood.x>.01){
             float light=texture2D(streetMap,p/256.+.5).r;
             vec3 view=eye-vWorld;
@@ -145,6 +153,13 @@ export async function createTerrain(gfx,surfaces){
             float glint=reflection*polish*wetness*(.18+.82*grain)*(.55+.45*st.z);
             lantern=vec3(1.,.34,.078)*mood.x*k*(light*.105+glint*.62)*(1.-smoothstep(14.,35.,dist));
           }
+        }
+        if(vWorld.y<-.06&&dist<35.){
+          vec2 bed=p*3.5+sin(p.yx*2.1+time*.54)*.8+sin(p*4.5-time*.47)*.36;
+          float fold=sin(bed.x+time*.62)+sin(bed.y-time*.45)+.57*sin(dot(bed,vec2(.76,1.35))+time*.4);
+          float lens=abs(fold)+.32*abs(sin(bed.y*1.8-bed.x-time*.58));
+          float focus=1.-smoothstep(.02,.48,lens);
+          lantern+=vec3(.043,.119,.083)*focus*(1.-smoothstep(15.,35.,dist))*(1.-mood.x*.8)*smoothstep(.05,.58,-vWorld.y);
         }
         landN=normalize(N*max(.2,sqrt(max(0.,1.-dot(ns.xy,ns.xy))))+(T_*ns.x-B_*ns.y)*s+vec3(st.x,0.,st.y)*.55*pave*(1.-puddle));
       }`)

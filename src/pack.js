@@ -78,7 +78,7 @@ export function createPack(G,{esc,glyph,pic,ring,menu,draw,craft}){
     }
     return `<section class="outfit" aria-label="Equipped items">
       <div class="hunter-title"><span class="medal">${ring(max?1:s.xp/need(s.level),{size:52,w:3})}<b>${s.level}</b></span>
-      <div><h2>${esc(s.name)}</h2><small>${titleAt(s.level)} · ${max?'Highest rank':s.xp+' / '+need(s.level)+' XP'}</small></div></div>
+      <div><h2>${esc(s.name)}</h2><small>${titleAt(s.level)} · ${max?'Highest rank':s.xp+' / '+need(s.level)+' XP'}</small></div><button class="open-kits" data-do="page" data-v="kits" title="Equipment kits · 6, 7, 8">Kits</button></div>
       <div class="fitting">
         <canvas data-hunter aria-label="Drag to turn your hunter"></canvas>
         ${column(['helmet','chest','gloves','boots','vest'])}

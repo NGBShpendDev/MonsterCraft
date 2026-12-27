@@ -91,7 +91,7 @@ function actorBatch(geo,mat,capacity){
     group.add(mesh);return mesh
   })
   function add(h,look){
-    const {skin,cloth,height,width,face,tilt}=look,t=h.t,walk=/^walk|stroll/.test(h.clip),sitting=h.clip==='bench'
+    const {skin,cloth,height,width,face,tilt}=look,t=h.t,walk=/^walk|stroll/.test(h.clip),sitting=h.clip==='bench'||h.clip==='eat'
     const step=walk?sin(t*5.1):0,bob=walk?.043*abs(step):.009*sin(3*t)
     base.position.set(h.x,h.y,h.z);base.rotation.y=h.yaw;base.scale.set(width,height,width);base.updateMatrix()
     function put(i,tint,x,y,z,rx=0,ry=0,rz=0,k=1){
@@ -105,7 +105,7 @@ function actorBatch(geo,mat,capacity){
     put(2,cloth,0,bob,0,0,-step*.09)
     for(const s of [-1,1]){
       const wave=s===1&&h.clip==='wave',speak=/^(sell|talk|argue|point|arms)/.test(h.clip)
-      const reach=wave?-.36:speak?-.88+s*.39*sin(5*t):-s*step*.46-.08
+      const reach=h.clip==='eat'&&s===-1?-1.36+.61*cos(t*1.8):wave?-.36:speak?-.88+s*.39*sin(5*t):-s*step*.46-.08
       put(s===1?3:5,skin,.295*s,.99+bob,0,reach,0,wave?2.47+.34*sin(t*10):s*(.14+.04*cos(t*3)))
       put(s===1?4:6,skin,.149*s,.505+bob,0,sitting?-1.14:s*step*.58,.12*s)
     }
@@ -131,7 +131,7 @@ export function createCrowd(gfx){
     street.reset()
     for(const h of people){
       h.wear=cast.get(h.mb)
-      if(!h.wear)continue
+      if(!h.wear||h.asleep)continue
       sphere.center.set(h.x,h.y+.95,h.z)
       const d=cam.position.distanceToSquared(sphere.center)
       if(d>170*170)continue
@@ -142,7 +142,7 @@ export function createCrowd(gfx){
   }
   function figure(id){
     const one=actorBatch(portrait??=parts(2),mat,1),look=profile(id),h={x:0,y:0,z:0,yaw:0,t:0}
-    function animate(name,dt){h.clip=name==='attack'?'wave':'idle';h.t+=dt;one.reset();one.add(h,look);one.finish()}
+    function animate(name,dt){h.clip=name==='attack'?'wave':name;h.t+=dt;one.reset();one.add(h,look);one.finish()}
     animate('idle',0)
     return {mesh:one.group,h:(look.hat?1.99:1.66)*look.height,off:one.off,animate}
   }

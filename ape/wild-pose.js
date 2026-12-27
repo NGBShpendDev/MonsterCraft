@@ -9,7 +9,7 @@ const wave=(time,a,b)=>sin(PI*clamp((time-a)/(b-a),0,1))**2
 // Hand plants run after the clavicles, deltoids and arm twist helpers.
 export function wildPose(root,pose,plant,rig){
  const catchGrip=grasp(rig,plant),line=new Vector3()
- let power=0,dive=0,phase=0,down=0
+ let power=0,dive=0,phase=0,down=0,salvage=0
  const e=new Euler(),q=new Quaternion(),target=new Vector3()
  const out={run:0,sit:0,swim:0,hang:0,bank:0,sink:0,grip:0,stow:false}
  let state,w,branch,length=4,stroke=0,cycle=0,time=0,quiet=0,free=false
@@ -48,7 +48,8 @@ export function wildPose(root,pose,plant,rig){
      quiet=free?damp(quiet,w.idle>1.4&&!w.sit?1:0,7,dt):0
      const pace=min(7,input.speed||0)
      stroke+=dt*3.2
-     power=damp(power,out.swim>.05&&!input.downed?smoothstep(pace,.1,2):0,10,dt)
+     power=damp(power,out.swim>.05&&!input.downed?max(smoothstep(pace,.1,2),.36*smoothstep(w?.depth||0,.14,.85)):0,10,dt)
+     salvage=damp(salvage,w?.salvage?smoothstep(w.salvage,0,.35):0,16,dt)
      phase=(phase+dt*(.39+.122*pace))%1
      dive=damp(dive,.32*smoothstep(w?.depth||0,.08,1)+clamp((w?.vertical||0)*.11,-.34,.28),8,dt)
      if(w)w.stroke=phase
@@ -143,6 +144,11 @@ export function wildPose(root,pose,plant,rig){
        if(hang>.001)arm(side,s,hang,tree?-1.83-.35*s*beat:-2.79,.29,-.51)
      }
      breaststroke(pose,phase,power*swim,dive)
+     if(salvage>.01){
+       const pull=smoothstep(w?.salvage||0,.58,.97),weight=salvage*swim
+       back(weight,1.16-.29*pull,.2,.11,.33)
+       arm('r',-1,weight,-.52-.21*pull,.17,-.15-.96*pull,.24)
+     }
    },
    contacts(){
      if(!free||max(out.hang,out.run,out.down)<.015)return

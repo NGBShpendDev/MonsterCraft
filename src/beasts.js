@@ -1,6 +1,8 @@
 // Monsters. One client thinks for them; every client plays the attacks and
 // decides for itself whether its own ape was hit.
 import * as T from 'three'
+import {skySpecies,skies} from './sky.js'
+import {skyModel} from './sky-rig.js'
 import {wingTips,beastEffects} from './beast-fx.js'
 import {prepareBeast,bindBeast,animateBeast} from './beast-motion.js'
 import {fit,model,fetchModel} from '../ape/scene.js'
@@ -27,6 +29,7 @@ export const species={
   golem:{name:'Ruin Golem',h:3,r:1,hp:290,speed:3.4,walk:1.1,rig:'colossus',armour:.7,loot:'golem',xp:40,moves:[A('smash','circle',30,1.05,[0,4.4],{reach:3,ahead:2.6}),A('quake','ring',24,1.2,[0,5.5],{reach:5.6,cd:7}),A('rock','bolt',22,1.1,[7,18],{c:0xb5a488,v:15,big:1,arc_:1,cd:6,n:1})]},
   cultist:{name:'Gloom Cultist',h:1.85,r:.5,hp:95,speed:4.4,walk:1.3,keep:7,loot:'cultist',xp:20,moves:[A('knife','cone',13,.6,[0,2.5],{reach:2.7,arc:1.4}),A('hex','bolt',15,.9,[4,18],{elem:'gloom',c:0xb06cff,cd:3,n:2})]},
   gargoyle:{name:'Temple Gargoyle',h:2.5,r:.8,hp:210,speed:6,walk:1.5,armour:.8,loot:'golem',xp:36,moves:[A('claw','cone',20,.6,[0,3.2],{reach:3.6,arc:1.7}),A('dive','circle',28,.95,[4,13],{reach:3,leap:1.6,cd:5})]},
+  ...skySpecies(A),
   // ---- the eight great hunts and what waits at the temple
   toad:{boss:1,name:'Bloatback',title:'Glutton of the hollow',h:3.4,r:2.1,hp:1500,speed:5.2,walk:1.8,weak:'lightning',loot:'Bloatback',xp:300,parts:{head:260,belly:380},moves:[A('tongue','line',26,.75,[2,10],{reach:10,w:1.5,cd:4}),A('slam','cone',28,.8,[0,5],{reach:5.6,arc:1.8}),A('flop','circle',38,1.15,[5,16],{reach:5,leap:3.4,cd:6}),A('spew','bolt',18,.9,[5,20],{elem:'poison',c:0x9ccf3a,n:4,spread:.5,cd:6}),A('burst','ring',30,1.4,[0,7],{reach:7.5,elem:'poison',c:0x9ccf3a,cd:11,rage:1})]},
   gatorking:{boss:1,name:'The Gator King',title:'Oldest tooth in the mire',h:3.0,r:2.5,hp:2100,speed:6.4,walk:1.9,weak:'ice',armour:.92,loot:'Gator King',xp:420,parts:{head:340,tail:320},moves:[A('crunch','cone',34,.75,[0,6.4],{reach:7,arc:1.2}),A('tail','ring',30,.95,[0,7],{reach:8,clip:'special',cd:5}),A('charge','line',40,1.1,[7,22],{reach:20,w:3,dash:19,cd:7,fell:1}),A('roll','circle',46,1.2,[0,7],{reach:5.4,ahead:3.5,clip:'special',cd:10,rage:1}),A('wave','line',26,1.1,[6,18],{reach:18,w:4.6,elem:'water',c:0x69c9d8,cd:9})]},
@@ -41,7 +44,7 @@ export const species={
 // Rare coats. A tamed beast keeps its coat.
 export const tints=[null,{name:'Ashen',c:[.55,.6,.72],css:'#a9b4c8'},{name:'Golden',c:[1.75,1.25,.5],css:'#f2c04f'},{name:'Moonlit',c:[1.15,1.5,1.9],css:'#a5dcff'}]
 export const bossList=[...dens.map(d=>({...d,spot:d.id})),{id:'sovereign',x:temple.x,z:temple.z+37,r:26,name:'The Sealed Temple',spot:'temple'}]
-const wild=[[['gator',5],['hopper',4],['viper',3],['stag',2],['crab',1]],[['imp',4],['spiderling',4],['stag',3],['brute',1.4],['viper',2]],[['crab',5],['gator',3],['archer',2.5],['viper',1]],[['golem',2.6],['gargoyle',2],['stag',2.4],['brute',2],['imp',1.5]],[['cultist',4],['ghoul',5],['hopper',2],['imp',2]]]
+const wild=[[['cinder',.8],['moth',1.6],['gator',5],['hopper',4],['viper',3],['stag',2],['crab',1]],[['umbra',.72],['moth',2],['imp',4],['spiderling',4],['stag',3],['brute',1.4],['viper',2]],[['ray',2.5],['crab',5],['gator',3],['archer',2.5],['viper',1]],[['frost',1.1],['wyvern',1.25],['golem',2.6],['gargoyle',2],['stag',2.4],['brute',2],['imp',1.5]],[['cultist',4],['ghoul',5],['hopper',2],['imp',2]]]
 export function createBeasts(G){
   const list=G.beasts=[],byId=new Map(),bounds=new Map(),{scene,overlay,fx}=G,missiles=[],falls=[];let uid=1,spawnT=2
   const boss=new Map(bossList.map(b=>[b.id,{ready:0,m:null,...b}]))
@@ -62,13 +65,13 @@ export function createBeasts(G){
     m.material.uniforms.kind.value=kind;m.material.uniforms.arc.value=arc;m.material.uniforms.asp.value=l/w;m.material.uniforms.c.value.set(c);m.userData={t:0,d};m.visible=true;return m}
   // ---- bodies
   const heldFog=new T.Color()
-  async function dress(m){const s=m.s,raw=await model(s.model||m.kind);if(s.rig)raw.animations=await cloneClips(s.rig,raw);if(m.gone)return;const tone=tints[m.tint]?.c
+  async function dress(m){const s=m.s,raw=s.sky?await skyModel(m.kind):await model(s.model||m.kind);if(s.rig)raw.animations=await cloneClips(s.rig,raw);if(m.gone)return;const tone=tints[m.tint]?.c
     prepareBeast(raw,m.kind)
     const b=fit(raw,s.h,0,bounds);raw.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.envMapIntensity=.9;if(tone){const c=o.material.color;c.setRGB(c.r*tone[0],c.g*tone[1],c.b*tone[2])}(m.mats??=[]).push(o.material);if(m.kind==='sovereign'){o.material.emissive.set(0x5a2090);o.material.emissiveIntensity=.06}}});m.body=b;b.position.copy(m.pos);b.rotation.y=m.yaw;scene.add(b)
     bindBeast(m);wingTips(m)}
   function spawn(kind,x,z,o={}){const s=species[kind],n=max(1,G.players().length),m={id:o.id??(G.net?.pid||1)*1e6+uid++,kind,s,boss:!!s.boss,pos:V(x,height(x,z),z),yaw:o.yaw??random()*6.28,home:{x,z},h:s.h,r:s.r,solid:s.boss?s.r*.62:s.r*.55,hp:0,state:'idle',st:0,cds:{},wait:1+random()*2,lvl:o.lvl??1,threat:new Map(),flash:0,push:V(),vis:1,broken:[],partHp:{...s.parts},spot:o.spot,dy:0,tint:o.tint||0,den:o.den,summoned:o.summoned}
     m.max=round(s.hp*(s.boss?1+.65*(n-1):1+.25*(n-1))*(1+.16*(m.lvl-1)));m.hp=o.hp??m.max;list.push(m);byId.set(m.id,m);dress(m).catch(e=>console.error(m.kind,e));return m}
-  function undress(m){m.gone=true;if(m.body){scene.remove(m.body);m.wings?.forEach(w=>w.trail?.dispose());m.body.traverse(o=>o.skeleton?.dispose());m.mats?.forEach(x=>x.dispose())}}
+  function undress(m){m.gone=true;if(m.body){scene.remove(m.body);m.wake?.dispose();m.wings?.forEach(w=>w.trail?.dispose());m.body.traverse(o=>o.skeleton?.dispose());m.mats?.forEach(x=>x.dispose())}}
   function drop(m){undress(m);const i=list.indexOf(m);if(i>=0)list.splice(i,1);byId.delete(m.id)}
   // ---- attacks. begin() runs on every client from the same numbers.
   function begin(m,i,tx,tz,yaw,net){
@@ -85,7 +88,7 @@ export function createBeasts(G){
       const width=charge?back:a.w/2+.4,end=charge?a.dash+back:a.reach+.4
       warn(2,m.pos.x-fx_*back,m.pos.z-fz*back,yaw,width,(end+back)/2,d,c)
     }
-    else if(a.shape==='circle'){if(!a.leap){m.act.tx=m.pos.x+fx_*a.ahead;m.act.tz=m.pos.z+fz*a.ahead}warn(0,m.act.tx,m.act.tz,0,a.reach+.2,a.reach+.2,d,c)}
+    else if(a.shape==='circle'){if(!a.leap&&!a.targeted){m.act.tx=m.pos.x+fx_*a.ahead;m.act.tz=m.pos.z+fz*a.ahead}warn(0,m.act.tx,m.act.tz,0,a.reach+.2,a.reach+.2,d,c)}
     else if(a.shape==='rain'){m.act.drops=[];for(let k=0;k<a.n;k++){const q=(k*2.399+m.act.seed),r=k?3+((k*37+abs(m.act.seed))%50)/50*7:0;const x=tx+sin(q)*r,z=tz+cos(q)*r,at=a.wind+k*.10;m.act.drops.push({x,z,at});warn(0,x,z,0,a.reach,a.reach,(at+.05)/(m.act.rate||1),c)}m.act.end=a.wind+a.n*.10+.7}
     if(m.boss&&(a.clip==='special'||a.rage)){const p=G.p;fieldSound('roar',clamp((m.pos.x-p.x)/30,-1,1),clamp(1.5-m.h*.12,.6,1.3))}
     if(net)G.net?.send('atk',{m:m.id,i,tx:+tx.toFixed(1),tz:+tz.toFixed(1),y:+yaw.toFixed(2),x:+m.pos.x.toFixed(1),z:+m.pos.z.toFixed(1)})}
@@ -98,7 +101,7 @@ export function createBeasts(G){
   const inside={cone:(m,a)=>p=>{const dx=p.x-m.pos.x,dz=p.z-m.pos.z,d=hypot(dx,dz);return d<a.reach+m.r*.3+.3&&p.y<m.pos.y+m.h+.6&&(d<m.r||abs(wrapA(atan2(dx,dz)-m.act.yaw))<a.arc/2+.12)},ring:(m,a)=>p=>hypot(p.x-m.pos.x,p.z-m.pos.z)<a.reach&&p.y<m.pos.y+(m.boss?2.2:1.5),
     line:(m,a)=>p=>{const dx=p.x-m.act.x0,dz=p.z-m.act.z0,s=sin(m.act.yaw),c=cos(m.act.yaw),f=dx*s+dz*c,q=dx*c-dz*s;return f>-m.r&&f<a.reach+.4&&abs(q)<a.w/2+.4&&p.y<m.pos.y+m.h},circle:(m,a)=>p=>hypot(p.x-m.act.tx,p.z-m.act.tz)<a.reach+.2&&p.y<height(m.act.tx,m.act.tz)+2.6}
   function boom(a,x,z,r,big){const y=max(0,height(x,z)),q=V(x,y,z),kind={poison:'ward',fire:'fire',ice:'ice',water:'water',lightning:'storm',gloom:'soul',wind:'wind'}[a.elem]||'dust';G.spellFx.impacts.burst(kind,q.setY(y+.5),min(r,big?6:3.4),!!big);if(a.elem==='lightning')G.lightning(V(x,y+16,z),V(x,y,z),a.c);if(y<=.05)G.water.ripple(x,z,2);const d=hypot(x-G.p.x,z-G.p.z);if(d<34){impactSound(big?1:.6,big);G.player.shake=max(G.player.shake,(big?.55:.28)*(1-d/34))}G.fx.dust?.(q.setY(y),big?18:9)}
-  function shoot(m,a){const n=a.n||1,o=m.pos.clone();o.y+=m.h*.62;for(let k=0;k<n;k++){const yaw=m.act.yaw+(n>1?(k/(n-1)-.5)*(a.spread||.3):0),d=V(m.act.tx-m.pos.x,0,m.act.tz-m.pos.z).length(),v=a.v||17,to=V(m.pos.x+sin(yaw)*d,0,m.pos.z+cos(yaw)*d);to.y=max(0,height(to.x,to.z))+.9;const T_=max(.25,hypot(d,to.y-o.y)/v),vel=to.sub(o).multiplyScalar(1/T_);if(a.arc_)vel.y+=4.9*T_*1.4
+  function shoot(m,a){const n=a.n||1,o=m.pos.clone();o.y+=m.h*.62;if(m.muzzle)m.muzzle.getWorldPosition(o);for(let k=0;k<n;k++){const yaw=m.act.yaw+(n>1?(k/(n-1)-.5)*(a.spread||.3):0),d=V(m.act.tx-m.pos.x,0,m.act.tz-m.pos.z).length(),v=a.v||17,to=V(m.pos.x+sin(yaw)*d,0,m.pos.z+cos(yaw)*d);to.y=max(0,height(to.x,to.z))+.9;const T_=max(.25,hypot(d,to.y-o.y)/v),vel=to.sub(o).multiplyScalar(1/T_);if(a.arc_)vel.y+=4.9*T_*1.4
       const g=new T.Group(),core=new T.Mesh(a.big?rockG:orbG,a.big?rockM:new T.MeshBasicMaterial({color:new T.Color(a.c).multiplyScalar(2.2)}));core.scale.setScalar(a.big?a.big*.55:.24);g.add(core);if(!a.big){const h=G.glow(a.c,2);g.add(h)}g.position.copy(o);(a.big?scene:overlay).add(g);missiles.push({g,vel,a,m,t:0,grav:a.arc_?-13.7:0,home:a.elem==='gloom'&&m.boss?.9:0})}}
   const orbG=new T.IcosahedronGeometry(1,1),rockG=new T.DodecahedronGeometry(1,1),rockM=new T.MeshStandardMaterial({color:0x8d8371,roughness:.95});{const p=rockG.attributes.position;for(let i=0;i<p.count;i++){const k=.82+.3*abs(sin(p.getX(i)*7+p.getY(i)*5+p.getZ(i)*9));p.setXYZ(i,p.getX(i)*k,p.getY(i)*k,p.getZ(i)*k)}rockG.computeVertexNormals()}
   function flight(dt){for(let i=missiles.length-1;i>=0;i--){const q=missiles[i],a=q.a;q.t+=dt;q.vel.y+=q.grav*dt;if(q.home){const d=V(G.p.x,G.p.y+1,G.p.z).sub(q.g.position).normalize().multiplyScalar(q.vel.length());q.vel.lerp(d,min(1,dt*q.home))}const old=q.g.position.clone()
@@ -124,7 +127,7 @@ export function createBeasts(G){
       else if(a.shape==='bolt')shoot(m,a);else if(a.shape==='summon'&&G.net.auth){for(let i=0;i<a.n;i++){const q=i*2.1+k.yaw;if(list.filter(e=>e.summoned===m.id&&!e.dead).length<5)spawn(a.call,m.pos.x+sin(q)*4,m.pos.z+cos(q)*4,{summoned:m.id})}boom({elem:'gloom'},m.pos.x,m.pos.z,3)}
       else if(a.shape==='blink'){boom({elem:'gloom'},m.pos.x,m.pos.z,2);if(G.net.auth){const q=k.seed;m.pos.x=clamp(k.tx+sin(q)*12,-half*.95,half*.95);m.pos.z=clamp(k.tz+cos(q)*12,-half*.95,half*.95)}}}
     if(k.t>=end){m.act=null;m.lift=0;m.state='chase';m.st=0;m.wait=(m.boss?.35:.6)+random()*(m.enraged?.3:.8)}}
-  function choose(m,d){const o=[];m.s.moves.forEach((a,i)=>{if((m.cds[a.id]||0)>G.t||a.rage&&!m.enraged)return;if(d-m.r*.4>=a.range[0]&&d-m.r*.4<=a.range[1])o.push([i,a.cd?2.2:1])});if(!o.length)return -1;let r=random()*o.reduce((s,x)=>s+x[1],0);for(const [i,w] of o)if((r-=w)<=0)return i;return o[0][0]}
+  function choose(m,d){const o=[];m.s.moves.forEach((a,i)=>{if(a.heal||(m.cds[a.id]||0)>G.t||a.rage&&!m.enraged)return;if(d-m.r*.4>=a.range[0]&&d-m.r*.4<=a.range[1])o.push([i,a.cd?2.2:1])});if(!o.length)return -1;let r=random()*o.reduce((s,x)=>s+x[1],0);for(const [i,w] of o)if((r-=w)<=0)return i;return o[0][0]}
   function think(m,dt){ // authority only
     const s=m.s;m.st+=dt;if(m.frozen>G.t||m.stunned>G.t||m.down>G.t)return
     if(m.spot==='siege'&&G.build?.war?.advance(m,dt,begin))return
@@ -157,8 +160,17 @@ export function createBeasts(G){
     m.pos.addScaledVector(m.push,dt);m.push.multiplyScalar(Math.exp(-dt*6))
     if(!m.act?.a.leap&&!m.dead&&!m.mounted){nearby(m.pos.x,m.pos.z,m.r+2,solids);for(const a of solids){if(m.spot==='siege'&&a.built&&['foundation','stairs','ramp'].includes(G.build.list.get(a.built)?.k))continue;if(a.top!=null&&a.top-m.pos.y<.5||a.bottom!=null&&a.bottom>m.pos.y+m.h||a.deck||m.boss&&a.plant)continue;const R=m.r*.6;if(!a.w){const dx=m.pos.x-a.x,dz=m.pos.z-a.z,d=hypot(dx,dz)||1,q=a.r+R-d;if(q>0){m.pos.x+=dx/d*q;m.pos.z+=dz/d*q}}else{const dx=m.pos.x-a.x,dz=m.pos.z-a.z,u=dx*a.c-dz*a.s,v=dx*a.s+dz*a.c,ou=a.w+R-abs(u),ov=a.d+R-abs(v);if(ou>0&&ov>0){if(ou<ov){m.pos.x+=a.c*ou*sign(u);m.pos.z-=a.s*ou*sign(u)}else{m.pos.x+=a.s*ov*sign(v);m.pos.z+=a.c*ov*sign(v)}}}}
       if(m.pet)for(const o of list){if(o.dead)continue;const dx=m.pos.x-o.pos.x,dz=m.pos.z-o.pos.z,d=hypot(dx,dz)||1,q=(o.r+m.r)*.62-d;if(q>0){m.pos.x+=dx/d*q*.5;m.pos.z+=dz/d*q*.5}}else for(const o of list)if(o!==m&&!o.dead&&o.id>m.id){const dx=o.pos.x-m.pos.x,dz=o.pos.z-m.pos.z,d=hypot(dx,dz)||1,q=(o.r+m.r)*.7-d;if(q>0){const w=m.boss?1:.5;o.pos.x+=dx/d*q*w;o.pos.z+=dz/d*q*w}}}
+    if(m.s.sky&&!m.mounted){
+      // Cruising animals settle to eat. Grounded companions rest within
+      // reach so a keeper can pet them or climb into the saddle.
+      const moving=m.speed>.4||m.state==='flee'
+      const cruising=moving&&!m.dead&&!m.downNow&&m.state!=='bait'&&m.state!=='calm'&&!(m.frozen>G.t)
+      const target=cruising?(m.kind==='ray'?.74:m.kind==='moth'?1.35:1.85)+.23*sin(G.t*2+m.id%31):0
+      m.hoverHeight=damp(m.hoverHeight||0,target,cruising?2.9:5.6,dt)
+      m.lift=m.hoverHeight<.018?0:m.hoverHeight
+    }else if(m.mounted)m.hoverHeight=0
     let g=height(m.pos.x,m.pos.z);if(m.spot==='siege')for(const a of solids)if(a.built&&G.build.list.get(a.built)?.k==='foundation'&&abs(m.pos.x-a.x)<=1.5&&abs(m.pos.z-a.z)<=1.5)g=max(g,a.top);if(m.pet){const R=hypot(m.pos.x,m.pos.z);if(R>62&&R<77){const a=atan2(m.pos.z,m.pos.x)/(PI/4);if(abs(a-round(a))*PI/4*R<2.6)g=max(g,G.town.deck(R))}}const float=m.boss?-m.h*.28:-m.h*.45;if(!m.mounted)m.pos.y=max(g,float)+(m.lift||0)
-    const b=m.body;if(!b)return;const far=m.pos.distanceTo(G.p);b.visible=far<230;if(!b.visible)return
+    const b=m.body;if(!b)return;const far=m.pos.distanceTo(G.p);b.visible=far<230;if(!b.visible){m.wake?.tick(0,false);m.wings?.forEach(w=>w.trail?.tick(0,w,0));return}
     b.position.copy(m.pos)
     normalAt(m.pos.x,m.pos.z,n0)
     const frozen=m.frozen>G.t
@@ -170,12 +182,24 @@ export function createBeasts(G){
     m.flash=max(0,m.flash-dt*5);const st=frozen?0x3aa0ff:m.burn>G.t?0xff5010:m.soaked>G.t?0x1f5f88:m.charged>G.t?0x8a40ff:0xffffff;const e=m.flash*.55+(frozen?.5:m.burn>G.t&&!m.dead?.12:m.soaked>G.t||m.charged>G.t?.10:0)+(m.enraged&&!m.dead?.06+.05*sin(G.t*6):0);if(m.mats)for(const q of m.mats){if(m.flash>.02||e||m.lit){q.emissive.set(m.flash>.1?0xffffff:m.enraged&&st===0xffffff?0xff3010:st);q.emissiveIntensity=e+(m.kind==='sovereign'?.03:0)}}m.lit=e>0
     if(m.dead){if(m.deadT>(m.boss?110:34))b.position.y-=(m.deadT-(m.boss?110:34))*.5}}
   function die(m,by){if(m.dead)return;m.dead=true;m.hp=0;m.deadT=0;m.act=null;m.lift=0;m.state='dead';m.solid=0;if(m.boss){const b=boss.get(m.spot);if(b){b.ready=G.t+480;b.m=null}fieldSound('roar',0,.7)}else sound('impact',1);G.event('death',m,by)}
+  const roosts=Object.entries(skies).map(([kind,{x,z}])=>({kind,x,z,ready:0}))
   function spawns(dt){
     for(const b of boss.values()){if(b.m&&!b.m.gone)continue;if(b.ready>G.t)continue;const near=G.players().some(p=>hypot(p.pos.x-b.x,p.pos.z-b.z)<150);if(near&&(b.id!=='sovereign'||G.save.trophies?.length>=8))b.m=spawn(b.id,b.x,b.z,{spot:b.id,den:{x:b.x,z:b.z},lvl:1+(G.world?.day>12?1:0)})}
     spawnT-=dt;if(spawnT>0)return;spawnT=1.3
+    for(const r of roosts){
+      const {kind,x,z}=r
+      if(!G.players().some(p=>hypot(p.pos.x-x,p.pos.z-z)<115))continue
+      const spot='roost-'+kind,animal=list.find(m=>m.spot===spot)
+      if(animal){r.ready=G.t+135;continue}
+      if(G.t>=r.ready){
+        const m=spawn(kind,x,z,{spot})
+        m.wander={x,z,t:G.t+16}
+        r.ready=G.t+135
+      }
+    }
     for(const p of G.players()){const near=list.filter(m=>!m.boss&&!m.dead&&hypot(m.pos.x-p.pos.x,m.pos.z-p.pos.z)<110).length,cap=(G.night>.5?11:8);if(near>=cap)continue
       const a=random()*6.28,r=46+random()*46,x=p.pos.x+sin(a)*r,z=p.pos.z+cos(a)*r,y=height(x,z);if(abs(x)>half*.92||abs(z)>half*.92||y<-1.2||settlementAt(x,z,26)||bossList.some(b=>hypot(b.x-x,b.z-z)<b.r+12)||hypot(x-26,z-262)<38||normalAt(x,z,n0).y<.8)continue
-      const w=weights(x,z);let bi=0,t=random();for(let i=0;i<5;i++)if((t-=w[i])<=0){bi=i;break}let tab=wild[bi];if(G.night>.5&&random()<.35)tab=[['ghoul',3],['cultist',1],['imp',2]];if(y<-.2)tab=[['gator',3],['viper',2],['crab',1]];let q=random()*tab.reduce((s,k)=>s+k[1],0),kind=tab[0][0];for(const [k,c] of tab)if((q-=c)<=0){kind=k;break}
+      const w=weights(x,z);let bi=0,t=random();for(let i=0;i<5;i++)if((t-=w[i])<=0){bi=i;break}let tab=wild[bi];if(G.night>.5&&random()<.35)tab=[['ghoul',3],['cultist',1],['imp',2]];if(y<-.2)tab=[['ray',1.35],['gator',3],['viper',2],['crab',1]];let q=random()*tab.reduce((s,k)=>s+k[1],0),kind=tab[0][0];for(const [k,c] of tab)if((q-=c)<=0){kind=k;break}
       const lvl=1+floor(hypot(x-26,z-262)/330)+(G.save.trophies?.length>4?1:0);const n=['imp','spiderling','ghoul'].includes(kind)?2:1;for(let i=0;i<n;i++)spawn(kind,x+i*2.2,z+i*1.4,{lvl,tint:random()<.045?1+floor(random()*3):0})}}
   // The same hit tests drive both the dodge prompt and the actual attack.
   function incoming(){

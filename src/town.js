@@ -1,10 +1,12 @@
 // Lanternrest, the five villages, the monster dens and the ruins between.
 import * as T from 'three'
-import {Builder,L,house,hall,stall,bridge,post,garland,barrel,crate,sack,pots,rug,lamp,stairs,rail,kitMaterial,lampGlow,cloths} from './kit.js'
-import {city,villages,dens,temple,start,plan,half,settlementAt,denAt,weights} from './layout.js'
+import {Builder,L,house,hall,stall,bridge,post,garland,barrel,crate,sack,pots,rug,lamp,stairs,rail,kitMaterial,lampGlow,houseHour,cloths} from './kit.js'
+import {city,villages,dens,temple,start,plan,half,oldSettlementAt,denAt,weights} from './layout.js'
 import {height,addSolid,slopeAt,maskAt} from './world.js'
 import {hash,random} from './noise.js'
 import {wall} from '../ape/parkour.js'
+import {harbor} from './harbor.js'
+import {raiseWharves} from './wharves.js'
 import {buildWaterfront} from './waterfront.js'
 import {createPieces} from './pieces.js'
 const {sin,cos,PI,hypot,atan2,min,max,round}=Math,Y=new T.Vector3(0,1,0)
@@ -20,7 +22,7 @@ export async function createTown(G,surfaces){
   const {gfx}=G,P=createPieces(gfx),kit=G.kit=kitMaterial(gfx,surfaces),T_={lamps,spots,smokes,chests,pois,stations,pieces:P,deck}
   const made=new Map()
   function type(key,fn,o={}){const b=new Builder(o.seed||key.length*31+key.charCodeAt(0)),r=fn(b)||{solids:[],lamps:[]};let far=null;if(o.lite!==false){const f=new Builder(o.seed||key.length*31+key.charCodeAt(0),true);fn(f);far=[[f.geometry(),kit]]}
-    const t=P.define(key,[[b.geometry(),kit]],far,{lod:o.lod||95,range:o.range||640,shadow:o.shadow});made.set(key,{...r,t});return t}
+    const t=P.define(key,[[b.geometry(),kit]],far,{lod:o.lod||95,range:o.range||640,shadow:o.shadow});made.set(key,{...r,t,door:b.door});return t}
   function put(key,x,z,yaw=0,y=height(x,z),extra){const r=made.get(key);if(r){
       for(const [u,h,v] of r.smoke||[])smokes.push([x+u*cos(yaw)+v*sin(yaw),y+h,z-u*sin(yaw)+v*cos(yaw),.74])
       for(const l of r.lamps||[]){const c=cos(yaw),s=sin(yaw);lamps.push({...l,x:x+l.x*c+l.z*s,y:y+l.y,z:z-l.x*s+l.z*c})}placeSolids(r.solids||[],x,y,z,yaw,extra)}
@@ -103,7 +105,7 @@ export async function createTown(G,surfaces){
     if(['colossus','heron','serpent'].includes(d.id)){ring(d,'pillar',8,d.r-3,{a:.1});ring(d,'idol',2,d.r+3,{a:.8})}if(['witch','spider','toad'].includes(d.id))ring(d,'giantshroom',7,d.r-1,{a:.2,jit:6});if(['turtle','colossus','spider'].includes(d.id))ring(d,'crystal',6,d.r-2,{a:.7,jit:6});ring(d,'portal',1,d.r+4,{a:2.4})}
   put('temple',temple.x,temple.z,0,height(temple.x,temple.z)-.6);ring(temple,'idol',4,38,{a:.78});ring(temple,'pillar',12,41,{a:.2});ring(temple,'brazier',6,34,{a:.5});for(let i=0;i<6;i++){const a=.5+i*tau/6;lamps.push({x:temple.x+cos(a)*34,y:height(temple.x,temple.z)+1.6,z:temple.z+sin(a)*34,c:0xffb070,p:12})}
   // Ruins, camps and lookouts scattered through the wild, each with a chest.
-  const rnd=random(4242);for(let tries=0;pois.length<44&&tries<4000;tries++){const x=(rnd()-.5)*size_*.86,z=(rnd()-.5)*size_*.86,y=height(x,z);if(y<.55||slopeAt(x,z)>.07||settlementAt(x,z,34)||denAt(x,z,30)||hypot(x-temple.x,z-temple.z)<75||hypot(x-start.x,z-start.z)<60||maskAt(x,z,0)>.15||pois.some(p=>hypot(p.x-x,p.z-z)<125))continue
+  const rnd=random(4242);for(let tries=0;pois.length<44&&tries<4000;tries++){const x=(rnd()-.5)*size_*.86,z=(rnd()-.5)*size_*.86,y=height(x,z);if(y<.55||slopeAt(x,z)>.07||oldSettlementAt(x,z,34)||denAt(x,z,30)||hypot(x-temple.x,z-temple.z)<75||hypot(x-start.x,z-start.z)<60||maskAt(x,z,0)>.15||pois.some(p=>hypot(p.x-x,p.z-z)<125))continue
     const k=pois.length,kind=['ruin','camp','tower','grove','hermit'][k%5],p={x,z,kind,id:'poi'+k,r:12};pois.push(p);const d={x,z},a0=rnd()*6
     if(kind==='ruin'){ring(d,'pillar',5,7,{a:a0});put('shrine',x,z,a0)}else if(kind==='camp'){put('camp',x,z,a0);ring(d,'stump',3,3.4,{a:a0});put('clutter-0',x+4,z+3,a0);put('shack',x-7.5,z-4,a0);lamps.push({x,y:y+.7,z,c:0xffb070,p:14});smokes.push([x,y+1.2,z,1]);stations.push({kind:'cook',x,z,r:2.6})}
     else if(kind==='tower'){put('tower',x,z,a0);ring(d,'fence',4,6,{a:a0})}else if(kind==='grove'){ring(d,'giantshroom',5,6,{a:a0,jit:6});ring(d,'crystal',4,3.6,{a:a0+.5,jit:6})}else{put('stilt-'+k%3,x,z,a0);put('fence',x+6,z+2,a0);put('clutter-1',x+5,z-3,a0)}
@@ -112,11 +114,13 @@ export async function createTown(G,surfaces){
   chests.push({id:'temple',x:temple.x,z:temple.z+36,yaw:0,tier:3});for(const c of chests)put('chest',c.x,c.z,c.yaw)
   put('camp',start.x-3.2,start.z-4,0);lamps.push({x:start.x-3.2,y:height(start.x-3.2,start.z-4)+.7,z:start.z-4,c:0xffb070,p:15});smokes.push([start.x-3.2,height(start.x-3.2,start.z-4)+1.2,start.z-4,1]);stations.push({kind:'cook',x:start.x-3.2,z:start.z-4,r:2.6})
   put('sign',start.x+3.6,start.z-6,PI*.4);put('clutter-1',start.x-6.4,start.z-2,1.2);put('stump',start.x-5.2,start.z-6.2,0)
+  const sailing=harbor(G,type,put)
+  const wharves=raiseWharves({G,type,put,spots,stations})
   G.terrain.lightStreets(lamps)
   // ---- a few real lights follow the nearest lamps
   const pool=Array.from({length:6},()=>{const l=new T.PointLight(0xffb878,0,15,1.7);G.scene.add(l);return l}),near=[]
   let clock=0;T_.extra=[]
-  T_.update=(dt,cam,p,dark)=>{P.update(cam);lampGlow.value=.10+.9*dark;clock-=dt;if(clock<=0){clock=.25;near.length=0;for(const l of lamps){const d=(l.x-p.x)**2+(l.z-p.z)**2;if(d<1600)near.push([d/(l.p||7),l])}for(const l of T_.extra)near.push([((l.x-p.x)**2+(l.z-p.z)**2)/(l.p||7)*.5,l]);near.sort((a,b)=>a[0]-b[0])}
+  T_.update=(dt,cam,p,dark)=>{houseHour.value=24*(G.world?.clock??.665);sailing(G.t);wharves(G.world?.clock??.665,G.t);P.update(cam);lampGlow.value=.10+.9*dark;clock-=dt;if(clock<=0){clock=.25;near.length=0;for(const l of lamps){const d=(l.x-p.x)**2+(l.z-p.z)**2;if(d<1600)near.push([d/(l.p||7),l])}for(const l of T_.extra)near.push([((l.x-p.x)**2+(l.z-p.z)**2)/(l.p||7)*.5,l]);near.sort((a,b)=>a[0]-b[0])}
     pool.forEach((o,i)=>{const l=near[i]?.[1];if(!l){o.intensity=0;return}o.position.set(l.x,l.y+.1,l.z);o.color.set(l.c);const f=smooth(1-Math.sqrt((l.x-p.x)**2+(l.z-p.z)**2)/40);o.intensity=(l.p||7)*(.14+.86*dark)*f*(.92+.08*sin(performance.now()*.011+i*7))})}
   T_.put=put;T_.made=made;return T_
 }

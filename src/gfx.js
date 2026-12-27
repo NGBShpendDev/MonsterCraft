@@ -79,13 +79,29 @@ export function createGraphics(canvas){
         if(night>.02){vec2 g=p*46.;vec2 id=floor(g);float h=hash12(id);vec2 o=fract(g)-.5-.35*(vec2(hash12(id+7.),hash12(id+3.))-.5);
           float s=step(.86,h)*smoothstep(.16,.0,length(o))*(.6+.4*sin(time*2.+h*90.));c+=vec3(.75,.85,1.)*s*night*night*1.1*smoothstep(.02,.25,v.y);
           float band=vfbm(p*1.4+3.)*smoothstep(.9,.0,abs(p.x*.6+p.y*.5));c+=vec3(.05,.065,.11)*band*night;}
+        // High polar ribbons. Modulate their lower edge and fine rays
+        // separately so the bands fold as the wind shifts.
+        if(night>.1 && v.y>.08 && v.z<.35){
+          float az=atan(v.x,-v.z);
+          float fold=.38+.087*sin(az*5.+time*.038)+.041*sin(az*11.-time*.065);
+          float h=v.y-fold;
+          float rays=.5+.5*vnoise(vec2(az*116.+time*.32,h*.84));
+          float arc=smoothstep(-.036,.014,h)*exp(-max(h,0.)*9.)*rays;
+          c+=mix(vec3(.014,.18,.152),vec3(.115,.049,.2),smoothstep(.0,.15,h))*arc*night*(1.-skyMood.z)*(1.-smoothstep(-.35,.35,v.z));
+        }
         float m=dot(v,moonDir);c+=vec3(.75,.85,1.)*(smoothstep(.99955,.99972,m)*(2.2-.9*vnoise(v.xy*90.))+.10*pow(max(0.,m),90.))*night*(1.-skyMood.z);
         vec2 q=p*.62+time*vec2(.0042,.0016);float n=vfbm(q+.6*vfbm(q*1.7+time*.003));
         float cover=mix(.52,.24,skyMood.z),a=smoothstep(cover,cover+.27,n);
         float lit=vfbm(q+sunDir.xz*.09+.6*vfbm(q*1.7+time*.003));float edge=clamp((n-lit)*3.4+.62,0.,1.);
         vec3 shade=mix(horizon*.62+zenith*.22,sunTint*.62+horizon*.55,edge)*(1.-.5*skyMood.z);
         shade+=sunTint*.6*pow(max(0.,mu),9.)*(1.-a*.7);
+        // Sunlit cloud rims below wind-stretched cirrus.
+        float halo=pow(max(0.,mu),5.)*(1.-night)*(1.-skyMood.z);
+        float border=smoothstep(cover-.06,cover+.07,n)*(1.-smoothstep(cover+.07,cover+.2,n));
+        float streak=vnoise(p*vec2(1.7,13.)+vec2(time*.009,n*4.));
+        c+=horizon*.23*smoothstep(.42,.91,streak)*smoothstep(.07,.52,v.y)*(1.-night);
         c=mix(c,shade,a*smoothstep(.015,.2,v.y)*.92);
+        c+=sunTint*border*halo*.66;
       }
       gl_FragColor=vec4(c,1.);
     }`}))
@@ -185,7 +201,16 @@ export function createGraphics(canvas){
       vec3 along=(tap(u+axis,fg)+tap(u-axis,fg))*.5;
       c=clamp(mix(c+(c-blur)*.28,along,edge*.58),lo*.94,hi*1.045);
       c+=texture2D(bloom,u).rgb*.075;
-      if(underwater>.5)c=mix(c,vec3(.03,.10,.085),.55);
+      if(underwater>.5){
+        float reach=min(40.,metres(texture2D(depth,u).r));
+        vec3 trans=exp(-reach*vec3(.185,.087,.074));
+        vec3 viewDir=normalize(mat3(camWorld)*ray(u));
+        float slant=viewDir.x+.42*viewDir.y+.19*viewDir.z;
+        float light=smoothstep(-.45,.8,viewDir.y);
+        float beams=pow(.5+.5*sin(slant*26.+.25*time+sin(slant*55.-time*.39)),4.);
+        vec3 haze=mix(vec3(.013,.088,.10),vec3(.10,.39,.37),light);
+        c=c*trans+(1.-trans)*(haze+vec3(.06,.16,.12)*beams*light)*grade.x;
+      }
       float key=texture2D(lum,vec2(.5)).r;c*=grade.x*clamp(.25/(key+.045),.55,2.7);
       float vig=length((v-.5)*vec2(1.,.82));c*=1.-.62*smoothstep(.32,.86,vig);
       c=agx(c);c*=mix(vec3(.87,.91,.96),vec3(1.05,1.025,1.),smoothstep(.02,.36,dot(c,weights)));
