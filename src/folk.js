@@ -76,7 +76,7 @@ export async function createFolk(G){
   const by={stall:people.filter(h=>h.role==='vendor'&&h.town==='city'),guard:people.filter(h=>h.role==='guard'),walk:people.filter(h=>h.role==='walk'&&h.town==='city')}
   const first=(l,x,z)=>l.sort((a,b)=>hypot(a.home.x-x,a.home.z-z)-hypot(b.home.x-x,b.home.z-z));first(by.stall,0,24);first(by.guard,0,110);first(by.walk,0,30)
   const rooms=G.rooms=interiors(G,people,names)
-  function recast(){const w=G.world||{},onDuty=new Set(w.garrison?.crew.map(h=>h.mb)),guests=(w.folk||[]).filter(f=>!onDuty.has(f.id)),only=w.folkOnly&&guests.length,faces=[...crowd.home]
+  function recast(){const w=G.world||{},onDuty=new Set(w.garrison?.crew.map(h=>h.mb)),guests=(w.folk||[]).filter(f=>!onDuty.has(f.id)&&!G.helpers?.list.some(h=>h.id===f.id&&h.job!=='idle')),only=w.folkOnly&&guests.length,faces=[...crowd.home]
     const rng=random(w.faces||173)
     for(let i=faces.length-1;i>0;i--){
       const j=floor(rng()*(i+1))
@@ -91,7 +91,7 @@ export async function createFolk(G){
     const all=only?guests.map(g=>g.id):faces.filter(id=>!onDuty.has(id)),free={stall:[...by.stall],guard:[...by.guard],walk:[...by.walk]};for(const h of people){h.mb=all[h.uid%all.length];h.guest=null;h.name=h.born}
     for(const g of guests){const h=free[g.job]?.shift()||free.walk.shift();if(!h)continue;h.mb=g.id;h.guest=g;h.name=g.name||h.born}
     rooms.cast(all)
-    crowd.want([...guests.map(g=>g.id),...all])
+    crowd.want([...(G.helpers?.list.map(h=>h.id)||[]),...guests.map(g=>g.id),...all])
   }
   G.dispatch=dispatches(G,people)
   const schedules=cityLife(town,people)
@@ -114,7 +114,8 @@ export async function createFolk(G){
           turn(h,h.aim,min(1,dt*9));crowd.play(h,h.motion,h.motion==='walk'||h.motion==='walk2'||h.motion==='stroll'?h.life.speed/1.08:1)
         }else{h.next=(h.next??h.seed*5)-dt;const l=loops[h.role]||loops.chat;if(h.role==='vendor'&&d<5.5&&!h.met){h.met=1;crowd.play(h,'wave');h.next=3}else if(d>14)h.met=0;if(h.next<=0){const c=l[floor(Math.random()*l.length)];crowd.play(h,c);h.next=crowd.length(h)*(c==='bench'?4:1)*(.9+Math.random()*.4)}
           if(h.role==='vendor'&&d<4.5)turn(h,atan2(p.x-h.x,p.z-h.z),dt*3);else turn(h,h.home.yaw,dt*2)}}
-      crowd.draw(people,cam,dt)
+      const crew=G.helpers?.live
+      crowd.draw(crew?.length?people.concat(crew):people,cam,dt)
       for(const n of named){const d=hypot(n.x-p.x,n.z-p.z);n.body.visible=d<150;if(!n.body.visible)continue;const near=d<4.5||F.talking===n,y=near?atan2(p.x-n.x,p.z-n.z):n.home;n.yaw+=atan2(sin(y-n.yaw),cos(y-n.yaw))*min(1,dt*4);n.body.rotation.y=n.yaw;const has=x=>n.body.clips?.includes(x);n.body.animate?.(F.talking===n&&has('greet')?'greet':F.talking===n&&has('taunt')?'taunt':'idle',d<60?dt:0)}},
     nearest(p,r=2.6){let b=null,q=r;for(const n of named){const d=hypot(n.x-p.x,n.z-p.z)-.5;if(d<q){q=d;b=n}}for(const h of people){if(h.asleep)continue;const d=hypot(h.x-p.x,h.z-p.z)-(h.role==='vendor'&&h.onDuty!==false?.9:0)-(h.contract!=null&&h.onDuty?.24:0);if(d<q){q=d;b=h}}return b}}
   return F

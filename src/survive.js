@@ -273,7 +273,14 @@ export function createSurvival(G){
     G.persist()
   }
   function shrine(){S.health=S.maxHealth;S.mana=S.maxMana;for(const k in ail)ail[k]=0;save().spawn={x:p.x,z:p.z,yaw:P.yaw,y:p.y};G.fx.seal(V(p.x,p.y+.1,p.z),0x7dffd0,5);sound('relic');G.hud.toast('Restored. You will wake up here.');G.persist()}
-  function plant(s){const w=G.world.plots;if((w[s.built]||0)>G.world.day+G.world.clock)return G.hud.toast('Still growing. Try again tomorrow.');G.world.op({k:'plot',id:s.built,d:+(G.world.day+G.world.clock+.7).toFixed(2)});G.harvest('herb',4);G.give('petal',2,true)}
+  function harvestPlot(id){
+    const now=G.world.day+G.world.clock,b=G.build.list.get(id)
+    if(!b||b.k!=='planter'||b.piece.hidden||(G.world.plots[id]||0)>now)return false
+    if(!G.world.op({k:'plot',id,d:+(now+.7).toFixed(2)}))return false
+    G.harvest('herb',4);G.give('petal',2,true)
+    return true
+  }
+  function plant(s){if(!harvestPlot(s.built))G.hud.toast('Still growing. Try again tomorrow.')}
   function openChest(q){G.world.op({k:'chest',id:q.id});sound('relic');G.fx.seal(V(q.x,height(q.x,q.z)+.4,q.z),0xffd98a,3);G.coins(round((25+random()*30)*q.tier*(K('sense')?1.5:1)));const pool=[['salve','tonic','ore','silk','resin'],['crystal','elixir','draught','ember','scale'],['crystal','core','gloom','elixir','ember']][q.tier-1];for(let i=0;i<2+q.tier;i++)G.give(pool[floor(random()*pool.length)],1+floor(random()*q.tier*1.5),true);G.xp(20*q.tier,'wayfinder');G.stat('chests')}
   // ---- each frame
   let hold=0,area=null,hungry=0,rainAim=0,rainT=60,flashT=0,G_=0
@@ -283,7 +290,7 @@ export function createSurvival(G){
   S.hunger=clamp(save().hunger??90,0,100)
   S.stamina=clamp(save().stamina??S.maxStamina,0,S.maxStamina)
   S.mana=clamp(save().mana??S.maxMana,0,S.maxMana)
-  return {get prompt(){return prompt},look,drop,
+  return {get prompt(){return prompt},look,drop,harvestPlot,
     tick(dt,I){
       const live=!P.dead&&!G.ui.modal&&!G.talking&&!G.build.active,w=G.world
       G.build.update?.(dt)

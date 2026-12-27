@@ -99,13 +99,14 @@ function actorBatch(geo,mat,capacity){
       const m=meshes[i],n=m.count++
       m.setMatrixAt(n,joint.matrix.premultiply(base.matrix));m.setColorAt(n,tint)
     }
-    const turn=sin(t*1.4)*(h.clip==='look'?.67:.106),nod=h.clip==='talk'||h.clip==='laugh'?.11*sin(9*t):.025*cos(3*t)
+    const hammer=h.clip==='hammer',tend=h.clip==='tend',swing=.5-.5*cos(5*t)
+    const turn=sin(t*1.4)*(h.clip==='look'?.67:.106),nod=tend?.34:hammer?.12*swing:h.clip==='talk'||h.clip==='laugh'?.11*sin(9*t):.025*cos(3*t)
     put(0,skin,0,1.313+bob,.012,nod,turn,0,face)
     if(look.hat)put(1,skin,0,1.313+bob+.3*face,-.045,nod,turn,tilt,face)
     put(2,cloth,0,bob,0,0,-step*.09)
     for(const s of [-1,1]){
       const wave=s===1&&h.clip==='wave',speak=/^(sell|talk|argue|point|arms)/.test(h.clip)
-      const reach=h.clip==='eat'&&s===-1?-1.36+.61*cos(t*1.8):wave?-.36:speak?-.88+s*.39*sin(5*t):-s*step*.46-.08
+      const reach=hammer?(s===1?-2.35+swing*1.3:-1.18):tend?-.94+.29*cos(t*4+s):h.clip==='eat'&&s===-1?-1.36+.61*cos(t*1.8):wave?-.36:speak?-.88+s*.39*sin(5*t):-s*step*.46-.08
       put(s===1?3:5,skin,.295*s,.99+bob,0,reach,0,wave?2.47+.34*sin(t*10):s*(.14+.04*cos(t*3)))
       put(s===1?4:6,skin,.149*s,.505+bob,0,sitting?-1.14:s*step*.58,.12*s)
     }
@@ -126,7 +127,7 @@ export function createCrowd(gfx){
   let cast=new Map(),street,portrait
   function want(ids){cast=new Map(ids.map(id=>[id,profile(id)]))}
   function draw(people,cam,dt){
-    if(!street){street=actorBatch(geo,mat,people.length);gfx.scene.add(street.group)}
+    if(!street){street=actorBatch(geo,mat,people.length+6);gfx.scene.add(street.group)}
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
     street.reset()
     for(const h of people){

@@ -9,6 +9,7 @@ import {keeperHUD} from './keeper-hud.js'
 import {createWorkbench} from './workbench.js'
 import {recipePlan,targetCount,pinRecipe,goalCard} from './workbench-orders.js'
 import {createPack} from './pack.js'
+import {helperMenu} from './helper-menu.js'
 import {menuHeader,menuKeys,createReadouts,displayOptions} from './interface.js'
 import {createLobby} from './lobby.js'
 import {items,gear,slots,weapons,ammo,tools,pieces,boards,shops,wares,jobsFor} from './items.js'
@@ -182,12 +183,14 @@ export function createUI(G){
       <label>Stick dead zone <input type="range" data-set="padDead" min=".07" max=".35" step=".01" value="${+s.padDead||.16}"></label>
       <label>Vibration when available <input type="checkbox" data-set="rumble" ${on('rumble')?'checked':''}></label>
       <h4>Audio</h4><label>Sound <input type="checkbox" data-set="audio" ${audioEnabled()?'checked':''}></label><label>Music <input type="checkbox" data-set="music" ${on('music')?'checked':''}></label>${displayOptions(on)}${watchOptions(s)}<label>Damage numbers <input type="checkbox" data-set="numbers" ${on('numbers')?'checked':''}></label><label>Calmer effects and camera <input type="checkbox" data-set="calm" ${on('calm',false)?'checked':''}></label><label>Show frame rate <input type="checkbox" data-set="fps" ${on('fps',false)?'checked':''}></label>
-      ${!G.net.online?'<div class="pause-actions"><button class="big" data-do="close">Resume</button><button data-do="quit">Save and leave to title</button></div>'+dockLink:''}</section><section class="detail wide">${controls()}</section></div>`},
+      ${!G.net.online?'<div class="pause-actions"><button data-do="page" data-v="helpers">Meebit helpers · Shift + N</button><button class="big" data-do="close">Resume</button><button data-do="quit">Save and leave to title</button></div>'+dockLink:''}</section><section class="detail wide">${controls()}</section></div>`},
     help(){return `<section class="detail wide help">${controls()}</section>`},
     ending(){const s=G.save;return `<section class="end"><h1>The temple is quiet</h1><p>The Umbral Sovereign is gone and the mire belongs to whoever keeps it. ${esc(s.name)} took ${s.trophies.length} trophies, swung at timber ${s.stats.chops||0} times, set ${s.stats.built||0} pieces and fell ${s.stats.deaths||0} times in ${G.world.day} days.</p><p>Every den fills again in time. The market is still open.</p><button class="big" data-do="close">Keep playing</button></section>`}}
   const controls=()=>`${I().touch?touchGuide:''}${I().pad?guide:''}<h3>Controls</h3><div class="keys">${[['Backquote','Hold for field overview'],['6 / 7 / 8','Equip a kit saved in Pack'],['Shift + P','Solo photo mode'],['Shift + H','Honeybell Garden and hive'],['Shift + F','River log, fishing and diving'],['Q in water','Scan for treasure'],['Shift + M','Field journal, fast travel, runs and minimap'],['W A S D','Move'],['Shift','Sprint'],['Space','Jump. Hold near a trunk or ledge to climb'],['Q','Dodge. A perfect dodge or guard gives your next basic melee hit +35% base damage'],['F','Swing on a vine, or glide while falling'],['C','Hold to knuckle-walk on land. Slide at speed or dive in water'],['E','Use or talk. Hold to gather, carve or revive. At water, cast and tap again on a bite'],['Click','Strike. With a bow, hold to draw and let go to shoot'],['Right click','Guard, or aim with a bow'],['1 to 4','Weapon moves'],['Z','Finisher when charged'],['X','Guard. Time it for a perfect guard. With a bow, change arrows'],['G','Swap weapon, bow and magic'],['Tab','Lock on'],['R','Use quick potion'],['V','Eat quick food'],['/','Search the Pack'],['Arrows','Move through items in the Pack'],['B','Build and dig'],['Shift + B','Sieges'],['Tab in build mode','Open the builder’s book'],['R / X','Turn piece / toggle furniture grid'],['2 then E','Move furniture, including full chests'],['E at a standard','Start Castle Wars as host'],['T','Throw bait, or command your beast'],['Y','Call your beast or send it home'],['U','Mount or dismount on the ground'],['Space / F / C','Stormwing climbs with Space, coasts with F and dives with C'],['E','Calm a baited beast. Release at the bell, then wait for green.'],['I J K O L M P','Pack, craft, skills, beasts, hunts, map, town'],['H','Controls'],['Esc','Settings and save'],...(!G.net.online?[]:[['Enter','Chat'],['N','Ping a spot for friends']])].map(([a,b])=>`<kbd>${a}</kbd><span>${b}</span>`).join('')}</div>`
   P.actions=()=>actions(G,I().touch?touchGuide:guide)
   const pages=createPages(G,{esc,glyph,pic,sel:selection});Object.assign(P,pages.pages)
+  const helpers=helperMenu(G,pages.art,esc,pic,glyph)
+  P.helpers=helpers.page
   const menuControls='button:enabled:not([tabindex="-1"]),summary,a[href],input:enabled,select:enabled,textarea:enabled,[tabindex="0"]'
   // Tab cycles inside a menu even if the canvas still owns focus.
   addEventListener('keydown',e=>{
@@ -209,7 +212,7 @@ export function createUI(G){
     if(preserve)menu.querySelectorAll(scrollers).forEach((e,i)=>offsets.set(e.dataset.scroll||i,[e.scrollTop,e.scrollLeft]))
     const previous=polish.before()
     menu.className='p-'+pg
-    menu.innerHTML=`<div class="frame">${menuHeader(tabs,pg==='garden'||pg==='journal'||pg==='river'?'map':pg==='kits'?'bag':pg,G,glyph)}<main>${P[pg]()}</main></div>`
+    menu.innerHTML=`<div class="frame">${menuHeader(tabs,pg==='garden'||pg==='journal'||pg==='river'?'map':pg==='kits'?'bag':pg==='helpers'?'town':pg,G,glyph)}<main>${P[pg]()}</main></div>`
     if(pg==='craft')bench.mount();else if(pg==='beasts')pages.den.mount(menu);else if(pg==='town'&&sel.keep)pages.guard.mount(menu);else folio.mount(pg)
     menu.querySelectorAll(scrollers).forEach((e,i)=>{
       const at=offsets.get(e.dataset.scroll||i)
@@ -271,7 +274,7 @@ export function createUI(G){
   // ---- every button
   const D={
     padAction(name){if(name==='chat'&&I().touch){U.close();U.chatOpen();return}G.input.padAction(name)},
-    ...fieldTools.acts,...folio.acts,
+    ...fieldTools.acts,...folio.acts,...helpers.acts,
     bcat(v){arg=v},bpick(v){G.build.choose(+v);U.close()},
     lodgeCraft(id){showRecipe(gear[id]?'armour':weapons[id]?(weapons[id].school==='bow'?'bows':'arms'):id==='arrow'?'bows':'basics',id)},
     lodgeGuide(k){sel={btab:'guide',kind_:k};U.open('beasts',k)},
@@ -332,12 +335,16 @@ export function createUI(G){
   // Browsers can consume Escape themselves when leaving pointer lock.
   I().onfree=()=>{
     if(I().pad||I().touch)return
-    if(!G.playing||U.modal||!box.hidden||G.player.dead||G.net.reconnecting)return
+    if(G.autoplay?.active||!G.playing||U.modal||!box.hidden||G.player.dead||G.net.reconnecting)return
     setTimeout(()=>{
       if(G.playing&&!U.modal&&box.hidden&&!I().locked&&!G.net.reconnecting&&!G.player.dead&&!G.build.active)U.open('settings')
     },80)
   }
-  addEventListener('keydown',e=>{if($('#reconnect').open||e.target.id==='title'||$('#title').contains(e.target))return;if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;if(G.playing&&!G.talking&&!G.player.dead&&box.hidden&&!e.target.matches('input,select,textarea')){
+  addEventListener('keydown',e=>{if($('#reconnect').open||e.target.id==='title'||$('#title').contains(e.target))return;if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;if(G.playing&&!G.talking&&!G.player.dead&&box.hidden&&!e.target.matches('input,select,textarea')&&e.shiftKey&&e.code==='KeyN'&&G.helpers&&!G.autoplay?.active){
+      e.preventDefault();e.stopImmediatePropagation()
+      if(U.page==='helpers')U.close();else U.open('helpers')
+      return
+    }if(G.playing&&!G.talking&&!G.player.dead&&box.hidden&&!e.target.matches('input,select,textarea')){
       if(!U.modal&&/^Digit[678]$/.test(e.code)&&!G.build.active){e.preventDefault();fieldTools.equip(+e.code.at(-1));return}
       if(e.shiftKey&&e.code==='KeyH'){
         e.preventDefault();e.stopImmediatePropagation()

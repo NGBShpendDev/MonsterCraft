@@ -1,0 +1,96 @@
+/* The crew uses the normal game dialog and its focus/controller navigation. */
+#title .demo-launch,.hr-link{display:flex;align-items:center;gap:14px;width:100%;text-align:left;justify-content:space-between}
+#title .demo-launch{background:linear-gradient(104deg,#184136ef,#0d2824eb);border:1px solid #82c7ac75;padding:10px 16px;margin-top:14px;color:#ecf6df;font-size:16px;line-height:1.25}
+#title .demo-launch:hover{background:#215647;border-color:#ebd493}
+#title .demo-launch span{flex:1}
+#title .demo-launch small{display:block;color:#acd2bf;font:500 13px/1.6 system-ui}
+#title .demo-launch .glyph{color:#e6c683;width:20px}
+#menu .hr-link{margin:4px 0 12px;background:#214d40;color:var(--gold)}
+#menu .hr-link small{color:var(--ink)}
+#menu.p-helpers .frame main{display:block;overflow-y:auto;padding:0}
+.hr-layout{display:grid;grid-template-columns:minmax(220px,27%) minmax(0,1fr);min-height:100%;font-size:15px}
+.hr-layout aside{background:#06141270;padding:22px;border-right:1px solid var(--line)}
+.hr-main{padding:22px;min-width:0}
+.hr-layout .hr-top,.hr-actions,.hr-bill,.hr-picks,.hr-layout h3,.hr-layout .hr-watch{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hr-layout .hr-top{justify-content:space-between}
+#menu .hr-layout h2,#menu .hr-layout h3{color:var(--gold);margin:0}
+#menu .hr-layout h2{font:700 clamp(18px,1.55vw,24px)/1.2 cinzel,serif}
+#menu .hr-layout h3{font-size:17px;text-transform:none;letter-spacing:.01em}
+#menu .hr-layout p,.hr-layout small{font-size:13px;line-height:1.45;color:var(--dim);margin:6px 0}
+#menu .hr-layout small{display:block;font-size:12px}
+.hr-layout em{font:600 13px/1.4 system-ui;color:var(--gold);white-space:nowrap}
+#menu .hr-layout button{padding:8px 12px;font-size:14px;min-height:35px;white-space:normal}
+#menu .hr-layout button[aria-pressed=true]{background:#215549;border-color:#91d0af;color:#e1ffef}
+#menu .hr-crew{display:grid;gap:7px;margin:15px 0 20px}
+#menu .hr-crew button{display:flex;width:100%;align-items:center;gap:11px;text-align:left;justify-content:flex-start;padding:10px}
+#menu .hr-crew button span:not(.mug){flex:1}
+#menu .hr-crew small{margin:2px 0 0}
+#menu .hr-crew .mug{width:44px;height:44px;flex:none}
+#menu .hr-layout .hr-watch{margin-top:22px;color:#9addc5;justify-content:center;width:100%}
+.hr-profile{display:flex;align-items:center;gap:17px;background:linear-gradient(110deg,#20493b77,transparent);border:1px solid #76b19938;border-radius:14px;padding:9px 20px 10px 6px}
+.hr-profile>div{flex:1}
+#menu .hr-profile canvas{width:113px;height:128px;display:block;background:radial-gradient(ellipse at center,#b0ffd427,transparent 70%);object-fit:contain}
+.hr-profile progress{display:block;width:100%;height:6px;border:0;border-radius:7px;margin-top:10px;accent-color:#7cdbaf}
+.hr-profile progress::-webkit-progress-bar{background:#061411;border-radius:7px}
+.hr-profile progress::-webkit-progress-value{background:#88d8b3;border-radius:7px}
+.hr-profile b{font-size:14px;color:#eec981}
+.hr-jobs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hr-jobs article{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px;border:1px solid var(--line);background:#1a342d75;border-radius:12px;min-width:0}
+.hr-jobs article>button:last-child,.hr-jobs .hr-actions{margin-top:auto}
+#menu .hr-jobs .hr-picks button{padding:5px 9px;font-size:12px;min-height:28px}
+#menu .hr-jobs .hr-gold{color:#20291e;background:#ebcb88}
+.hr-bill{margin:2px 0 8px;font-size:12px;color:#9edbbb}
+.hr-bill span{display:flex;gap:4px;align-items:center}
+#menu .hr-bill .pic,.hr-bill img{width:21px;height:21px}
+.hr-bill .hr-short{color:#f7ab92}
+.hr-message{font-size:13px;color:#c8e2d5;margin:12px 2px}
+#watch-run{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:24;display:flex;align-items:center;flex-direction:column;gap:9px;max-width:96vw;width:650px;color:#faf2de;font:500 14px/1.4 system-ui,sans-serif;pointer-events:none}
+#watch-run .run-story,#watch-run .run-keys,#watch-run.run-manual{background:linear-gradient(111deg,#091c1af7,#102922f2);border:1px solid #e5c99175;box-shadow:0 8px 26px #03100c55;border-radius:14px}
+#watch-run .run-story{width:100%;padding:13px 19px}
+.run-line{display:flex;align-items:center;gap:10px;color:#bfd7cd;font-size:12px}
+.run-line strong{color:#efcf87;letter-spacing:.16em;text-transform:uppercase}
+.run-line b{margin-left:auto;color:#9cdec4}
+#watch-run ol{display:flex;gap:5px;margin:11px 0 8px;list-style:none;padding:0}
+#watch-run li{flex:1;text-align:center;font-size:12px;color:#a1bdb5;border-top:3px solid #456258;padding:4px 0 0}
+#watch-run li.now{border-color:#ffd785;color:#ffe1a3}
+#watch-run li.past{color:#8fd8b6;border-color:#5fbb9a}
+#watch-run h2{color:#fff1d2;font:600 clamp(16px,1.45vw,21px)/1.25 cinzel,serif;margin:0}
+#watch-run p{margin:4px 0 8px;color:#c6dcd2;font-size:13px}
+#watch-run .run-team,#watch-run .run-keys,#watch-run.run-manual{display:flex;gap:6px;align-items:center;justify-content:center}
+.run-team span{flex:1;border-radius:6px;color:#afc7bd;padding:5px;text-align:center;background:#defffa0a;font-size:12px}
+.run-team .working{background:#417b6b61;color:#bcffdf}
+#watch-run .run-keys,#watch-run.run-manual{pointer-events:auto;padding:5px}
+#watch-run button{border:1px solid #bbe6d12f;background:#244239;color:#f7efde;border-radius:8px;cursor:pointer;font:600 13px/1.2 system-ui;padding:9px 14px}
+#watch-run [data-run=take]{background:#efd398;color:#192e25}
+#watch-run button:hover{border-color:#ffe8b2;filter:brightness(1.18)}
+#watch-run.run-manual{bottom:auto;top:8px;width:auto;flex-direction:row;padding-left:12px;font-size:12px}
+body.is-watching #hud :is(#quick,#skills,#track,#hint,#cross,#feed,#party,#when,#buildbar,#compass,#tame){display:none!important}
+@media(max-width:850px){
+  .hr-layout{grid-template-columns:1fr}.hr-layout aside,.hr-main{padding:12px}.hr-layout aside{border:0}
+  #menu .hr-crew{grid-template-columns:repeat(auto-fit,minmax(152px,1fr));margin:6px 0}
+  #menu .hr-crew .mug{width:32px;height:32px}
+  #menu .hr-profile canvas{width:75px;height:100px}
+  #watch-run button{padding:8px 9px;font-size:12px}
+}
+@media(max-width:600px){
+  .hr-jobs{grid-template-columns:1fr}
+  #watch-run .run-story{padding:10px}
+  #watch-run li,.run-team span{font-size:10px}
+  .run-line span{display:none}
+  #watch-run button{padding:8px 6px}
+  #watch-run.run-manual{width:max-content}
+}
+@media(max-height:580px){#watch-run .run-team,#watch-run .run-line{display:none}#watch-run .run-story{padding:4px 12px}#watch-run ol{margin:3px 0}#watch-run p{margin:1px 0}}
+
+body:has(#menu:not([hidden])) #watch-run.run-manual{display:none}
+#hud .hr-badge{position:absolute;transform:translate(-50%,-100%);overflow:hidden;background:#081916ce;color:#f5ddac;border-radius:6px;padding:4px 9px 6px;text-align:center;pointer-events:none;font:600 12px/1.3 system-ui;max-width:190px}
+#hud .hr-badge span{display:block;font:500 11px/1.45 system-ui;color:#c4ecdc}
+#hud .hr-badge.hr-stop span{color:#ffbb85}
+#hud .hr-badge i{position:absolute;left:0;bottom:0;width:100%;height:3px;background:#80d8af;transform-origin:left}
+body.is-watching :is(#touch-play,#hud #prompt,#hud #interact){display:none!important}
+@media(max-width:600px){
+  #hud .hr-badge{font-size:10px;max-width:110px}
+  #hud .hr-badge span{font-size:10px}
+  #watch-run .run-line span{display:block;font-size:0}
+  #watch-run .run-line span:after{content:'Unsaved';font-size:11px}
+}

@@ -108,6 +108,7 @@ export function createBuild(G,surfaces){
     remove(id){const q=list.get(id);if(!q)return;grid.remove(q);P.remove(q.piece);if(q.leaf){P.remove(q.leaf);gates.delete(q)}q.solids.forEach(removeSolid);const rm=(l,x)=>{const i=l.indexOf(x);if(i>=0)l.splice(i,1)};if(q.lamp)rm(G.town.extra,q.lamp);if(q.station)rm(G.town.stations,q.station);if(q.smoke)rm(G.town.smokes,q.smoke);if(q.flat){cover(q.x,q.z,q.flat,false,G.flora.variants);G.flora.refresh()}list.delete(id);return q},
     clear(){for(const id of [...list.keys()])B.remove(id)},
     toggle(on=!B.active){
+      B.commission=null
       B.active=on;B.moving=null;B.survey();B.hint='';ghost.visible=brush.visible=false
       G.combat.cancel();G.combat.lock=null;G.hud.build();sound('take')
     },
@@ -210,6 +211,20 @@ export function createBuild(G,surfaces){
   B.tick=(dt,I)=>{
     if(I.hit('build')){B.toggle();return}
     if(!B.active)return
+    if(B.commission){
+      const {id,plan}=B.commission,p=parts.get(plan)
+      if(I.hit('aim'))return B.toggle(false)
+      if(I.hit('quick'))rot=(rot+1)%4
+      const spot=planSpot(p,cast(),rot)
+      preview(plan,spot,spot.ok?[.2,.95,.66]:[1,.26,.18])
+      B.hint=spot.why||G.helpers.find(id).name+' · Click to assign · R rotate · B cancel'
+      if(I.hit('light')){
+        const why=G.helpers.assign(id,'build',plan,spot,rot)
+        if(why)return denied(why)
+        B.toggle(false);G.hud.toast('Site assigned · Shift + N for progress')
+      }
+      return
+    }
     if(I.hit('lock')){G.ui.open('construction',pieces[B.index].cat);return}
     if(!B.moving&&I.hit('aim')&&B.tool==='build'){
       const q=target()
