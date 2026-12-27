@@ -93,11 +93,32 @@ export function createGrowth(G){
     see(kind){const g=S().guide;if(!g[kind]&&species[kind]){g[kind]={k:0,t:0}}},
     rest(){S().rested=max(S().rested||0,round(need(S().level)*.4))}}
   // XP for the hunter, and practice for one mastery. m is the practice given when it differs.
-  G.xp=(n,track,m=n)=>{const s=S();n=round(n);if(n>0){const extra=min(s.rested||0,round(n*.5));if(extra){s.rested-=extra;n+=extra}s.xp+=n;s.src[track||'other']=(s.src[track||'other']||0)+n;G.hud.xp(n)}if(track)R.practise(track,m);climb()}
-  R.practise=(t,m)=>{const s=S(),a=R.mastery(t).level;s.track[t]=(s.track[t]||0)+m;const b=R.mastery(t).level;if(b>a){const open=gates.indexOf(b);G.hud.mastery(trees[t],b,open>0?'A new tier is open · K':'');sound('take');G.refresh()}}
+  G.xp=(n,track,m=n)=>{
+    const s=S()
+    n=round(n)
+    const extra=n>0?min(s.rested||0,round(n*.5)):0
+    // Mastery can refresh the HUD. Keep the old meter until the award settles.
+    if(track)R.practise(track,m)
+    if(n>0){
+      if(extra){s.rested-=extra;n+=extra}
+      s.xp+=n
+      s.src[track||'other']=(s.src[track||'other']||0)+n
+    }
+    climb()
+    // Report the settled rank and carry, never an overfilled intermediate bar.
+    if(n>0)G.hud.xp(n,track,extra)
+  }
+  R.practise=(t,m)=>{const s=S(),a=R.mastery(t).level;s.track[t]=(s.track[t]||0)+m;const b=R.mastery(t).level;if(b>a){const tier=gates.some(v=>a<v&&v<=b);G.hud.mastery(trees[t],b,tier?'A new tier is open':'');G.refresh()}}
   function climb(quiet){const s=S();let up=0;while(s.level<RANKS&&s.xp>=need(s.level)){s.xp-=need(s.level);s.level++;s.perkPts++;up++}if(s.level>=RANKS)s.xp=0
     const got=[];for(const m of milestones)if(m.rank<=s.level&&m.rank>(s.mile||0)){s.mile=m.rank;if(m.points)s.perkPts+=m.points;if(m.coins)s.coins+=m.coins;for(const [i,n] of Object.entries(m.items||{}))s.bag[i]=(s.bag[i]||0)+n;got.push(m)}
-    if((up||got.length)&&!quiet){sound('promotion');G.hud.rank(s.level,up,got);G.refresh();G.stats.health=G.stats.maxHealth;const p=G.p;G.fx.seal({x:p.x,y:p.y+.1,z:p.z,clone(){return {...this}}},0xffd98a,4.5);G.fx.emit({x:p.x,y:p.y+1.2,z:p.z},0xffd98a,1.6,26);G.persist()}}
+    if((up||got.length)&&!quiet){
+      G.hud.rank(s.level,up,got)
+      G.refresh()
+      G.stats.health=G.stats.maxHealth
+      if(up)G.net?.look()
+      G.persist()
+    }
+  }
   G.need=need;R.catchUp=()=>climb(true)
   return R
 }

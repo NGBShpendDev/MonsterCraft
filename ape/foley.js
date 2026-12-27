@@ -67,6 +67,29 @@ export function sound(event,spell){
    voice(2210,2180,1.16,.047,false,.07)
    voice(4380,4360,.63,.032,false,.12)
  }
+ // Short non-musical pickup and rank cues use the existing mute bus.
+ if(event==='xp-pickup'){
+   voice(1900,740,.13,.048,true)
+   voice(1675,1660,.14,.029,false,.035)
+ }
+ if(event==='rank-up'||event==='rank-milestone'||event==='rank-cap'){
+   const cap=event==='rank-cap',rare=event!=='rank-up'
+   voice(520,3800,.32,.19,true)
+   voice(143,48,.51,rare?.28:.21,false,.09)
+   voice(4400,670,.54,.19,true,.13)
+   for(const [hz,gain] of [[786,.094],[1574,.046],[2418,.034],[3550,.015]])
+     voice(hz,hz*.998,rare?1.75:1.13,gain,false,.15)
+   if(rare){
+     // A cresting rush followed by a scattering of tiny water drops.
+     voice(1800,6900,.84,.12,true,.32)
+     for(let j=0;j<(cap?10:5);j++)voice(680+j*49,1580+j*151,.096,.034/(1+j*.16),false,.45+.07*j+.023*Math.sin(j*9))
+   }
+   if(cap){
+     voice(2900,110,.94,.27,true,.29)
+     voice(107,42,.95,.22,false,.57)
+     voice(230,4900,1.48,.14,true,.71)
+   }
+ }
  if(event==='promotion'){
    voice(2400,6600,.46,.12,true)
    voice(560,1230,.54,.094)

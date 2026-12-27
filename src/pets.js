@@ -126,7 +126,19 @@ export function createPets(G){
   E.feed=(q,id)=>{const d=diets[tames[q.kind].diet];if(!d.food.includes(id)||!G.count(id))return;const e=out.find(e=>e.q===q)
     if(q.down>0||q.full>0&&(e?e.hp>=e.max:q.hp>=1))return
     G.pay({[id]:1});const h=.35;if(e){e.care=1.45;e.hp=min(e.max,e.hp+e.max*h);keep(e);G.fx.emit(V(e.pos.x,e.pos.y+e.h,e.pos.z),0x9df08c,1,12)}else q.hp=min(1,q.hp+h);if(!(q.full>0)){E.bond(q,5);q.full=75;g.practise('keeper',5)}sound('take');G.persist()}
-  E.gain=(q,n)=>{if(q.lvl>=PETCAP)return;q.xp+=round(n*(1+.2*g.rank('friends'))*(1+(traits[q.trait]?.xp||0)));let up=0;while(q.lvl<PETCAP&&q.xp>=petNeed(q.lvl)){q.xp-=petNeed(q.lvl);q.lvl++;up=1}if(q.lvl>=PETCAP)q.xp=0;if(up){sound('promotion');E.sync();const e=out.find(e=>e.q===q);if(e){e.hp=e.max;G.fx.seal(V(e.pos.x,e.pos.y+.1,e.pos.z),0x9df08c,3)}G.hud.toast(`${q.name} reached level ${q.lvl}`+(skillLevels.includes(q.lvl)?'. Choose a new skill with O.':''))}}
+  E.gain=(q,n)=>{
+    if(q.lvl>=PETCAP)return
+    const before=q.lvl
+    q.xp+=round(n*(1+.2*g.rank('friends'))*(1+(traits[q.trait]?.xp||0)))
+    while(q.lvl<PETCAP&&q.xp>=petNeed(q.lvl)){q.xp-=petNeed(q.lvl);q.lvl++}
+    if(q.lvl>=PETCAP)q.xp=0
+    if(q.lvl>before){
+      E.sync()
+      const e=out.find(e=>e.q===q)
+      if(e){e.hp=e.max;if(!S().settings.calm&&!matchMedia('(prefers-reduced-motion: reduce)').matches)G.fx.seal(V(e.pos.x,e.pos.y+.1,e.pos.z),0x9df08c,3)}
+      G.hud.companion(q,skillLevels.some(l=>before<l&&l<=q.lvl))
+    }
+  }
   // What the companions out in the world lend their keeper.
   const aura=()=>{const a=G.aura={dmg:0,cut:0,mana:0,regen:0,speed:0,share:0,feast:0};for(const e of out){if(e.fallen)continue;const f=e.f;a.dmg+=f.fury||0;a.cut+=f.mate||0;a.mana+=f.mana||0;a.regen+=f.moss||0;a.speed+=f.wind||0;a.share+=f.share||0}}
   G.aura={dmg:0,cut:0,mana:0,regen:0,speed:0,share:0}

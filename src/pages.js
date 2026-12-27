@@ -1,7 +1,8 @@
 // The growth and beast menus: hunter rank, masteries, companions, field guide.
 import {castleBook} from './garrison-book.js'
 import {createMenagerie} from './menagerie.js'
-import {trees,trackIds,milestones,titleAt,need,RANKS,MASTERY} from './growth.js'
+import {rankJournal} from './rank-journal.js'
+import {trees,trackIds,titleAt,need,RANKS,MASTERY} from './growth.js'
 import {items} from './items.js'
 import {styles,schools} from '../ape/styles.js'
 import {styleXP,progressAt} from '../ape/experience.js'
@@ -23,11 +24,7 @@ export function createPages(G,{esc,glyph,pic,sel,bar}){
       <h5>Masteries</h5>${trackIds.map(k=>{const m=g().mastery(k),x=trees[k],free=s.perkPts&&x.nodes.some(n=>!g().why(n.id));return `<button class="${on===k?'on':''}" data-do="grow" data-v="${k}" style="--c:${x.color}">${glyph(x.icon)}<span><b>${x.name}</b><i class="thin"><i style="width:${m.need?m.have/m.need*100:100}%"></i></i></span><u class="${free?'free':''}">${m.level}</u></button>`}).join('')}
       <h5>Weapons</h5>${schools.map(k=>{const xp=k==='magic'?s.skills.magic.xp:s.schools[k]?.xp||0,[a,b]=progressAt(xp,styleXP);return `<button class="${on===k?'on':''}" data-do="grow" data-v="${k}" style="--c:${styles[k].color}">${glyph(styles[k].icon)}<span><b>${styles[k].name}</b><i class="thin"><i style="width:${b?a/b*100:100}%"></i></i></span><u class="${B.points(k)?'free':''}">${B.level(k)}</u></button>`}).join('')}</nav>`}
   const talents=createTalents(G,{sel,esc,glyph})
-  function road(){const s=S(),[f,t]=xpNow(),src=Object.entries(s.src).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]),sum=src.reduce((a,e)=>a+e[1],0),nx=milestones.find(m=>m.rank>s.level),name=k=>trees[k]?.name||'Jobs',col=k=>trees[k]?.color||'#b3ae98'
-    return `<section class="stage road"><div class="top"><span class="medal huge">${ring(f,{size:168,w:9})}<b>${s.level}</b><small>Hunter rank</small></span><div><h2>${titleAt(s.level)}</h2><p class="xpt">${t}</p>${s.rested?`<p class="rested">Rested. The next ${s.rested*2} XP comes 50% faster.</p>`:'<p class="dim">Sleep in a bed to earn XP 50% faster for a while.</p>'}${nx?`<div class="nextup"><small>At rank ${nx.rank} you become a ${nx.title}</small><div>${reward(nx)}</div></div>`:''}</div></div>
-      <h4>Where your XP came from</h4>${sum?`<div class="mix">${src.map(([k,n])=>`<i style="flex:${n};--c:${col(k)}" title="${name(k)} ${n} XP"></i>`).join('')}</div><div class="legend">${src.map(([k,n])=>`<span style="--c:${col(k)}">${name(k)} <b>${n}</b></span>`).join('')}</div>`:'<p class="dim">Everything counts: hunting, taming, gathering, building and travelling.</p>'}
-      <h4>The road to rank ${RANKS}</h4><div class="miles">${milestones.map(m=>`<div class="mile ${s.level>=m.rank?'done':m===nx?'next':''}"><b>${m.rank}</b><strong>${m.title}</strong>${reward(m)}</div>`).join('')}</div></section>
-      <section class="detail wide card"><h3>How you grow</h3><p>Every rank gives a skill point. Spend it in any mastery.</p><p>Doing a thing raises its mastery, and higher mastery opens deeper skills.</p><p>Each kind of weapon levels up on its own, by landing hits.</p><dl>${[['Health',G.stats.maxHealth],['Stamina',G.stats.maxStamina],['Mana',G.stats.maxMana],['Skill points spent',g().spent()],['Monsters slain',s.stats.kills||0],['Beasts tamed',s.stats.tamed||0]].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>${g().spent()?`<button data-do="respec" ${s.coins<g().resetCost()?'disabled':''}>${s.coins<g().resetCost()?`Resetting costs ${g().resetCost()} coins`:sel.sure?`Yes, reset for ${g().resetCost()} coins`:'Take all points back'}</button>`:''}</section>`}
+  const road=()=>rankJournal(G,sel,reward,glyph)
   const den=createMenagerie(G,{esc,glyph,pic,sel,art,heartRow,ring})
   // ---- townsfolk: a deterministic look for every resident number
   const jobs={stall:['Keeps a stall','pack'],walk:['Walks the streets','map'],guard:['Guards a gate','shield']},moved=()=>G.world.folk||[],shown=()=>sel.mb||moved()[0]?.id||G.folk.crowd.kinds[0]?.id||8506
@@ -47,6 +44,7 @@ export function createPages(G,{esc,glyph,pic,sel,bar}){
   const look=n=>{if(!isResident(n)){G.hud.toast(`Resident numbers run from 1 to ${LAST.toLocaleString('en-US')}`);return}if(n!==shown()){sel.job=sel.mbname=null}sel.mb=n}
   const pages={town,skills(){const v=sel.grow??=talents.first();return `<div class="growth">${rail(v)}${v==='road'?road():talents.map(v)}</div>`},beasts:den.page}
   const acts={...guard.acts,
+    rankView(v){sel.rankView=+v},
     node(v){sel.node=+v},
     train(v){const k=sel.school;if(G.combat.train(k,+v)){sel.burst=v;talents.complete();G.hud.school();sound('relic')}},
     mbshuffle(){
@@ -57,7 +55,7 @@ export function createPages(G,{esc,glyph,pic,sel,bar}){
     mblook(v){look(+v)},mbstep(v){look((shown()-1+ +v+LAST)%LAST+1)},mbgo(){const val=document.querySelector('#mbnum').value.trim().replace(/^#/,'').replace(',','');look(/^\d+$/.test(val)?+val:0)},mbroll(){look(1+floor(Math.random()*LAST))},mbjob(v){sel.job=v},
     mbin(v){const id=+v;if(G.world.garrison?.crew.some(h=>h.mb===id))return G.hud.toast('Release from castle duty first');const me=moved().find(f=>f.id===id),name=(sel.mbname??me?.name??'').replace(/[^\p{L}\p{N} '_-]/gu,'').trim().slice(0,14);G.world.op({k:'folk',id,job:sel.job||me?.job||'stall',name});sel.mb=id;sel.job=sel.mbname=null;art.cheer();G.hud.toast(me?'Saved':`${name||'Resident '+id} moved into Lanternrest`)},
     mbout(v){const id=+v;G.world.op({k:'folk',id,job:''});sel.mb=id;sel.job=sel.mbname=null},mbfind(v){const h=G.folk.find(+v);if(h){G.marker={x:h.x,z:h.z,name:h.name};G.persist();G.ui.open('map',h.town==='city'?'city':null)}},
-    skillGoal(){talents.toggle()},grow(v){sel.grow=v;sel.node=sel.perk=null;sel.showMoves=false;sel.sure=false;if(schools.includes(v))sel.school=v},perkpick(v){sel.perk=v},perk(v){sel.perk=v;if(G.growth.learn(v)){sel.burst=v;talents.complete()}},respec(){if(!sel.sure){sel.sure=true;return}sel.sure=false;G.growth.reset()},
+    skillGoal(){talents.toggle()},grow(v){sel.rankView=0;sel.grow=v;sel.node=sel.perk=null;sel.showMoves=false;sel.sure=false;if(schools.includes(v))sel.school=v},perkpick(v){sel.perk=v},perk(v){sel.perk=v;if(G.growth.learn(v)){sel.burst=v;talents.complete()}},respec(){if(!sel.sure){sel.sure=true;return}sel.sure=false;G.growth.reset()},
     ...den.acts
   }
   return {pages,acts,art,den,guard,reward}

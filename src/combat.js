@@ -151,7 +151,12 @@ export async function createCombat(G){
   }
   C.counterLeft=()=>max(0,answer-G.t)
   function gainCharge(id,n){const B=bonus(),a=charge[id];charge[id]=min(100,a+n*(B.charge||1));if(a<100&&charge[id]===100&&id===save.school){sound('relic');G.hud.toast('Finisher ready · Z')}}
-  function xp(id,n){const l=book.level(id);book.earn(id,n);if(book.level(id)>l){sound('promotion');G.hud.banner(styles[id].name+' '+book.level(id),'New talent point · K')}}
+  function xp(id,n){
+    const before=book.level(id)
+    book.earn(id,n)
+    const after=book.level(id)
+    if(after>before)G.hud.talent(styles[id],after,earned(after)-earned(before))
+  }
   C.xp=xp;C.gain=gainCharge
   const fail=t=>{if(G.t-(fail.t||-9)>.8){fail.t=G.t;G.hud.toast(t)}}
   const best=id=>save.arms.filter(k=>weapons[k]?.school===id).sort((a,b)=>weapons[b].power-weapons[a].power)[0]
