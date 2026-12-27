@@ -12,9 +12,9 @@ export function createPortraits(G){
     scene=new T.Scene();const pm=new T.PMREMGenerator(R);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.55
     key=new T.DirectionalLight(0xffe2b8,3.4);key.position.set(-3,5,4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-1.4,right:1.4,top:1.4,bottom:-1.4,near:.1,far:16});key.shadow.normalBias=.03
     const rim=new T.DirectionalLight(0x7fd8c8,3.2);rim.position.set(3,2.4,-4);const floor=new T.Mesh(new T.CircleGeometry(3,48),new T.ShadowMaterial({opacity:.45}));floor.rotation.x=-PI/2;floor.receiveShadow=true;floor.name='floor';scene.add(key,rim,floor);cam=new T.PerspectiveCamera(26,1,.1,60)}
-  // A Meebit, as 'mb-8506'. Made for one picture or one visit, then let go.
-  async function meebit(n){const f=await G.folk?.crowd.figure(n);if(!f)return null;const g=new T.Group(),k=1.62/f.h;g.add(f.mesh);g.scale.setScalar(k);g.userData={h:1.62,b:f,off:f.off};return g}
-  function body(kind,tint=0){if(kind.startsWith('mb-'))return meebit(+kind.slice(3));const id=kind+':'+tint;if(!bodies.has(id))bodies.set(id,(async()=>{
+  // A resident is rendered on demand, then released.
+  async function resident(n){const f=await G.folk?.crowd.figure(n);if(!f)return null;const g=new T.Group(),k=1.62/f.h;g.add(f.mesh);g.scale.setScalar(k);g.userData={h:1.62,b:f,off:f.off};return g}
+  function body(kind,tint=0){if(kind.startsWith('mb-'))return resident(+kind.slice(3));const id=kind+':'+tint;if(!bodies.has(id))bodies.set(id,(async()=>{
     const s=species[kind],raw=await model(s.model||kind);if(s.rig)raw.animations=await cloneClips(s.rig,raw);const b=fit(raw,1,0),tone=tints[tint]?.c;raw.traverse(o=>{if(o.isMesh){o.material=o.material.clone();if(tone){const c=o.material.color;c.setRGB(c.r*tone[0],c.g*tone[1],c.b*tone[2])}}})
     b.animate?.('idle',.6);b.updateMatrixWorld(true);const box=new T.Box3().setFromObject(b,true),size=box.getSize(new T.Vector3()),mid=box.getCenter(new T.Vector3()),g=new T.Group();g.add(b);b.position.set(-mid.x,-box.min.y,-mid.z);const k=1.7/max(size.y*1.05,Math.hypot(size.x,size.z)*.86);g.scale.setScalar(k);g.userData={h:size.y*k,b};return g})());return bodies.get(id)}
   // Large beasts have a low camera; it is what makes them look large.

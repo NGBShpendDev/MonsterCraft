@@ -110,3 +110,18 @@ kbd{font:600 11px/1 inter;display:inline-block;padding:4px 6px;border:1px solid 
 /* ---- townsfolk */
 .town{margin-top:0;border-top:0}.town .roster{gap:8px}.town h4{margin:4px 2px 0}.town h4 small{float:right}.faces{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.faces button{padding:0;border-color:transparent;background:none;border-radius:10px}.faces button.on{outline:2px solid var(--c)}.faces .mug{width:100%;height:auto;aspect-ratio:1}.nameplate h2{font-size:34px;text-shadow:0 2px 12px #000}#mbstate{min-height:20px;padding:0 20px}
 #mbnum{width:104px;font:600 20px inter;text-align:center}.town input:not([type=checkbox]){background:#0007;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px 11px}.town input:focus-visible{outline:2px solid var(--c)}.field{display:grid;gap:5px;width:100%;font-weight:600}.field input{font:500 15px inter;width:100%}.jobs3{display:grid;gap:6px;width:100%}.jobs3 button{display:flex;gap:10px;align-items:center;text-align:left}.jobs3 .glyph{width:19px;height:19px;color:var(--c)}.jobs3 .on{border-color:var(--c);background:color-mix(in srgb,var(--c) 22%,transparent)}.only{display:flex;gap:9px;align-items:center;font-weight:600;padding-top:14px;border-top:1px solid var(--line);width:100%}
+.dock-link{display:inline-block;width:max-content;pointer-events:auto;color:var(--gold);font-weight:600;text-decoration:none;padding:7px 0}
+.dock-link:focus-visible,.dock-link:hover{color:var(--ink);text-decoration:underline}
+#title{overflow-y:auto;justify-content:safe center}
+#title .card{border:0;background:none;padding:24px 0}
+#title .local{color:#dedac7;font-size:13px}
+#title footer{border:1px solid var(--line);background:#0b110bd4}
+#title footer h3{font-size:18px;color:var(--gold);margin:0 0 12px}
+#title footer .keys{row-gap:9px}
+#title .btns button.big{min-width:178px}
+#title .err:empty{display:none}
+#title input:focus-visible{outline:2px solid var(--gold)}
+#title .join{max-width:310px}
+#title .join .pv{color:var(--ink)}
+#title .join input{accent-color:var(--gold)}
+@media(max-width:620px){#title h1{font-size:12vw}#title .sub{font-size:15px}#title .card{max-width:100%}}

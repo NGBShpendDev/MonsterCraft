@@ -23,7 +23,7 @@ export const cast=[
   {id:'elder-salt',model:'duke',h:1.9,name:'Salt Marlow',role:'elder',town:'saltroot',title:'Harbour master'},
   {id:'elder-high',model:'koda',h:1.9,name:'Garrick Flint',role:'elder',town:'highstone',title:'Mine boss'}]
 export async function createFolk(G){
-  const {town}=G,crowd=await createCrowd(G.gfx),quiet=new URLSearchParams(location.search).has('clean'),people=[],named=[],strollers=[]
+  const {town}=G,crowd=createCrowd(G.gfx),quiet=new URLSearchParams(location.search).has('clean'),people=[],named=[],strollers=[]
   const mk=(o,i)=>{const h={seed:hash(i,3,9),t:hash(i,1,1)*9,clip:'idle',rate:1,name:names[floor(hash(i,11,2)*names.length)],uid:i,...o};h.y??=height(h.x,h.z);h.home={x:h.x,z:h.z,yaw:h.yaw};h.pos=h;h.born=h.name;people.push(h);return h}
   let i=0;for(const s of town.spots)if(s.role!=='elder')mk({...s},i++)
   // Strollers know the city as rings joined by eight spokes.
@@ -54,12 +54,10 @@ export async function createFolk(G){
   const first=(l,x,z)=>l.sort((a,b)=>hypot(a.home.x-x,a.home.z-z)-hypot(b.home.x-x,b.home.z-z));first(by.stall,0,24);first(by.guard,0,110);first(by.walk,0,30)
   function recast(){const w=G.world||{},guests=w.folk||[],only=w.folkOnly&&guests.length,faces=[...crowd.home]
     if(!quiet&&w.faces)for(let i=0;faces.length<64&&i<200;i++){const id=1+floor(hash(i,w.faces%9973,w.faces%7919)*LAST);if(!faces.includes(id))faces.push(id)}
-    const all=only?guests.map(g=>g.id):faces,free={stall:[...by.stall],guard:[...by.guard],walk:[...by.walk]};for(const h of people){h.was=h.mb;h.mb=all[h.uid%all.length];h.guest=null;h.name=h.born}
+    const all=only?guests.map(g=>g.id):faces,free={stall:[...by.stall],guard:[...by.guard],walk:[...by.walk]};for(const h of people){h.mb=all[h.uid%all.length];h.guest=null;h.name=h.born}
     for(const g of guests){const h=free[g.job]?.shift()||free.walk.shift();if(!h)continue;h.mb=g.id;h.guest=g;h.name=g.name||h.born}
-    for(const h of people)if(h.was!==h.mb&&(h.guest||only))h.snap=true
-    // On Low, strangers share the faces that ship with the game.
-    return crowd.want([...guests.map(g=>g.id),...(only?[]:G.save.settings.quality===0?crowd.home:faces)])}
-  await Promise.race([recast(),new Promise(r=>setTimeout(r,25000))]);crowd.gap=220
+    crowd.want([...guests.map(g=>g.id),...all])}
+  recast()
   const F={people,named,crowd,recast,talking:null,find:id=>people.find(h=>h.guest?.id===id)||people.find(h=>h.town==='city'&&h.wear?.id===id)||people.find(h=>h.wear?.id===id),
     update(dt,cam){const p=G.p
       for(const h of people){const d=hypot(h.x-p.x,h.z-p.z);if(d>190){h.d=1e9;continue}

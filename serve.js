@@ -1,6 +1,6 @@
 // The game's own server: files over HTTP, worlds over a WebSocket.
 import http from 'node:http'
-import {createReadStream,statSync,existsSync,readFileSync,writeFileSync,renameSync,mkdirSync,readdirSync,unlinkSync} from 'node:fs'
+import {createReadStream,statSync,existsSync,readFileSync,writeFileSync,renameSync,mkdirSync} from 'node:fs'
 import {networkInterfaces} from 'node:os'
 import {WebSocketServer} from 'ws'
 import {applyOp,checkOp,freshWorld} from './src/rules.js'
@@ -13,7 +13,7 @@ export const server=http.createServer((q,r)=>{
   let p;try{p=decodeURIComponent(new URL(q.url,'http://x').pathname)}catch{r.writeHead(400);return r.end()}
   if(p==='/')p='/index.html'
   const file=normalize(join(root,p))
-  const mb=/^\/models\/meebits\/(\d{5})\.glb$/.exec(p);if(mb&&!existsSync(file))return void meebit(mb[1]).then(()=>give(q,r,file),e=>{r.writeHead(e.message==='missing'?404:502);r.end(e.message)})
+  if(/^\/models\/meebits(?:\/|$)/i.test(p)){r.writeHead(404);return r.end('Not found')}
   if(!open.test(p)||p.includes('..')||!file.startsWith(root)||!existsSync(file)||!statSync(file).isFile()){r.writeHead(404);return r.end('Not found')}
   give(q,r,file)
 })
@@ -24,20 +24,6 @@ function give(q,r,file){
   if(q.method==='HEAD')return r.end()
   createReadStream(file).pipe(r)
 }
-// ---- Meebits. A number the game has not met yet comes from MeebCo's own
-// server, the same place the Meebits kit uses, and stays here afterwards.
-const dir=join(root,'models/meebits'),asked=new Map(),line=[],KEEP=600;let busy=0
-const shipped=new Set(Object.keys(JSON.parse(readFileSync(join(root,'models/crowd.json'),'utf8')).files))
-function meebit(id){
-  if(+id<1||+id>20000)return Promise.reject(Error('missing'));if(asked.has(id))return asked.get(id)
-  const job=(async()=>{if(busy>=4)await new Promise(go=>line.push(go));else busy++
-    try{let a;try{a=await fetch(`https://cdn.meebco.com/meebco-site/glb/${id}.glb`,{signal:AbortSignal.timeout(20000)})}catch{throw Error('offline')}
-      if(a.status===403||a.status===404)throw Error('missing');if(!a.ok||+a.headers.get('content-length')>2e7)throw Error('offline')
-      const b=Buffer.from(await a.arrayBuffer().catch(()=>{throw Error('offline')}));if(b.length>2e7||b.toString('latin1',0,4)!=='glTF'||b.readUInt32LE(8)!==b.length)throw Error('offline')
-      mkdirSync(dir,{recursive:true});const to=join(dir,id+'.glb');writeFileSync(to+'.part',b);renameSync(to+'.part',to)
-      const l=readdirSync(dir).filter(f=>/^\d{5}\.glb$/.test(f)&&!shipped.has(f.slice(0,5)));if(l.length>KEEP)for(const f of l.map(f=>[statSync(join(dir,f)).mtimeMs,f]).sort((a,b)=>a[0]-b[0]).slice(0,l.length-KEEP))unlinkSync(join(dir,f[1]))
-    }finally{const go=line.shift();if(go)go();else busy--}})()
-  asked.set(id,job);job.catch(()=>{}).finally(()=>asked.delete(id));return job}
 // ---- worlds. Up to four players share one; a save file per world code.
 const saves=join(root,'saves'),rooms=new Map(),clean=s=>String(s||'').replace(/[^\p{L}\p{N} _'-]/gu,'').trim().slice(0,18)
 function room(code,create,given){
