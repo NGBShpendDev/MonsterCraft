@@ -1,0 +1,216 @@
+/* Riding and timing controls work with either palette. */
+#menu .beast-book .den-top{flex-wrap:wrap}
+#menu .beast-book .den-top nav:first-child{min-width:0}
+#menu .beast-book .den-top nav:first-child button{min-width:0}
+#menu .beast-book .den-top button[data-v=ride]{gap:7px}
+#menu .beast-book .ride-notes{gap:12px}
+.ride-notes nav,.ride-trials,.ride-speeds{display:flex;gap:6px}
+.ride-notes nav button,.ride-trials button,.ride-speeds>div{flex:1;min-width:0}
+.ride-trials button{flex-direction:column}
+.ride-speeds>div{display:flex;align-items:center;gap:12px;padding:10px;background:#99c6e310;border-block:1px solid var(--line);font:650 16px/1.5 inter}
+#menu .ride-speeds .glyph{color:var(--jade);width:24px;height:24px}
+#menu .ride-notes .ride-trials button{padding:10px 6px;gap:3px;font-size:16px;color:var(--gold)}
+#menu .ride-notes nav button{padding:7px 3px}
+.ride-moves{display:grid}
+.ride-move{border-top:1px solid var(--line);display:grid;align-items:center;grid-template-columns:45px 1fr auto;gap:9px;padding:8px 0;font-weight:600}
+.ride-move span:last-child{text-align:right;font-size:12px;color:var(--jade)}
+.ride-move kbd{text-align:center;font:600 11px inter;margin:0;border-radius:5px;background:var(--dark);border:1px solid var(--edge);padding:5px}
+.bell-drill{width:100%;color:var(--ink);border:1px solid var(--edge);background:#0002;padding:10px 12px;border-radius:6px}
+.bell-drill summary{cursor:pointer;color:var(--gold);font:650 13px/1.45 inter}
+.bell-drill summary span{float:right}
+#menu .beast-book .bell-drill p{margin:10px 0;line-height:1.5}
+#menu .beast-book .bell-key{touch-action:none;position:relative;display:flex;justify-content:space-between;width:100%;padding:14px 12px;margin:7px 0;overflow:hidden}
+#menu .beast-book .bell-key i,.steady i i,.stride-line i i,.ride-clock i i{display:block;width:100%;height:100%;background:currentColor;transform-origin:left}
+#menu .beast-book .bell-key i{height:3px;position:absolute;left:0;bottom:0}
+#menu .beast-book .bell-key:is([data-phase=hold],[data-phase=perfect]){color:#99ffd8;background:#124236}
+#menu .beast-book .bell-key[data-phase=bell]{color:#ffe2a5;background:#623716}
+#menu .beast-book .bell-key[data-phase=miss]{color:#ffb5ad;background:#53212a}
+#hud .watch-log #flight{position:static;width:100%;min-width:0;transform:none;padding:10px 13px;box-sizing:border-box}
+#hud #flight .flight-line{gap:5px;flex-wrap:wrap}
+#hud #flight .flight-line b{white-space:nowrap}
+#hud #flight .flight-line>span{white-space:nowrap}
+#hud #flight .talents{line-height:1.5;overflow-wrap:anywhere}
+#hud #flight .stride-line,#hud #flight .ride-clock>div,#hud #track .steady{display:flex;align-items:center;gap:8px;font:600 11px inter;color:var(--jade);margin-top:7px}
+#hud #flight .stride-line b,#hud #flight .ride-clock b{font:650 12px inter;color:inherit}
+#hud #flight .stride-line b{text-align:right;flex:0 0 36px}
+#hud #flight.wind-low .stride-line{color:#ffb06e}
+#hud #flight :is(.ride-clock,.stride-line)>i,#hud #track .steady>i{display:block;height:4px;flex:1;background:#eff9ff26;border-radius:5px;overflow:hidden}
+#hud #flight .ride-clock{margin-top:7px;border-top:1px solid var(--line);padding:4px 0;color:var(--gold)}
+#hud #flight .ride-clock>div{margin:5px 0 7px;color:inherit}
+#hud #flight .ride-clock>div span{font:700 14px inter}
+#hud #tame .bell-count{margin-top:6px;font-size:11px}
+#hud #tame .bell-count strong{font-variant-numeric:tabular-nums;color:var(--cue)}
+#hud #tame .cue b{overflow-wrap:anywhere}
+#hud #tame .cue small{white-space:normal}
+#hud #tame .cue span{color:inherit}
+#hud #track .steady>i{min-width:32px}
+@media(max-width:1000px){
+ #hud .watch-log #flight{padding:7px}
+ #hud #flight .talents{font-size:10px}
+ #hud .watch-log #flight .flight-line{font-size:11px}
+ #hud .watch-log #flight .flight-line b{font-size:13px}
+}
+@media(max-width:740px),(max-height:560px){
+ #hud .watch-log #flight .talents,#hud .watch-log #flight .flight-line span .glyph{display:none}
+ #hud #flight .stride-line{gap:4px;font-size:10px}
+ #menu .beast-book .den-top nav:first-child button{gap:4px}
+}
+@media(max-width:450px){
+ #menu .beast-book .den-top nav:first-child button small{display:none}
+}
+
+/* Moonrise. The scenery is a single static illustration beneath the live model.
+   Do not change the position of the HUD, keyboard focus order or touch targets. */
+#ui.moonrise{
+ --night:#090e24;--moon:#eff5ff;--tide:#88e3ff;--lilac:#c5b7ff;
+ --twilight:linear-gradient(145deg,#1a2142,#101832 64%,#10162d);
+ --moon-glass:linear-gradient(122deg,#1c2447fa,#0c132af5 78%);
+ --shine:linear-gradient(115deg,#b4f2ff 2%,#95dcff 45%,#bdb3ff 100%);
+ --inlay:linear-gradient(105deg,#4f679638,#4654a419 97%);
+ --sel:linear-gradient(115deg,#364f81b5,#53479557 90%);
+ --rimlight:#a0c4ff55;--ice:#c3eaff
+}
+#ui.moonrise :is(#menu,#hud,#talk,#dead,#toast,#field-tip){
+ --gold:var(--ice);--jade:#81e9e9;--good:#95efd2;--bad:#ffada4;--ink:var(--moon);--dim:#b8c5e1;
+ --edge:var(--rimlight);--line:#aac5ff2a;--paper:#131c39;--dark:var(--night);--trim:#abb6ff45
+}
+#ui.moonrise #menu{background:radial-gradient(ellipse at 40% 8%,#25285363,#03071abd 85%);--vellum:var(--ice);--pine:#121a37f0}
+#ui.moonrise #menu .frame{background:var(--twilight);border:1px solid #a8bdff70;border-radius:12px;box-shadow:0 28px 90px #020414b3,0 0 0 4px #070d2045,0 0 65px #4b51cc29}
+#ui.moonrise #menu .frame::after{background:linear-gradient(90deg,transparent,#90b4ff 27%,#ffeaff 50%,#90b4ff 73%,transparent) top/86% 1px no-repeat,linear-gradient(90deg,transparent,#8b9be5,transparent) bottom/75% 1px no-repeat}
+#ui.moonrise #menu .frame main{background:radial-gradient(ellipse at top right,#5961bc17,transparent 73%)}
+#ui.moonrise #menu .frame *{scrollbar-color:#8193c372 #06091a44}
+#ui.moonrise #menu .folio{background:radial-gradient(ellipse at 20% -50%,#4b4f9866,transparent 72%),#0d132a;border-color:var(--edge)}
+#ui.moonrise #menu .folio .reed-mark{color:var(--tide);filter:drop-shadow(0 0 11px #76ceff80)}
+#ui.moonrise #menu .folio button{color:#bfcae5}
+#ui.moonrise #menu .folio button:hover{background:#899dff13;color:white}
+#ui.moonrise #menu .folio button.on{background:linear-gradient(180deg,#6163cf0d,#5a97ec42);color:#edfcff;box-shadow:inset 0 -2px var(--tide)}
+#ui.moonrise #menu .folio button.on .glyph{color:var(--tide);filter:drop-shadow(0 0 8px #88eafa9c)}
+#ui.moonrise #menu .folio button.on:after{background:#dafcff;box-shadow:0 0 9px 2px #56e0ffbc}
+#ui.moonrise #menu .folio kbd{background:#101936;border-color:#c1d4ff44;color:inherit}
+#ui.moonrise #menu :is(h2,h3,.hunter-title .medal b){color:var(--moon)}
+#ui.moonrise #menu :is(h4,.rail h5,.ribbon,.eyebrow){color:var(--ice)}
+#ui.moonrise #menu :is(.pack-layout,.beast-book,.lodge,.bench-grid,.growth,.town,.guide,.market,.bulletin,.vault,.mapwrap,.cols){background:var(--twilight);color:var(--moon)}
+#ui.moonrise #menu :is(.lodge,.beast-book){--brass:var(--ice);--muted:#b7c6e7}
+#ui.moonrise #menu :is(.beast-book,.lodge) :is(p,small):not(.gain,.short,.done){color:#c2cfea}
+#ui.moonrise #menu :is(.lodge .lodge-left,.lodge .lodge-right,.den-book,.den-notes,.bench-preview,.bench-tabs,.rail,.town .roster,.roster-head,.pack-layout .inspector,.mapwrap aside,.bulletin>.list,.traditional,.set-list,.card.list,.market aside,.vault>.list){
+ background:linear-gradient(148deg,#1a2344,#10172f 62%);border-color:var(--edge)
+}
+#ui.moonrise #menu .den-top,#ui.moonrise #menu .lodge .quarry-head,#ui.moonrise #menu .lodge-route+nav{background:#111a35;border-color:var(--edge)}
+#ui.moonrise #menu .quarry-head small,#ui.moonrise #menu .den-title small,#ui.moonrise #menu .lodge-title small{color:var(--ice)}
+#ui.moonrise #menu :is(.den-stage,.lodge .lodge-centre,.town .show){
+ background:linear-gradient(#090f29a3,transparent 35%,transparent 58%,#0a0f27e6 86%,#0b1027),url(moonrise.svg) center 48%/cover,#101736
+}
+#ui.moonrise #menu .den-stage:before{background:linear-gradient(90deg,#0b123646,transparent 15% 85%,#0b123646)}
+#ui.moonrise #menu .den-window:before,#ui.moonrise #menu .den-window:after{filter:hue-rotate(160deg)}
+#ui.moonrise #menu .den-title :is(h2,#petname),#ui.moonrise #menu .lodge-title h2{color:#f5f7ff;text-shadow:0 2px 12px #02071d}
+#ui.moonrise #menu :is(.den-window,.lodge) .study-zoom{background:#080f28c7;border:1px solid var(--edge);border-radius:6px;color:var(--ice)}
+#ui.moonrise #menu .den-stage p,#ui.moonrise #menu .lodge-title p{color:#eff6ff}
+#ui.moonrise #menu .den-stage .den-title small,#ui.moonrise #menu .den-stage p b{color:#b5efff}
+#ui.moonrise #menu .lodge-stats b{color:#d4e7ff}
+#ui.moonrise #menu :is(.lodge-stats,.den-actions,.den-stats,.lodge-tabs,.den-tabs,.den-bond,.den-links,.den-rank,.lodge-bar,.den-levels li,.bench-preview .bill,.bench-preview .make-actions){border-color:var(--edge)}
+#ui.moonrise #menu .lodge-stats>div+div{border-color:var(--edge)}
+#ui.moonrise #menu :is(.den-row,.quarry,.mate,.lodge-recipe,.bench-list .row,.job,.stack,.set-row){color:#e7edff;border-radius:7px}
+#ui.moonrise #menu :is(.den-row .mug,.den-secret,.quarry .pic,.keep-faces button,.mate .mug,.keep-team .mug){background-color:#111833;border-color:#8fa7de59}
+#ui.moonrise #menu .den-row .mug{border-radius:50%;box-shadow:0 0 0 1px #c6daff4d,inset 0 0 20px #627ddc31}
+#ui.moonrise #menu .thread-meter i,#ui.moonrise #menu .den-progress.gold i{background:var(--shine);box-shadow:0 0 7px #a1dfff66}
+#ui.moonrise #menu .lodge-bar.health i{background:#70dcc3}
+#ui.moonrise #menu :is(.den-stats,.den-rank,.den-supply,.den-meal,.den-links,.lodge-weak,.lodge .job,.den-record,.ride-speeds>div,.town-counts>span,.den-levels li,.den-opponent,.set-row,.bench-list .row:not(.chosen)){background:var(--inlay);border-color:var(--line)}
+#ui.moonrise #menu :is(.den-levels li.next,.den-stats b,.den-stats span,.seal-path h4,.lodge-weak){color:#99e2ff}
+#ui.moonrise #menu .den-levels li.next{border-left:2px solid #b4aeff}
+#ui.moonrise #menu .lodge .sealed{background:#090f2bef;border-color:var(--rimlight)}
+#ui.moonrise #menu :is(.bench-library,.bench-sites,.bench-preview>.make-actions,.den-start .nobeasts,.lodge .keep-goods,.den-opponent select,.lodge select,.den-book select,.lodge input,.pack-tools label,.folio-find,.folio-find kbd,.hunter-title .medal,.turn-label button,.keep-name input,.field input,.den-food button,.den-view){background-color:#0b142e;color:var(--moon);border-color:var(--edge)}
+#ui.moonrise #menu :is(input,select){accent-color:#84dcff}
+#ui.moonrise #menu :is(.lodge,.beast-book,.bench-grid,.town,.mapwrap,.market,.bulletin,.vault,.set-list,.inspector,.pack-tools,.hunter-title,.fitting-list) button:not(.den-row,.quarry,.big,.den-primary,.lodge-gold,.bell-key,.stack,.skill,[data-inspect],.pin-design,.mate,.set-piece){background-color:#1b294a;border-color:#9eb9f341;color:#e5eeff;border-radius:6px}
+#ui.moonrise #menu :is(.den-row,.quarry,.mate,.bench-list .row,.set-row,.stack):hover{background-color:#293456;border-color:#8cbce697}
+#ui.moonrise #menu :is(.lodge,.beast-book,.bench-grid,.town,.mapwrap,.market,.bulletin,.vault,.set-list,.inspector,.pack-tools,.hunter-title,.fitting-list) button:enabled:not(.big,.den-primary,.lodge-gold,.bell-key,.stack,.skill,.mate,.set-piece):hover{background-color:#314470;border-color:#95dcff;color:#f4faff}
+#ui.moonrise #menu :is(.lodge,.beast-book,.town,.bench-tabs,.pack-tabs,.pills,.rail,.outfit,.set-list,.mapwrap,.market) button:is([aria-pressed=true],.on):not(.big,.den-primary,.lodge-gold,.stack,.orb,.node,.skill){
+  color:#dcf7ff;border-color:#89ceff99;background:var(--sel);box-shadow:inset 0 -2px #8edcff
+}
+#ui.moonrise #menu :is(.den-list,.quarry-list,.bench-tabs,.rail,.town) button:is(.on,.quarry[aria-pressed=true]){
+  box-shadow:inset 3px 0 #97ddff,0 2px 16px #0a0b241c
+}
+#ui.moonrise #menu button:is(.big,.den-primary,.lodge-gold),#ui.moonrise #talk button.big{
+  color:#10152e;background:var(--shine);border-color:#b6eaff;box-shadow:inset 0 0 0 2px #d1f2ff46,0 3px 14px #7aa8fc1f;border-radius:7px
+}
+#ui.moonrise #menu button:is(.big,.den-primary,.lodge-gold):enabled:hover{background:#d1f6ff;color:#090f26}
+#ui.moonrise #menu :focus-visible{outline-color:#96eaff}
+#ui.moonrise #menu :is(.big,.den-primary,.lodge-gold):focus-visible{outline-color:#122241}
+#ui.moonrise #menu .pack-layout .outfit{background:linear-gradient(#111830ef,#131b3db8 62%,#0b142efc),url(moonrise.svg) center/cover}
+#ui.moonrise #menu .pack-layout .fitting{background:radial-gradient(ellipse at 50% 60%,#86b7ff35,transparent 63%)}
+#ui.moonrise #menu .supplies{background:linear-gradient(#0d1533eb,#111731d9),url(moonrise.svg) center/cover}
+#ui.moonrise #menu .pack-layout :is(.stack>span,.outfit-slot,.set-piece,.view-switch,.stack:not(.on)){background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--tint) 16%,#101932),#0b1129);border-color:#809ad95c}
+#ui.moonrise #menu .stack.on{border-color:var(--tide);box-shadow:0 0 0 1px var(--tide),0 0 18px #89b6fa45}
+#ui.moonrise #menu .plinth{background:radial-gradient(ellipse,#14173191 47%,#77e3ff35 65%,transparent 68%)}
+#ui.moonrise #menu .plinth:before,#ui.moonrise #menu .plinth:after{border-color:#acccffa8}
+#ui.moonrise #menu .canopy{background:linear-gradient(#0a1127df,#111936af 53%,#0d142ae8),url(moonrise.svg) center 48%/cover}
+#ui.moonrise #menu .bench-emblem{background:linear-gradient(#090e27a1,#0c122ae8),url(moonrise.svg) center 40%/cover;color:var(--ice)}
+#ui.moonrise #menu .bench-preview .smithy{background:linear-gradient(#05091f37,#141f4133 65%,#111834d9),url(moonrise.svg) center 58%/cover}
+#ui.moonrise #menu .bench-library .row.chosen{border-color:var(--tide);background:var(--sel)}
+#ui.moonrise #menu .bench-list .row button[data-inspect]{padding:0;border-color:transparent;background:none}
+#ui.moonrise :is(#talk,#toast,#field-tip.artifact){background:var(--moon-glass);color:var(--moon);border-color:var(--rimlight);border-radius:8px}
+#ui.moonrise #field-tip .tip-now{background:#0b1330bc;color:#d0e0fb}
+#ui.moonrise #hud{--frame:var(--moon-glass);--marker:#92e7ff;--rim:var(--rimlight);--brass:var(--shine)}
+#ui.moonrise #hud #trail-radar{outline-color:#0d1332;border-color:#c6eaff;box-shadow:0 0 0 4px #91aafe44,0 4px 20px #030926ad}
+#ui.moonrise #hud #compass{background:linear-gradient(90deg,transparent,#090e26a3 23%,#0e142eae 50%,#090e26a3 77%,transparent);border-color:var(--rimlight)}
+#ui.moonrise #hud #compass .needle{background:#d6f7ff;box-shadow:0 0 12px #78dbff}
+#ui.moonrise #hud :is(#when,.azimuth,#flight,#tame,#prompt,#hint,#bearings>div,.watch-sheet,.mateh,#track>div,#party:not(:empty)){background:var(--moon-glass);border-color:var(--rim);border-radius:8px;color:var(--moon)}
+#ui.moonrise #hud #vitals .meter>div{border-radius:5px;box-shadow:0 0 0 1px #04071b,0 0 0 2px #abc8ff59;background:#07132b}
+#ui.moonrise #hud #vitals .meter i{border-radius:inherit}
+#ui.moonrise #hud #vitals .health i{background:linear-gradient(90deg,#db465e,#ff9883)}
+#ui.moonrise #hud #vitals .stamina i{background:linear-gradient(90deg,#48a9b0,#97f2d9)}
+#ui.moonrise #hud #vitals .mana i{background:linear-gradient(90deg,#5467ed,#a8d8ff)}
+#ui.moonrise #hud #skills:after{background:linear-gradient(90deg,transparent,#090e27ed 12% 88%,transparent)}
+#ui.moonrise #hud #skills :is(.sk:not(.ult),.school),#ui.moonrise #hud #quick>div{
+ background:radial-gradient(ellipse at center top,color-mix(in srgb,var(--c,#afdcff) 22%,#18234b),#0c1027 82%);
+ border-radius:9px;box-shadow:inset 0 0 0 2px #0f172f,inset 0 0 0 3px #bcd3ff33,0 0 0 2px #0b0f24a8,0 3px 12px #0007
+}
+#ui.moonrise #hud #skills .school span{color:var(--moon)}
+#ui.moonrise #hud :is(#quick,#skills,#flight,#prompt,#mates) kbd{color:#e4f6ff;background:#0a142e;border-color:#97bbf587;border-radius:5px}
+#ui.moonrise #hud #flight{border-top-color:var(--flight)}
+#ui.moonrise #hud #tame{border-color:var(--cue);box-shadow:inset 0 -2px var(--cue),0 6px 20px #04082766}
+#ui.moonrise #hud #track :is(.tame-trail,.crew-watch){border-left-color:var(--jade)}
+#ui.moonrise #hud #track .hunt-watch{border-left-color:#ffbc93}
+#ui.moonrise #hud #track .tame-trail b{color:var(--jade)}
+#ui.moonrise.crisp :is(#menu .frame,#hud #flight,#hud #tame,#hud #when,#hud #track>div,#hud #prompt,#hud #bearings>div,#field-tip){background:#06091e;border-color:#c7e5ffad}
+#ui.moonrise.crisp :is(#menu,#hud){--dim:#e0ebff;--rim:#c3e1ffa8;--edge:#c7ddff8c}
+@keyframes moon-lift{from{opacity:.65;translate:0 5px}to{opacity:1;translate:0}}
+@keyframes moon-bell{from{box-shadow:inset 0 0 0 2px var(--cue),0 0 22px #f7ad5573}}
+@media(prefers-reduced-motion:no-preference){
+ #ui.moonrise:not(.calm) #menu .folio button.on .glyph{animation:moon-lift .2s ease-out}
+ #ui.moonrise:not(.calm) #menu .den-notes>*{animation:moon-lift .2s ease-out both}
+ #ui.moonrise:not(.calm) #menu .den-notes>*:nth-child(n+4){animation-delay:.05s}
+ #ui:not(.calm) #hud #tame[data-mood=warn]{animation:moon-bell .24s ease-out}
+}
+
+#ui.moonrise #menu :is(.den-find,.den-tabs,.growth .study-panel,.growth .road,.town .detail,.bench-back,.pack-tools select,.bench-grid select,.belt button,.pack-layout .turn-label,.den-checks>span,.den-opponent){background:var(--twilight);border-color:var(--edge)}
+#ui.moonrise #menu :is(.den-find,.den-tabs){background:#141e3b}
+#ui.moonrise #menu :is(.den-row .glyph,.den-notes h4 span,.growth .key-tree,.den-notes .ride-move kbd){color:var(--ice)}
+#ui.moonrise #menu .growth .seal{background:radial-gradient(circle at 42% 25%,#2b3961,#101734 70%);box-shadow:0 0 0 3px #10162b,0 0 0 4px var(--rimlight),0 5px 12px #020a1ebf,inset 0 0 0 3px #0711288c}
+#ui.moonrise #menu .growth .seal>i{background:#0a1530;border-color:#91aaff}
+#ui.moonrise #menu .growth .study-panel .set-goal{background:#1c2a4e;border-color:var(--edge);color:var(--ice)}
+#ui.moonrise #menu .growth .study-panel .set-goal[aria-pressed=true]{background:#395287;color:white}
+#ui.moonrise #menu .bench-preview>.make-actions button:last-child:enabled{background:var(--shine);border-color:#a9deff;color:#0a1330}
+#ui.moonrise #menu .bench-preview>.make-actions button:last-child:enabled:hover{background:#e5fbff}
+#ui.moonrise #menu .den-primary small,#ui.moonrise #menu .lodge-gold small{color:inherit}
+#ui.moonrise #hud{--glass:#0b122bf2}
+#ui.moonrise #hud #vitals .who:before{background:linear-gradient(110deg,#0c1129f5,#152049ed 68%,#0a14338f);border-color:var(--ice)}
+#ui.moonrise #hud #vitals .medal{background:radial-gradient(#334982,#181c3f 68%);box-shadow:0 0 0 2px #080f2a,0 0 0 3px var(--rim)}
+#ui.moonrise #hud #skills .sk :is(small,kbd),#ui.moonrise #hud #vitals :is(.rank,.rank-name),#ui.moonrise #hud #flight .talents{color:#dae5ff}
+#ui.moonrise #hud #quick b{color:var(--ice);background:#121734}
+#ui.moonrise #hud #quick [data-stock=urgent] b{color:#ffbfaa}
+#ui.moonrise #hud #flight .ride-clock i i{background:var(--shine)}
+#ui.moonrise #hud #flight :is(.stride-line,.ride-clock) {font-variant-numeric:tabular-nums}
+#ui.moonrise #hud #hint:empty{background:none}
+#ui.moonrise #hud #track>div.done{border-left-color:var(--good)}
+#ui.moonrise.crisp #hud #vitals .who:before{background:#06091e}
+#hud #flight .flight-line b{min-width:fit-content}
+.using-touch #ui #hud #flight{min-width:0;box-sizing:border-box}
+.using-touch #ui #hud #flight .talents{display:none}
+@media(max-height:550px){
+ .using-touch #ui #hud #flight{padding:6px 9px}
+ .using-touch #ui #hud #flight .flight-line{font-size:11px}
+ .using-touch #ui #hud #flight .flight-line b{font-size:12px}
+ .using-touch #ui #hud #flight .flight-line span .glyph{display:none}
+ .using-touch #ui #hud #tame{padding:7px;gap:6px}
+ .using-touch #ui #hud #tame .mood{display:none}
+}

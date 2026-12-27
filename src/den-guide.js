@@ -83,6 +83,8 @@ export function guidePage(G,ui){
   const intel=shown?`${t?`<h4>Taming <span class="${ready?'gain':''}">${ready?'Prepared':'Prepare first'}</span></h4>
     <div class="den-checks">${checks.map(([ok,text])=>`<span class="${ok?'done':'short'}">${ok?'✓':'◇'} ${text}</span>`).join('')}</div>
     <p>${t.shy?'Approach quietly. No need to fight.':'Weaken to '+Math.round(100*weakAt(z))+'% health.'} Face it within 19 m and press <kbd>T</kbd> to throw bait.</p>
+    <small>Track this species, stand still and face it for 1.8 seconds before throwing bait to start with 8% extra trust.</small>
+    ${ui.drill(k)}
     ${supply(G,ui,diets[t.diet].bait)}
     <small>${r.name} · ${r.text} Tracking keeps your pack from attacking this species.</small>
     ${G.practice==='bestiary'&&t.ride?`<a class="test-ride" href="?solo&clean&ride=${k}">Ride in practice ${glyph('paw')}</a>`:''}`:'<h4>Wild only</h4><p>This species cannot be tamed.</p>'}

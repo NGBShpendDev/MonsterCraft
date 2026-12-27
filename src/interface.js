@@ -56,7 +56,7 @@ export function menuKeys(menu){
 
 export function displayOptions(on){
   const toggle=(k,label,defaultOn=true)=>`<label>${label}<input type="checkbox" data-set="${k}" ${on(k,defaultOn)?'checked':''}></label>`
-  return `<h4>Interface</h4>${toggle('meterValues','Show resource values')}${toggle('guidance','Show starter tips')}${toggle('contrast','High contrast',false)}${toggle('compact','Compact HUD',false)}`
+  return `<h4>Interface</h4>${toggle('moonrise','Moonrise theme')}${toggle('meterValues','Show resource values')}${toggle('guidance','Show starter tips')}${toggle('contrast','High contrast',false)}${toggle('compact','Compact HUD',false)}`
 }
 
 export function createReadouts(G,root,glyph,pic){
@@ -71,6 +71,7 @@ export function createReadouts(G,root,glyph,pic){
   })
   const apply=()=>{
     const s=G.save.settings
+    root.classList.toggle('moonrise',s.moonrise!==false)
     root.classList.toggle('crisp',!!s.contrast)
     root.classList.toggle('compact',!!s.compact)
     root.classList.toggle('hide-values',s.meterValues===false)

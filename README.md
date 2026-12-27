@@ -102,6 +102,12 @@ The host can press **E** at a war standard to start Castle Wars or at an ember b
 
 ## Tame, level and grow
 
+- **Change the look.** Moonrise puts the menus and HUD under a night sky. Uncheck **Settings → Interface → Moonrise theme** for the original palette. This choice saves with the character.
+- **Try the bell.** In **O → Stable** before your first tame, or in a tameable species’ field guide, expand **Practice the bell**. Hold the practice button and release on the signal. Aim for three precise releases. Practising costs no bait.
+- **Make a steady approach.** Track your intended tame, face it from within 19 m and stand still for 1.8 seconds before throwing. When the bar fills, bait starts you eight percentage points closer to full trust. Moving or changing targets resets the bar.
+- **Choose a pace.** Open **O → Riding** to find ground, amphibious and flying mounts. **Free** keeps the usual controls. **Trail** slows normal movement to 62% for tight turns, with full sprint on demand. **Reserve** pauses sprint below 25% stamina and restores it at 55%. Each companion remembers its setting.
+- **Beat your time.** Choose a ready mount and either **150 m** or **500 m**. The clock starts as you move. Follow any route, including turns. Climbing vertically adds no distance. Dismount or choose **Cancel** to end a run early. Your best times save per mount.
+
 - **Browse your stable.** Search by name, role or trait. **Compare** shows differences at the companions’ current levels without changing your team. Under **Skills**, the first choice at each tier is free. Confirm a replacement to pay the displayed cost.
 - **Plan a tame.** In **O → Field guide**, star a species to save it. **Prepared** checks your mastery, trophies, stable space and bait. You still need to find the beast and get close enough. The HUD tracks its health against the bait threshold.
 - **Find a beast.** Open **O → Field guide**, select a species you have seen and choose **Track for taming**. A paw on the compass marks a nearby sighting. Your companions leave that species alone. The guide lists bait, missing ingredients and a shortcut to the recipe.
@@ -160,6 +166,8 @@ node tools/test-castle-coop.mjs
 node tools/test-adventure.mjs
 node tools/test-motion.mjs
 node tools/test-keeper.mjs
+node --test tools/test-ride-handling.mjs
+node tools/test-tide.mjs
 node tools/test-skies.mjs
 node tools/test-flight-coop.mjs
 node tools/test-trails.mjs

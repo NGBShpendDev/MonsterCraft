@@ -1,3 +1,4 @@
+import {pace,paces,calmTime} from './ride-handling.js'
 import {skies} from './sky.js'
 import {species} from './beasts.js'
 import {tames,roles,weakAt} from './pets.js'
@@ -11,10 +12,11 @@ export function keeperHUD(G,root,glyph){
   tame.innerHTML=`<div class="trust">
     <svg viewBox="0 0 62 62" aria-hidden="true"><circle cx="31" cy="31" r="27"/><circle cx="31" cy="31" r="27" pathLength="100"/></svg>
     <strong></strong></div><div class="cue"><div><small></small><span></span></div>
-    <b></b><i><i></i></i></div><div class="mood"></div>`
+    <b></b><i><i></i></i><div class="bell-count"><span></span><strong></strong></div></div><div class="mood"></div>`
   const cue=tame.querySelector('.cue b'),timer=tame.querySelector('.cue i i')
   const meter=tame.querySelector('circle+circle'),trust=tame.querySelector('strong')
   const name=tame.querySelector('small'),miss=tame.querySelector('span'),icon=tame.querySelector('.mood')
+  const beats=tame.querySelector('.bell-count'),beatText=beats.firstChild
   function taming(t){
     tame.hidden=!t
     if(!t)return
@@ -30,6 +32,9 @@ export function keeperHUD(G,root,glyph){
     text(cue,({near:'Move closer · '+Math.ceil(t.distance)+' m',ready:'Hold '+key+' to calm',calm:t.hold?'Keep holding '+key:'Hold '+key+' to build trust',release:'Release '+key,warn:good?'Good timing · Wait':t.hold?'Release '+key+' now':'Wait for calm',wait:good?'Good timing · Wait':t.hold?'Let go now':'Wait for calm'})[mood])
     text(miss,good?'+'+Math.round(t.m.boss?4.7:7.9)+'% trust':t.miss?t.miss+' / 3 misses':'Trust')
     text(trust,pct+'%')
+    const bonus=t.steady?'Steady +8% · ':''
+    text(beatText,bonus+t.precise+' precise')
+    text(beats.lastChild,t.lock?'Release':t.on?(Math.ceil(Math.max(0,t.next)*10)/10).toFixed(1)+' s':Math.ceil(17-t.idle)+' s left')
     meter.style.strokeDasharray=pct+' 100'
     timer.style.transform='scaleX('+Math.max(0,Math.min(1,t.on?t.next/t.span:1-t.idle/17))+')'
   }
@@ -37,20 +42,55 @@ export function keeperHUD(G,root,glyph){
     <span>${glyph('rise')}<strong></strong> m</span>
     <span>${glyph('swift')}<strong></strong> m/s</span></div>
     <small><kbd>Space</kbd> Climb <kbd>F</kbd> <span>Coast</span> <kbd>C</kbd> Dive</small>
+    <div class="stride-line"><span></span><i><i></i></i><b></b></div>
+    <div class="ride-clock" hidden><div><b></b><span></span></div><i><i></i></i></div>
     <div class="power" hidden><span></span><i><i></i></i></div><div class="talents"></div>`
   const verb=flight.querySelector('small span'),power=flight.querySelector('.power'),charge=power.querySelector('i i'),powerText=power.querySelector('span'),talents=flight.querySelector('.talents')
   const mode=flight.querySelector('b'),[alt,speed]=flight.querySelectorAll('strong')
+  const hud=root.querySelector('#hud'),stride=flight.querySelector('.stride-line')
+  const trial=flight.querySelector('.ride-clock'),lap=trial.querySelector('b'),clock=trial.querySelector('span'),fill=trial.querySelector('i i')
+  const energy=stride.querySelector('i i'),amount=stride.querySelector('b'),verbLine=flight.querySelector('small')
+  const altitude=alt.parentNode,symbol=flight.querySelector('.flight-line>.glyph')
+  let ledger,inputMode
   function flying(){
     const e=G.player.mount
-    flight.hidden=!e?.t.fly||G.player.dead
+    flight.hidden=!e||G.player.dead
     if(flight.hidden)return
     const f=e.motion,winded=G.player.winded&&e.airborne,sky=skies[e.kind]
-    if(flight.dataset.mount!==e.kind){
+    ledger??=hud.querySelector('.watch-log')
+    const touch=!!flight.closest('.using-touch'),container=touch?hud:ledger
+    if(container&&container!==flight.parentNode)container.prepend(flight)
+    const ride=G.pets.handling.race
+    trial.hidden=!ride
+    if(ride){
+      text(lap,Math.floor(ride.length)+' / '+ride.metres+' m')
+      text(clock,ride.started?ride.time.toFixed(1)+' s':'Move to start')
+      fill.style.transform='scaleX('+ride.length/ride.metres+')'
+    }
+    const fraction=Math.max(0,Math.min(1,G.stats.stamina/G.stats.maxStamina))
+    energy.style.transform='scaleX('+fraction+')'
+    text(amount,Math.round(fraction*100)+'%')
+    text(stride.firstChild,e.resting?'Recovering':paces[pace(e.q)][0]+' · Stamina')
+    flight.classList.toggle('wind-low',fraction<.25||!!e.resting)
+    const input=G.input.touch?'touch':G.input.pad?'pad':'keys'
+    if(flight.dataset.mount!==e.kind||input!==inputMode){
+      inputMode=input
+      const controls=input==='pad'?['×','R1 + R2','R1 + L2']:['Space','F','C']
+      verbLine.querySelectorAll('kbd').forEach((k,i)=>text(k,controls[i]))
+      altitude.hidden=verbLine.hidden=!e.t.fly
+      symbol.innerHTML=glyph(e.t.fly?'wing':e.t.swim?'wave':'paw').replace(/^<svg[^>]*>|<\/svg>$/g,'')
       flight.dataset.mount=e.kind
       flight.style.setProperty('--accent',sky?.ink||'#9ee4ea')
       text(verb,sky?.verb||'Coast')
-      text(talents,G.pets.rideMoves(e).map((a,i)=>(i||'Click')+' '+a.id).join('   ·   '))
+      const buttons=input==='pad'?['R2','R1 ×','R1 ○','R1 □']:['Click','1','2','3']
+      text(talents,G.pets.rideMoves(e).map((a,i)=>buttons[i]+' '+(a.id==='butt'?'Headbutt':a.id)).join('   ·   '))
       power.hidden=!sky||e.kind==='moth'
+    }
+    if(!e.t.fly){
+      text(mode,G.player.falling?'Jumping':e.t.swim&&G.p.y<0?'Swimming':G.player.speed>e.f.ride*1.12?'Sprinting':G.player.speed>1?'Riding':'In saddle')
+      text(speed,(G.player.speed||0).toFixed(1))
+      flight.classList.remove('tired')
+      return
     }
     if(!power.hidden){
       const q=e.charge||0,r=e.kind==='ray'
@@ -58,7 +98,7 @@ export function keeperHUD(G,root,glyph){
         e.kind==='frost'?(e.updraft?'Rising':q>.22?'F to rise':'Glide for frost'):
         e.kind==='umbra'?(q>=1?'F + direction':'Recovering'):
         e.ignite?'Burning heat':q>(r?.25:.18)?(r?'Space to vault':'F to ignite'):(r?'Skim water':'Dive for heat')
-      text(powerText,hint)
+      text(powerText,G.input.pad?hint.replace('Space','×').replace(/\bF\b/,'R1 + R2'):hint)
       charge.style.transform='scaleX('+q+')'
     }
     const label=!e.airborne?'Take off':e.updraft?'Updraft':e.slip?'Slipping':e.braking?'Braking':e.spring?'Surging':e.ignite?'Igniting':e.hover?'Hovering':e.vaultTime?'Vaulting':e.skim?'Skimming':winded?'Resting':e.clearance>45&&G.input.down('jump')?'Ceiling':
@@ -93,10 +133,14 @@ export function keeperHUD(G,root,glyph){
     const where=near?Math.round(distance)+' m · '+(shy?'Approach quietly':health+'% HP · Target '+limit+'%'):
       (roost?Math.round(distance)+' m · ':'')+tames[kind].home
     const hint=missing?(have?missing[1]:'Craft bait · J'):!near?'Find a sighting':G.player.mount?'Dismount first':
-      near.wary>G.t?'Wait for calm':!shy&&health>limit?'Weaken first':distance>=19?'Move within 19 m':'Face it · T'
+      near.wary>G.t?'Wait for calm':!shy&&health>limit?'Weaken first':distance>=19?'Move within 19 m':G.input.pad?'Face it · R1 + ←':'Face it · T'
     const gauge=near&&!shy?`<i class="den-gauge" style="--limit:${limit}%"><i style="width:${health}%"></i></i>`:''
+    const focus=G.pets.handling.focus
+    const aiming=near&&!missing&&!G.player.mount&&distance<19&&G.pets.ready(near)
+    const progress=aiming&&focus.id===near.id?Math.floor(focus.time/calmTime*100):0
+    const steady=aiming?`<div class="steady"><span>${progress===100?'Steady · +8% trust':progress?'Hold still · '+progress+'%':'Stand still and face it'}</span><i><i style="width:${progress}%"></i></i></div>`:''
     return `<div class="tame-trail"><b>${glyph('paw')} ${species[kind].name}</b>
-      <small>${where}</small>${gauge}<small>${items[bait].name} ×${have} · ${hint}</small></div>`
+      <small>${where}</small>${gauge}<small>${items[bait].name} ×${have} · ${hint}</small>${steady}</div>`
   }
   return {flying,taming,trail,team}
 }
