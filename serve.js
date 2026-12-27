@@ -6,6 +6,7 @@ import {createReadStream,statSync,existsSync,readFileSync,writeFileSync,renameSy
 import {networkInterfaces} from 'node:os'
 import {WebSocketServer} from 'ws'
 import {sieges} from './siege-room.js'
+import {validParty,forageClaim} from './src/party-rules.js'
 import {advanceGarden,gardenRequest} from './src/garden-rules.js'
 import {fortKinds,allowFort} from './src/fort-rules.js'
 import {applyOp,checkOp,freshWorld} from './src/rules.js'
@@ -67,6 +68,19 @@ wss.on('connection',ws=>{
       case 'presence':{
         const next=presence(r.players,me,m,r.host)
         if(next!==r.host){r.host=next;tell(r,{t:'authority',host:r.host,owner:r.owner})}
+        break
+      }
+      case 'travelers':
+        if(validParty(m.l))tell(r,{t:'travelers',from:me.pid,l:m.l},me)
+        break
+      case 'forage':{
+        const result=forageClaim(r.world,me,m)
+        if(!result)return
+        if(result.ok){
+          applyOp(r.world,result.o);r.dirty=true
+          tell(r,{t:'op',o:result.o,from:me.pid},me)
+        }
+        send(me,result)
         break
       }
       case 'garden':{

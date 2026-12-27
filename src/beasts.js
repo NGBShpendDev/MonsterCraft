@@ -184,6 +184,7 @@ export function createBeasts(G){
     if(net)G.net?.send('atk',{m:m.id,i,tx:+tx.toFixed(1),tz:+tz.toFixed(1),y:+yaw.toFixed(2),x:+m.pos.x.toFixed(1),z:+m.pos.z.toFixed(1)})}
   function strike(m,a,test,at){ // my own ape only
     G.pets?.strike(m,a,test,at)
+    G.party?.strike(m,a,test,at)
     const p=G.p
     if(G.player.dead||!test(p))return
     if(!at&&G.build?.war?.blocked(m.pos.clone().setY(m.pos.y+m.h*.6),p.clone().setY(p.y+.95)))return
@@ -225,8 +226,8 @@ export function createBeasts(G){
           q.g.removeFromParent();missiles.splice(i,1);continue
         }
       }
-      const prey=mine&&list.find(e=>!e.dead&&e.state!=='bait'&&e.state!=='calm'&&hypot(e.pos.x-p.x,e.pos.z-p.z)<hitR+e.r*.8&&p.y<e.pos.y+e.h+.5),pal=!mine&&!q.back&&!near&&G.pets?.near(p,hitR);if(prey&&!q.m.ghost)G.pets.missile(q.m,prey,a);if(pal)G.pets.hurt(pal,a.dmg*(1+.14*(q.m.lvl-1)),{beast:q.m})
-      if(prey||pal||near||q.t>4||p.y<max(0,height(p.x,p.z))+.08){if(near&&!q.back)G.hurt(a.dmg*(1+.14*(q.m.lvl-1)),a.id,{from:p,kb:a.big?11:4,elem:a.elem,beast:q.m});if(q.t<=4||near||prey)boom(a,p.x,p.z,a.big?3.4:1.4,a.big>1);q.g.removeFromParent();missiles.splice(i,1)}}}
+      const prey=mine&&list.find(e=>!e.dead&&e.state!=='bait'&&e.state!=='calm'&&hypot(e.pos.x-p.x,e.pos.z-p.z)<hitR+e.r*.8&&p.y<e.pos.y+e.h+.5),pal=!mine&&!q.back&&!near&&G.pets?.near(p,hitR),ally=!mine&&!q.back&&!near&&!pal&&G.party?.near(p,hitR);if(ally)G.party.hurt(ally,a.dmg*(1+.14*(q.m.lvl-1)));if(prey&&!q.m.ghost)G.pets.missile(q.m,prey,a);if(pal)G.pets.hurt(pal,a.dmg*(1+.14*(q.m.lvl-1)),{beast:q.m})
+      if(prey||pal||ally||near||q.t>4||p.y<max(0,height(p.x,p.z))+.08){if(near&&!q.back)G.hurt(a.dmg*(1+.14*(q.m.lvl-1)),a.id,{from:p,kb:a.big?11:4,elem:a.elem,beast:q.m});if(q.t<=4||near||prey)boom(a,p.x,p.z,a.big?3.4:1.4,a.big>1);q.g.removeFromParent();missiles.splice(i,1)}}}
   function tickAct(m,dt){
     const k=m.act,a=k.a,rate=k.rate||1;k.t+=dt*rate;const u=k.t/a.wind,end=k.end||a.end
     if(a.leap&&k.t>a.wind*.42&&k.t<a.wind){const q=(k.t/a.wind-.42)/.58;m.pos.x=k.x0+(k.tx-k.x0)*q;m.pos.z=k.z0+(k.tz-k.z0)*q;m.lift=a.leap*4*q*(1-q)}else m.lift=0
@@ -244,7 +245,7 @@ export function createBeasts(G){
   function think(m,dt){ // authority only
     const s=m.s;m.st+=dt;if(m.frozen>G.t||m.stunned>G.t||m.down>G.t)return
     if(m.spot==='siege'&&G.build?.war?.advance(m,dt,begin))return
-    let best=null,bd=1e9;const calm=m.state==='idle',prey=calm?G.players():[...G.players(),...(G.pets?.targets()||[])];for(const p of prey){if(p.dead)continue;const d=calm?hypot(p.pos.x-m.pos.x,p.pos.z-m.pos.z)*(1+(p.hush||0)):hypot(p.pos.x-m.pos.x,p.pos.z-m.pos.z)-min(26,(m.threat.get(p.id)||0)*.02)-(p.pull||0);if(d<bd){bd=d;best=p}}
+    let best=null,bd=1e9;const calm=m.state==='idle',prey=calm?G.players():[...G.players(),...(G.pets?.targets()||[]),...(G.party?.targets()||[])];for(const p of prey){if(p.dead)continue;const d=calm?hypot(p.pos.x-m.pos.x,p.pos.z-m.pos.z)*(1+(p.hush||0)):hypot(p.pos.x-m.pos.x,p.pos.z-m.pos.z)-min(26,(m.threat.get(p.id)||0)*.02)-(p.pull||0);if(d<bd){bd=d;best=p}}
     const hd=hypot(m.pos.x-m.home.x,m.pos.z-m.home.z),town=best&&settlementAt(best.pos.x,best.pos.z,4)&&!m.boss,sight=m.boss?30:G.night>.5?24:18
     const go=(x,z,v,k=4)=>{const yaw=atan2(x-m.pos.x,z-m.pos.z);m.yaw+=clamp(wrapA(yaw-m.yaw),-dt*k,dt*k);const f=max(0,cos(wrapA(yaw-m.yaw)));m.speed=v*f*(m.slow>G.t?.5:1);m.pos.x+=sin(m.yaw)*m.speed*dt;m.pos.z+=cos(m.yaw)*m.speed*dt}
     m.speed=0

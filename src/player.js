@@ -228,7 +228,7 @@ export function createPlayer(G){
     effects.tick(dt,s,gear.sail,impact,airstep,wet)
     camera_(dt,t,{dx,dz,sprint,sight,locked,ground,tech,e})
   }
-  let parkourKind,mountW=0,mountH=2,soar=0,flightView=0,span=0
+  let companyView=0,parkourKind,mountW=0,mountH=2,soar=0,flightView=0,span=0
   function camera_(dt,t,{dx,dz,sprint,sight,locked,ground,tech,e}){
     const m=follow.tick(dt,{dx,dz,y:p.y,vertical:P.dy,air:P.falling,active:!P.climb,aim:sight&&!P.work,range:e?hypot(e.pos.x-p.x,e.pos.z-p.z):30,sprint,roll:P.dodge,reduced:G.save.settings?.calm})
     if(P.mount)mountH=P.mount.h;mountW=damp(mountW,P.mount?1:0,5,dt);const tight=P.sight,size=locked?smoothstep(locked.h||2,2.6,7)*(1-.6*smoothstep(hypot(locked.pos.x-p.x,locked.pos.z-p.z),7,29)):0;tall=damp(tall,size,5,dt)
@@ -238,8 +238,9 @@ export function createPlayer(G){
     span=damp(span,P.mount?.s.sky?(P.mount.kind==='ray'||P.mount.kind==='cinder'?2.25:P.mount.kind==='moth'?.55:1.35):0,4,dt)
     flightView=damp(flightView,flight&&!G.save.settings?.calm?flight.air*(.38*flight.dive-.11*flight.climb):0,4,dt)
     const submerge=smoothstep(swim.depth,.08,.48)
-    const dist=lerp(lerp(P.zoom+soar*1.35+span+mountW*(1.2+.75*(P.mount?.h||mountH))+m.run*.5+m.roll*.7+lockW*.7+tall*3.2+cine*2.6+(P.swing||P.glide?1.6:0)+(G.build?.active?1.6:0),2.2,tight),3.15,submerge)
-    const incline=lerp(P.pitch+flightView-submerge*.13,clamp(.2-.10*tall+(P.pitch-.16)*.35,-.1,.7),lockW)
+    companyView=damp(companyView,G.party?.group.length&&!P.mount&&!G.build?.active?1:0,4,dt)
+    const dist=lerp(lerp(P.zoom+companyView*2.65+soar*1.35+span+mountW*(1.2+.75*(P.mount?.h||mountH))+m.run*.5+m.roll*.7+lockW*.7+tall*3.2+cine*2.6+(P.swing||P.glide?1.6:0)+(G.build?.active?1.6:0),2.2,tight),3.15,submerge)
+    const incline=lerp(P.pitch+companyView*.135*(1-tight)+flightView-submerge*.13,clamp(.2-.10*tall+(P.pitch-.16)*.35,-.1,.7),lockW)
     look.copy(p);if(P.transfer)look.lerp(P.transfer.origin,P.transfer.weight)
     look.y+=soar*.28-span*.28+mountW*mountH*.45+1.58+.25*lockW+tall*.9+m.y+(swim.active?.2:0)-submerge*.69;look.x+=m.x;look.z+=m.z
     goal.copy(look);goal.x-=aim.x*dist*cos(incline);goal.z-=aim.z*dist*cos(incline);goal.y+=dist*sin(incline)

@@ -1,6 +1,7 @@
 // The ape as it is: fur, vest, shorts and heart glasses. Whatever it carries
 // is hung on afterwards. The weapon in use sits in a hand, the rest on its back.
 import * as T from 'three'
+import {uniform} from '../src/party-figures.js'
 import {Rig} from './art/hero/rig.js'
 import {heroMotion} from './hero-motion.js'
 import {fur} from './art/hero/kingfisher.js'
@@ -37,17 +38,23 @@ export async function createHero(load,look={}){
   bind??=Object.fromEntries(rig.list.map(b=>[b.name,b.matrixWorld.clone().invert()]))
   const base=skin.filter(m=>m.visible)
   let chosen=0,version=0,costume=null,ready=Promise.resolve(true)
-  function select(value){
+  let companion=false
+  function select(value,field=false){
     const id=Number.isInteger(value)&&value>0&&value<=20000?value:0
-    if(id===chosen)return ready
+    if(id===chosen&&field===companion)return ready
+    companion=field
     chosen=id
     const request=++version
     costume?.release();costume=null;rig.mitts=null
     for(const m of base)m.visible=true
     if(!id)return ready=Promise.resolve(true)
+    if(field){
+      costume=uniform(id,rig,bind);body.add(costume.mesh)
+      for(const m of base)m.visible=false
+    }
     ready=import('../src/voxel-avatar.js').then(m=>request===version?m.acquire(id,rig,bind):null).then(next=>{
       if(!next||request!==version){next?.release();return false}
-      costume=next;rig.mitts=next.mitts;body.add(next.mesh)
+      costume?.release();costume=next;rig.mitts=next.mitts;body.add(next.mesh)
       for(const m of base)m.visible=false
       return true
     }).catch(()=>false)
@@ -73,7 +80,7 @@ export async function createHero(load,look={}){
   }
   // look: {hand:'melee'|'bow'|'magic', weapon, school, bow, gear, armour, vest}
   function equip(q={}){
-    select(q.meebit)
+    select(q.meebit,q.companion)
     const hand=q.hand||'melee',weapon=q.weapon||'fists',school=q.school||'brawn',b=q.bow||'',key=[hand,weapon,b].join()
     if(held.key!==key){
       staff.remove(...staff.children.filter(o=>o!==tip));bow.remove(...bow.children.filter(o=>o!==string.group));holster.remove(...holster.children.filter(o=>o!==quiver))
@@ -108,5 +115,12 @@ export async function createHero(load,look={}){
     return contact
   }
   equip(look);update(0,0,{})
-  return {root,tip,staff,bow,string,update,equip,rig,select,get chosen(){return chosen},get held(){return held}}
+  function dispose(){
+    root.removeFromParent();select(0)
+    for(const o of skin){o.material.dispose();o.skeleton?.dispose()}
+    glow.material.map.dispose();glow.material.dispose()
+    const half=string.group.children[0]
+    half.geometry.dispose();half.material.dispose()
+  }
+  return {root,tip,staff,bow,string,update,equip,rig,select,dispose,get chosen(){return chosen},get held(){return held}}
 }
