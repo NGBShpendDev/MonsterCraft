@@ -92,8 +92,8 @@ export function createPortraits(G){
     hunter.root.rotation.y=rot
     if(R.domElement.width!==w||R.domElement.height!==h)R.setSize(w,h,false)
     cam.aspect=w/h;cam.updateProjectionMatrix()
-    const close=canvas.dataset.zoom==='true',y=close?(canvas.dataset.low==='true'?.5:1.45):1.03
-    cam.position.set(0,y+.23,(close?3.1:5.05)*max(1,.64/cam.aspect));cam.lookAt(0,y,0)
+    const close=canvas.dataset.zoom==='true',y=close?(canvas.dataset.low==='true'?.5:1.45):look.companion?1.18:1.03
+    cam.position.set(0,y+.23,(close?3.1:look.companion?5.75:5.05)*max(1,.64/cam.aspect));cam.lookAt(0,y,0)
     const shadow=scene.getObjectByName('floor').material
     const opacity=shadow.opacity
     shadow.opacity=.16

@@ -3,10 +3,12 @@ import {limit,partySave,validId,recruit,duty,arms,jobs,tactics} from './party-ru
 import {fieldJobs} from './party-work.js'
 import {battle} from './party-battle.js'
 import {path,walk,gap} from './party-travel.js'
+import {training} from './party-training.js'
 import {partyMenu} from './party-menu.js'
 
 export function createParty(G){
   const save=G.save.party=partySave(G.save.party),rows=save.members,group=[]
+  const school=training(G,rows,group)
   const route=path(G),work=fieldJobs(G,group),fight=battle(G,group),net=replicas(G)
   let order='follow',focus=null,recheck=0,hidden=false
   const busy=id=>duty(G.world,id,G.save.meebit)
@@ -30,17 +32,20 @@ export function createParty(G){
   }
   function add(row){
     if(!validId(row?.id)||rows.length>=limit||member(row.id)||busy(row.id))return false
+    school.enlist(row.id)
     rows.push(partySave({members:[{...row,hp:100}]}).members[0]);sync();G.persist()
     return true
   }
   function release(id){
     const r=member(id)
     if(!r||!r.hp&&!busy(id))return false
+    school.release(id)
     rows.splice(rows.indexOf(r),1);sync();G.persist()
     return true
   }
   function change(row,key,value){
     if(!Object.hasOwn(({weapon:arms,job:jobs,stance:tactics})[key]||{},value))return
+    if(key==='weapon'&&rows.includes(row))school.dress(row,'weapon','stow')
     const a=group.find(b=>b.row===row)
     if(a){work.clear(a);a.swing=a.enemy=null;a.think=0}
     row[key]=value;G.persist()
@@ -104,6 +109,7 @@ export function createParty(G){
     }
     if(r.hp<100&&a.healthDelay<=0&&!a.enemy&&!G.danger)r.hp=Math.min(100,r.hp+dt*4)
     const waiting=G.player.dead||G.player.mount||G.player.climb||G.player.swing||G.player.glide||a.parkour
+    school.tick(a,dt,fight.revive,waiting||order==='rally')
     if(waiting){a.enemy=a.swing=null;work.clear(a)}
     else if((a.think-=dt)<=0){
       a.think=.24+a.seed*.012
@@ -115,7 +121,7 @@ export function createParty(G){
     let move=fight.fight(a,dt,order)||work.step(a,dt)
     if(!move){
       if(order==='hold'){
-        move={goal:a.anchor,stop:.28};a.state='Holding'
+        move={goal:a.anchor,stop:.28,freeze:gap(a.anchor,a.pos)<.4};a.state='Holding'
       }else{
         const goal=route.slot(a,order==='rally'?'close':save.formation,scout)
         const near=gap(goal,a.pos)<1.15
@@ -126,7 +132,7 @@ export function createParty(G){
     walk(G,a,dt,move.goal,move.stop,move.face,group,move.freeze)
     if(a.swim>.5)a.state='Swimming'
   }
-  const party={save,group,add,release,member,busy,command,change,sync,tick,
+  const party={save,school,group,add,release,member,busy,command,change,sync,tick,
     get focus(){return focus},get order(){return order},
     get active(){return group.map(a=>a.row.id)},
     receive:net.receive,leave:net.leave,reset:work.reset,forage:work.receive,claim:work.claim,

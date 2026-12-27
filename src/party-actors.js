@@ -4,12 +4,14 @@ import {createHero} from '../ape/hero.js'
 import {load} from '../ape/scene.js'
 import {baseMove,poseOf,tint} from '../ape/styles.js'
 import {arms,validParty} from './party-rules.js'
+import {packKit,unpackKit} from './party-equipment.js'
 import {walker,gap} from './party-travel.js'
 import {arrowStart,cue,cues,intent,partyEffects} from './party-motion.js'
 const {min,max,sin,cos,atan2}=Math
-export function outfit(row){
+export function outfit(row,kit={}){
   const school=arms[row.weapon].school,bow=school==='bow'
-  return {meebit:row.id,companion:true,hand:bow?'bow':'melee',school,weapon:bow?'fists':row.weapon,bow:bow?row.weapon:''}
+  const weapon=kit.weapon||row.weapon
+  return {meebit:row.id,companion:true,gear:kit,armour:true,hand:bow?'bow':'melee',school,weapon:bow?'fists':weapon,bow:bow?weapon:''}
 }
 export function swing(a,special){
   const {school,skill}=arms[a.row.weapon],i=special?skill:0,m=baseMove(school,i)
@@ -27,7 +29,9 @@ export function swing(a,special){
 export function actor(G,row,index){
   const a={...walker(),row,index,seed:(row.id%41)*.13,goal:new Vector3(),seq:0,cool:.32+index*.3,
     think:index*.12,workDelay:0,healthDelay:0,state:'Following',weapon:row.weapon}
-  createHero(load,outfit(row)).then(h=>{
+  const kit=G.party.member(row.id)===row?G.party.school.equipment(row.id):{}
+  a.bits=packKit(kit)
+  createHero(load,outfit(row,kit)).then(h=>{
     if(a.removed){h.dispose();return}
     a.hero=h;h.root.name='Traveling Meeb #'+row.id
     h.root.scale.setScalar(.87+(row.id%5)*.012)
@@ -41,8 +45,9 @@ export function remove(a){
 export function pose(G,a,dt){
   const h=a.hero
   if(!h)return
-  if(a.weapon!==a.row.weapon||h.held.school!==arms[a.row.weapon].school){
-    h.equip(outfit(a.row));a.weapon=a.row.weapon
+  const bits=a.remoteBits??packKit(G.party.school.equipment(a.row.id))
+  if(bits!==a.bits||a.weapon!==a.row.weapon||h.held.school!==arms[a.row.weapon].school){
+    h.equip(outfit(a.row,unpackKit(bits)));a.weapon=a.row.weapon;a.bits=bits
   }
   const R=h.root
   R.visible=!a.hidden&&gap(a.pos,G.p)<105&&(gap(a.pos,G.camera.position)>1.3||G.camera.position.y-a.pos.y>3.3)
@@ -68,9 +73,11 @@ const motions=['','attack','foraging','construction','chop']
 const round=x=>Math.round(x*100)/100
 export function pack(a){
   const p=a.pos,s=a.swing,w=a.work
-  return [a.row.id,a.row.weapon,round(p.x),round(p.y),round(p.z),round(a.yaw),round(a.speed),
+  const row=[a.row.id,a.row.weapon,round(p.x),round(p.y),round(p.z),round(a.yaw),round(a.speed),
     Math.ceil(a.row.hp),s?1:w?motions.indexOf(w.motion):0,round(s?min(1,s.age/s.m.duration):w?.phase||a.parkour?.u||0),
     round(a.swim),s?.special?1:0,a.seq,cues.indexOf(cue(a)),round(a.pitch||0),round(a.hurtSide||0),round(a.hurtFront??1)]
+  if(a.bits)row.push(a.bits)
+  return row
 }
 export function replicas(G){
   let next=0,sent=false
@@ -78,10 +85,11 @@ export function replicas(G){
     if(!validParty(rows))return
     const group=q.travelers??=new Map()
     for(const [id,a] of group)if(!rows.some(r=>r[0]===id)){remove(a);group.delete(id)}
-    for(const [id,weapon,x,y,z,yaw,speed,hp,mode,phase,swim,special,seq,act=0,pitch=0,side=0,front=1] of rows){
+    for(const [id,weapon,x,y,z,yaw,speed,hp,mode,phase,swim,special,seq,act=0,pitch=0,side=0,front=1,bits=0] of rows){
       let a=group.get(id)
       if(!a){a=actor(G,{id,weapon,hp},group.size);a.pos.set(x,y,z);group.set(id,a)}
       if(a.row.hp>hp){a.hit=1;a.hurtSide=side;a.hurtFront=front}
+      a.remoteBits=bits
       a.remote=cues[act];a.remotePitch=pitch
       a.row.hp=hp;a.row.weapon=weapon;a.speed=speed;a.swim=swim;a.time=G.t
       a.parkour=a.remote==='vault'?{kind:'vault',u:phase,age:phase*.56,speed,
