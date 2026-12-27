@@ -3,6 +3,7 @@
 // Each player's client thinks for its own companions. Everyone else sees them.
 import * as T from 'three'
 import {skies,skyTames} from './sky.js'
+import {createHandling,warningTime} from './ride-handling.js'
 import {saddle} from './saddle.js'
 import {placeSeat,seatRider} from './flight.js'
 import {species,tints} from './beasts.js'
@@ -69,7 +70,7 @@ export const skillsOf=q=>roles[tames[q.kind].role].skills.map((s,i)=>q.sk[i]!=nu
 export const weakAt=m=>m.boss?.2:.45
 export function createPets(G){
   G.save.pets=(G.save.pets||[]).filter(q=>tames[q?.kind]);const B=G.beastsys,S=()=>G.save,g=G.growth,P=G.player,out=[];let uid=0
-  const E=G.pets={out,moon:0}
+  const E=G.pets={out,moon:0,handling:createHandling(G)}
   // ---- numbers
   E.stats=q=>{
     const t=tames[q.kind],s=species[q.kind],tr=traits[q.trait]||{},f={dmg:0,hp:0,cut:.12,speed:0,haste:0,crit:.05,}
@@ -214,7 +215,7 @@ export function createPets(G){
     if(!e)return G.hud.toast(out.length?out[0].q.name+' cannot carry a rider':'No companion to ride');if(!G.count('saddle'))return G.hud.toast('You need a saddle. Make one at a workbench.');if(hearts(e.q)<2)return G.hud.toast(e.q.name+' does not trust you enough yet. Two hearts are needed.')
     if(gap(e.pos,G.p)>14)return G.hud.toast(e.q.name+' is too far away');if(P.busy()||G.combat.action||P.falling&&!P.swim.active||G.tame.m||G.tame.flying.length||G.build.active)return G.hud.toast("Finish what you are doing first")
     G.combat.cancel();G.combat.lock=null;P.sit=false;P.guarding=false;P.swim.reset();P.vault(true);G.p.set(e.pos.x,max(e.pos.y,height(e.pos.x,e.pos.z)),e.pos.z);G.velocity.set(0,0,0);P.travel.reset();P.dy=0;P.falling=false;e.act=null;e.lift=0;e.mounted=true;e.target=null;e.order='follow';P.mount=e;P.mountAt=G.t;sound('take');G.hud.school();G.hud.pets()}
-  E.dismount=()=>{const e=P.mount;if(!e)return;if(!P.dead)P.vault(false);P.mount=null;P.dismountAt=G.t;E.resetFlight(e);e.mounted=false;e.airborne=false;e.act=null;e.lift=0;const a=e.yaw+PI/2;G.p.x+=sin(a)*(e.r+.7);G.p.z+=cos(a)*(e.r+.7);if(!P.dead)P.launch(3);G.hud.school();G.hud.pets()}
+  E.dismount=()=>{const e=P.mount;if(!e)return;if(!P.dead)P.vault(false);E.handling.cancel();P.mount=null;P.dismountAt=G.t;E.resetFlight(e);e.mounted=false;e.airborne=false;e.act=null;e.lift=0;const a=e.yaw+PI/2;G.p.x+=sin(a)*(e.r+.7);G.p.z+=cos(a)*(e.r+.7);if(!P.dead)P.launch(3);G.hud.school();G.hud.pets()}
   E.rideInput=I=>{const e=P.mount;if(I.hit('ride')||I.hit('build')||I.hit('low')&&!e.t.fly)return airborne()?landFirst():E.dismount();if(e.act)return;let i=I.hit('light')||I.down('light')&&!(e.wait>0)?0:-1;for(let k=1;k<=3;k++)if(I.hit('m'+k))i=k;const m=e.s.moves.filter(a=>!a.rage&&a.shape!=='summon'&&a.shape!=='blink')[i];if(!m)return;if(e.wait>0&&!i)return;if((e.cds[m.id]||0)>G.t)return
     const o=G.combat.lock||G.combat.soft,far=o&&gap(o.pos,e.pos)<(m.range[1]||6)+6,yaw=far?atan2(o.pos.x-e.pos.x,o.pos.z-e.pos.z):atan2(G.aim.x,G.aim.z),d=far?gap(o.pos,e.pos):min(8,m.range[1]);e.cds[m.id]=G.t+(m.cd||.9)/(1+e.f.haste);attack(e,e.s.moves.indexOf(m),e.pos.x+sin(yaw)*d,e.pos.z+cos(yaw)*d,yaw)}
   E.rideMoves=e=>e.s.moves.filter(a=>!a.rage&&a.shape!=='summon'&&a.shape!=='blink').slice(0,4)
@@ -272,7 +273,7 @@ export function createPets(G){
     if(!t)return ''
     const why=E.why(m),id=diets[t.diet].bait,rare=tints[m.tint],marked=m.kind===S().tameTrail
     const label=rare?`<em style="color:${rare.css}">${rare.name}</em> `:''
-    if(!why)return G.count(id)?`<kbd>T</kbd>Throw ${items[id].name} to ${label}${m.s.name} <small>×${G.count(id)}</small>`:
+    if(!why)return G.count(id)?`<kbd>${G.input.pad?'R1 + ←':G.input.touch?'Tame':'T'}</kbd>Throw ${items[id].name} to ${label}${m.s.name} <small>×${G.count(id)}${E.handling.steady(m)?' · +8% trust':''}</small>`:
       `${label}${m.s.name} wants ${items[id].name} · <kbd>O</kbd>Field guide`
     if(marked||G.combat.lock===m||m.hp/m.max<=weakAt(m))return why
     return rare?`${label}${m.s.name} · Rare coat`:''
@@ -286,9 +287,9 @@ export function createPets(G){
     G.hud.toast(why||'Look at a beast to throw bait. Weaken it first.')}
   function toss(m,id){
     for(const e of out)if(e.target===m){e.target=null;e.act=null;e.lift=0}
-    G.pay({[id]:1});const diet=tames[m.kind].diet,b=new T.Mesh(baitG,baitM[diet]);b.castShadow=true;G.scene.add(b);const from=V(G.p.x,G.p.y+1.4,G.p.z),d=V(G.p.x-m.pos.x,0,G.p.z-m.pos.z).normalize(),to=V(m.pos.x+d.x*(m.r+1),0,m.pos.z+d.z*(m.r+1));to.y=max(0,height(to.x,to.z))+.12;P.reach=1;sound('roll');T_.flying.push({b,from,to,t:0,m,id});G.hero.root.rotation.y=atan2(-d.x,-d.z)}
+    G.pay({[id]:1});const diet=tames[m.kind].diet,b=new T.Mesh(baitG,baitM[diet]);b.castShadow=true;G.scene.add(b);const from=V(G.p.x,G.p.y+1.4,G.p.z),d=V(G.p.x-m.pos.x,0,G.p.z-m.pos.z).normalize(),to=V(m.pos.x+d.x*(m.r+1),0,m.pos.z+d.z*(m.r+1));to.y=max(0,height(to.x,to.z))+.12;P.reach=1;sound('roll');T_.flying.push({b,from,to,t:0,m,id,steady:E.handling.steady(m)});G.hero.root.rotation.y=atan2(-d.x,-d.z)}
   function land(q){const m=q.m;if(P.dead||P.mount||m.dead||m.gone||E.why(m)){G.give(q.id,1,true);G.hud.toast('It lost interest');q.b.removeFromParent();return}
-    Object.assign(T_,{m,on:false,hold:false,precise:0,perfect:0,keep:0,fx:0,span:1.6,trust:.06+.05*(g.tier(m.kind)>2?1:0),mood:0,next:1.6,miss:0,idle:0,bait:q.b,age:0,open:false,lock:false});m.state='bait';order(m,'bait',{x:+q.to.x.toFixed(2),z:+q.to.z.toFixed(2)});G.fx.emit(q.to,0xffd98a,.8,8);g.see(m.kind)}
+    Object.assign(T_,{m,on:false,hold:false,precise:0,perfect:0,keep:0,fx:0,span:1.6,steady:!!q.steady,trust:.06+.05*(g.tier(m.kind)>2?1:0)+(q.steady ? .08 : 0),mood:0,next:1.6,miss:0,idle:0,bait:q.b,age:0,open:false,lock:false});m.state='bait';order(m,'bait',{x:+q.to.x.toFixed(2),z:+q.to.z.toFixed(2)});G.fx.emit(q.to,0xffd98a,.8,8);g.see(m.kind)}
   function clearBait(){T_.bait?.removeFromParent();T_.bait=null;T_.m=null;T_.on=false;if(P.work?.tame)P.work=null;G.hud.tame(null)}
   E.offer=()=>{
     const m=T_.m
@@ -339,7 +340,7 @@ export function createPets(G){
       t.mood=(t.mood+1)%3
       const wild=.84+.07*(m.lvl||1)+(m.boss?.28:0)
       // Skittish stags hesitate, predators give a shorter warning.
-      const warning=profile.shy?.9:m.boss?.54:profile.role==='guardian'?.8:.66
+      const warning=warningTime(profile,m.boss)
       t.span=[(1.7+random()*.87)/wild,warning,.84*wild][t.mood]
       t.next+=t.span
       if(t.mood===1){t.eligible=hold;fieldSound('alarm',0,.7)}
@@ -414,6 +415,9 @@ export function createPets(G){
   E.tick=(dt,I)=>{
     const live=!P.dead&&!G.ui.modal&&!G.talking&&!G.build.active
     for(let i=T_.flying.length-1;i>=0;i--){const q=T_.flying[i];q.t+=dt/.62;if(q.t>.68)P.reach=0;const k=min(1,q.t);q.b.position.lerpVectors(q.from,q.to,k);q.b.position.y+=2.2*4*k*(1-k)*.5;q.b.rotation.x+=dt*9;if(k>=1){T_.flying.splice(i,1);land(q)}}
+    E.handling.tick(dt)
+    const watch=live&&!P.mount&&!T_.m&&!T_.flying.length&&S().tameTrail?target():null
+    E.handling.observe(watch&&watch.kind===S().tameTrail&&E.ready(watch)?watch:null,dt)
     if(live&&!P.mount){if(I.hit('tame'))E.key();if(I.hit('ride')&&P.dismountAt!==G.t&&!T_.flying.length)E.ride()}if(live&&I.hit('whistle'))E.whistle()
     calming(dt,I)
     for(const e of [...out]){

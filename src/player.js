@@ -112,7 +112,7 @@ export function createPlayer(G){
     const wet=bed<-.05&&p.y<.05&&!travel.supported,deep=wet&&!swim.active&&!(ride&&ride.t.swim)
     // ---- what the ape wants to do
     let jump=live&&I.hit('jump'),fromX=p.x,fromZ=p.z,parkour=null,airstep=false,impact=0
-    const sprintKey=live&&I.down('sprint'),sprint=!tech&&!G.combat?.drawing&&dir.lengthSq()>0&&!P.guarding&&steps.sprint(sprintKey,st.stamina)&&!P.work
+    const sprintKey=live&&!ride?.resting&&I.down('sprint'),sprint=!tech&&!G.combat?.drawing&&dir.lengthSq()>0&&!P.guarding&&steps.sprint(sprintKey,st.stamina)&&!P.work
     // A short input buffer makes a second roll possible at the end of recovery.
     if(!live||ride||P.swim.active)dodgeRequest=-1
     else if(I.hit('dodge')){
@@ -147,7 +147,7 @@ export function createPlayer(G){
     const canGlide=!roll&&!travel.active&&!ride&&st.glide!==false&&P.falling&&(I.down('jump')||I.down('vine'))&&P.dy<-.5&&air>.5&&!P.climb&&!P.swing&&!tech&&st.stamina>1&&live&&p.y-floor(p.x,p.z)>1.4
     if(canGlide&&!P.glide)sound('take');P.glide=canGlide;if(P.glide&&!ride){stam(dt*4.5*(st.grip||1));far('glide',dt*7,16)}
     run=damp(run,sprint&&hypot(vel.x,vel.z)>6.6&&!P.falling&&!wet&&!locked&&!P.guarding&&P.dodge<=0?1:0,sprint?1.5:9,dt)
-    const rate=(ride?f_.ride*(deep?.5:1):(swim.active?4.2*(st.swim||1)*(G.river?.owned.fins?1.25:1):deep?3.1:5.4+1.5*run)*(st.speed||1)*(1+(G.aura?.speed||0)))*(P.guarding?.42:G.combat?.drawing?.55:1)*(P.slow>t?.62:1)
+    const rate=(ride?f_.ride*(deep?.5:1)*(ride.q?.pace==='trail'&&!sprint ? .62 : 1):(swim.active?4.2*(st.swim||1)*(G.river?.owned.fins?1.25:1):deep?3.1:5.4+1.5*run)*(st.speed||1)*(1+(G.aura?.speed||0)))*(P.guarding?.42:G.combat?.drawing?.55:1)*(P.slow>t?.62:1)
     const free=!ride&&!swim.active&&!P.climb&&!P.swing&&!tech&&P.dodge<=0&&!P.work&&!travel.active
     const plunge=free&&P.falling&&P.dy<=0&&live&&I.down('low')&&!travel.coast
     P.sight=damp(P.sight,live&&!ride&&(I.down('aim')||G.combat?.drawing)&&G.combat?.ranged&&!P.busy()?I.down('aim')?1:.55:0,12,dt);const sight=P.sight>.3
