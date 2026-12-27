@@ -40,8 +40,8 @@ export function createNet(G){
     if(!quiet)G.hud.toast(name+' joined')
     G.hud.party()
     const h=await createHero(load);if(peers.get(pid)!==q)return;q.hero=h;h.root.visible=false;G.scene.add(h.root);dress(q)}
-  function dress(q){const l=q.look||{},g={};for(const k of ['helmet','chest','gloves','boots','ring','amulet'])if(/^(reed|pyre|rime|bloom|eclipse)-[a-z]+$/.test(l.gear?.[k]||''))g[k]=l.gear[k];const w=weapons[l.weapon]&&weapons[l.weapon].school!=='bow'?l.weapon:'fists',b=weapons[l.bow]?.school==='bow'?l.bow:'';try{q.hero?.equip({hand:l.hand==='bow'&&b?'bow':l.hand==='magic'?'magic':'melee',weapon:w,school:weapons[w].school,bow:b,gear:g,armour:!!l.armour,vest:vests[l.vest]?l.vest:'classic'})}catch(e){console.warn('look',e.message)}}
-  function drop(pid,quiet=false){const q=peers.get(pid);if(!q)return;q.trace?.dispose();q.gear?.dispose();q.hero&&G.scene.remove(q.hero.root);G.pets.leave(q);peers.delete(pid);asleep.delete(pid);if(!quiet)G.hud.toast(q.name+' left');G.hud.party()}
+  function dress(q){const l=q.look||{},g={};for(const k of ['helmet','chest','gloves','boots','ring','amulet'])if(/^(reed|pyre|rime|bloom|eclipse)-[a-z]+$/.test(l.gear?.[k]||''))g[k]=l.gear[k];const w=weapons[l.weapon]&&weapons[l.weapon].school!=='bow'?l.weapon:'fists',b=weapons[l.bow]?.school==='bow'?l.bow:'';try{q.hero?.equip({meebit:l.meebit,hand:l.hand==='bow'&&b?'bow':l.hand==='magic'?'magic':'melee',weapon:w,school:weapons[w].school,bow:b,gear:g,armour:!!l.armour,vest:vests[l.vest]?l.vest:'classic'})}catch(e){console.warn('look',e.message)}}
+  function drop(pid,quiet=false){const q=peers.get(pid);if(!q)return;q.trace?.dispose();q.gear?.dispose();q.hero?.select(0);q.hero&&G.scene.remove(q.hero.root);G.pets.leave(q);peers.delete(pid);asleep.delete(pid);if(!quiet)G.hud.toast(q.name+' left');G.hud.party()}
   function setHost(pid){
     const was=N.auth
     N.host=pid;N.auth=pid===N.pid

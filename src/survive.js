@@ -25,7 +25,7 @@ export function upgrade(s){
   s.bow=weapons[held].school==='bow'?held:bows.sort((a,b)=>weapons[b].power-weapons[a].power)[0];s.weapon=weapons[held].school==='bow'?s.arms.filter(k=>weapons[k].school!=='bow').sort((a,b)=>weapons[b].power-weapons[a].power)[0]:held
   s.hand='melee';s.arrow='arrow';s.bag={...s.bag,arrow:(s.bag?.arrow||0)+24};s.vest=coat[s.robe]||'classic';s.vests=[...new Set(['classic',...(s.robes||[]).map(k=>coat[k]||'classic'),s.vest])];s.showArmour=false
   delete s.robe;delete s.robes;delete s.style;s.school=schoolOf(s);s.v=3;s.changed=1;return s}
-export const lookOf=s=>({hand:s.hand,weapon:s.weapon,bow:s.bow||'',school:weapons[s.weapon]?.school||'brawn',gear:s.gear,armour:!!s.showArmour,vest:s.vest})
+export const lookOf=s=>({...(Number.isInteger(s.meebit)&&s.meebit>0&&s.meebit<=20000?{meebit:s.meebit}:{}),hand:s.hand,weapon:s.weapon,bow:s.bow||'',school:weapons[s.weapon]?.school||'brawn',gear:s.gear,armour:!!s.showArmour,vest:s.vest})
 export function createSurvival(G){
   const S=G.stats,p=G.p,P=G.player
   const save=()=>G.save,K=id=>G.growth.rank(id),Mx=t=>G.growth.mastery(t).level-1,chance=n=>random()<n

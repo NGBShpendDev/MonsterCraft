@@ -121,7 +121,7 @@ export async function createTown(G,surfaces){
   const pool=Array.from({length:6},()=>{const l=new T.PointLight(0xffb878,0,15,1.7);G.scene.add(l);return l}),near=[]
   let clock=0;T_.extra=[]
   T_.update=(dt,cam,p,dark)=>{houseHour.value=24*(G.world?.clock??.665);sailing(G.t);wharves(G.world?.clock??.665,G.t);P.update(cam);lampGlow.value=.10+.9*dark;clock-=dt;if(clock<=0){clock=.25;near.length=0;for(const l of lamps){const d=(l.x-p.x)**2+(l.z-p.z)**2;if(d<1600)near.push([d/(l.p||7),l])}for(const l of T_.extra)near.push([((l.x-p.x)**2+(l.z-p.z)**2)/(l.p||7)*.5,l]);near.sort((a,b)=>a[0]-b[0])}
-    pool.forEach((o,i)=>{const l=near[i]?.[1];if(!l){o.intensity=0;return}o.position.set(l.x,l.y+.1,l.z);o.color.set(l.c);const f=smooth(1-Math.sqrt((l.x-p.x)**2+(l.z-p.z)**2)/40);o.intensity=(l.p||7)*(.14+.86*dark)*f*(.92+.08*sin(performance.now()*.011+i*7))})}
+    pool.forEach((o,i)=>{const l=near[i]?.[1];if(!l){o.intensity=0;return}o.position.set(l.x,l.y+.1,l.z);o.color.set(l.c);const f=smooth(1-Math.sqrt((l.x-p.x)**2+(l.z-p.z)**2)/40);o.intensity=(l.p||7)*(.14+.86*dark)*f*(.92+.08*sin(G.t*11+i*7))});gfx.lights(pool)}
   T_.put=put;T_.made=made;return T_
 }
 const size_=half*2,smooth=t=>{t=Math.max(0,Math.min(1,t*2.5));return t*t*(3-2*t)}

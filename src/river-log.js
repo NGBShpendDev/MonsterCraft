@@ -124,8 +124,8 @@ export function createRiver(G){
     const low=w.breath<.28||w.forced
     if(low&&!alert)G.hud.toast('Low air · Hold Space to rise')
     alert=low
-    let msg=I.pad?'LT dive · A rise · B scan':'C dive · Space rise · Q scan'
-    if(near)msg=ready?(I.pad?'Hold X':'Hold E')+' · '+closest.name:'Dive to '+closest.name
+    let msg=I.pad?'L2 dive · × rise · ○ scan':'C dive · Space rise · Q scan'
+    if(near)msg=ready?(I.pad?'Hold □':'Hold E')+' · '+closest.name:'Dive to '+closest.name
     else if(echo>0||d<24){
       if(!closest)msg='All relics recovered'
       else{
@@ -133,7 +133,7 @@ export function createRiver(G){
         msg=['↑','↗','→','↘','↓','↙','←','↖'][(8+round(angle*4/Math.PI))%8]+' '+closest.name+' · '+round(d)+' m'
       }
     }
-    if(low)msg=w.forced?'Rising for air':I.pad?'Low air · Hold A':'Low air · Hold Space'
+    if(low)msg=w.forced?'Rising for air':I.pad?'Low air · Hold ×':'Low air · Hold Space'
     meter.hidden=false;meter.classList.toggle('air-low',low)
     const label='<b>'+w.depth.toFixed(1)+' m &nbsp; · &nbsp; Air '+round(w.breath*100)+'%</b><i></i>'+msg+(lift?'<i class="salvage"></i>':'')
     if(meter._label!==label){meter.innerHTML=label;meter._label=label}

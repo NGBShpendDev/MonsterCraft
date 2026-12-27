@@ -114,7 +114,7 @@ try{
     G.wield('club');step()
     check(q('.sk[data-expense*="stamina"]'),'club costs')
     G.input.pad=true;G.ui.tick(.01,G.input)
-    check(q('.sk kbd').textContent==='RT','controller keys')
+    check(q('.sk kbd').textContent==='R2','controller keys')
     G.input.pad=false;G.ui.tick(.01,G.input)
     check(q('.sk kbd').textContent==='Click','keyboard reset')
   })

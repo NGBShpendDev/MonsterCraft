@@ -1,4 +1,5 @@
 // Room codes are the invite. Character progress stays in the current browser.
+import {selection} from './selection.js'
 const paths={
   group:'M14 20H2v-1a6 6 0 0 1 12 0v1ZM8 4a3 3 0 1 0 .01 0ZM14 4a3 3 0 1 1 0 6m2 3a6 6 0 0 1 6 6v1h-4',
   link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',
@@ -62,6 +63,7 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
           <label class="player-name" for="nm">${glyph('folk')}<span>Your name</span>
             <input id="nm" maxlength="18" autocomplete="off" spellcheck="false" value="${esc(G.save.name)}">
           </label>
+          <div id="character"></div>
           <div id="modes"></div>
           <p class="err" role="alert"></p>
           <p class="joining" role="status"></p>
@@ -69,6 +71,7 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
       </div>
       <footer>${[['W A S D','Move'],['J','Craft'],['E','Gather'],['Click','Attack'],['Q','Dodge'],['H','Controls']].map(([key,what])=>`<span><kbd>${key}</kbd> ${what}</span>`).join('')}</footer>`
     const find=s=>title.querySelector(s),modes=find('#modes'),name=find('#nm'),err=find('.err'),status=find('.joining')
+    const pick=selection(G,find('#character'))
     let mode='home',busy=false
     const action=(id,text,g='arrow')=>`<button class="big embark" data-t="${id}">${text} ${icon(g)}</button>`
     const show=(next,focus)=>{
@@ -86,10 +89,10 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
             <button data-t="joinp">${icon('enter')} Join world</button>
           </div>
           ${valid(last)?`<button data-t="rejoin" class="recent">${glyph('return')} Rejoin <b>${last}</b> ${icon('arrow')}</button>`:''}`}
-          <p class="save-note">Your ape and solo world save in this browser.</p>`
+          <p class="save-note">Your character and solo world save in this browser.</p>`
       }else if(next==='reset'){
         modes.innerHTML=`<div class="room-label">New solo world ${back}</div>
-          <p class="explainer">This replaces your solo world. Your ape keeps its gear and skills.</p>
+          <p class="explainer">This replaces your solo world. Your character keeps its gear and skills.</p>
           ${action('replace','Replace solo world')}`
       }else if(next==='host'){
         modes.innerHTML=`<div class="room-label">Host world ${back}</div>
@@ -129,7 +132,7 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
         return
       }
       if(!name.value.trim()){
-        err.textContent='Choose a name for your ape.'
+        err.textContent='Choose a name for your character.'
         name.focus()
         return
       }
@@ -142,6 +145,7 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
       const controls=title.querySelectorAll('button,input')
       controls.forEach(e=>e.disabled=true)
       try{
+        await pick.confirm()
         await G.play({fresh:key==='replace'||key==='new',code,create,pvp})
         // Reopening an existing world restores its last rules. Only a host
         // starting a session can override them from the title.

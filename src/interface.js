@@ -10,7 +10,7 @@ const mark=`<svg class="reed-mark" viewBox="0 0 48 48" fill="none" stroke="curre
 </svg>`
 export function menuHeader(tabs,pg,G,glyph){
   const tab=tabs.find(([k])=>k===pg)
-  const title=tab?.[1]||({board:'Notice board',store:'Storage',shop:'Trade',help:'Controls',construction:'Construction'})[pg]||'Mirewild'
+  const title=tab?.[1]||({actions:'Field actions',board:'Notice board',store:'Storage',shop:'Trade',help:'Controls',construction:'Construction'})[pg]||'Mirewild'
   const links=tabs.map(([k,n,key,g])=>`<button data-do="page" data-v="${k}" title="${n}${k==='settings'?'':' · '+key}" aria-label="${n}" ${k===pg?'class="on" aria-current="page"':''}>
     ${glyph(g)}<span>${n}</span>${k==='settings'?'':'<kbd>'+key+'</kbd>'}</button>`).join('')
   return `<header class="folio">${mark}${tab||pg==='help'?`<nav aria-label="Game menu">${links}</nav>`:`<h2>${title}</h2>`}
@@ -94,11 +94,11 @@ export function createReadouts(G,root,glyph,pic){
     const held=s.hand==='magic'?'Magic':weapons[s.hand==='bow'?s.bow:s.weapon]?.name
     const list=[['R',potion,'salve'],['V',food,'steak']]
     if(s.hand==='bow')list.push(['X',ammo,'arrow'])
-    const key=held+s.coins+list.map(([,id])=>id+':'+G.count(id)).join('/')
+    const key=held+s.coins+G.input.pad+list.map(([,id])=>id+':'+G.count(id)).join('/')
     if(key!==last){
       last=key
       quick.innerHTML=`<span class="purse">${s.coins.toLocaleString('en-US')}</span>`+list.map(([key,id,empty])=>
-        `<div title="${items[id||empty].name}" class="${id?'':'none'}">${pic(id||empty)}<b>${G.count(id)}</b><kbd>${key}</kbd></div>`).join('')
+        `<div title="${items[id||empty].name}" class="${id?'':'none'}">${pic(id||empty)}<b>${G.count(id)}</b><kbd>${G.input.pad?({R:'↑',V:'↓',X:'L1'})[key]:key}</kbd></div>`).join('')
     }
     const name=G.player.mount?'Riding':held
     if(skills.dataset.weapon!==name)skills.dataset.weapon=name

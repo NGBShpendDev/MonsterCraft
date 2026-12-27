@@ -46,9 +46,9 @@ export function createWatch(G,{hud,nav,pings,pic,glyph,esc,plan}){
   function bindings(pad){
     if(firstTile===skills.firstElementChild&&pad===usingPad)return
     firstTile=skills.firstElementChild;usingPad=pad
-    const labels=pad?['RT','Y','↑','→','↓','Z']:['Click','1','2','3','4','Z']
+    const labels=pad?['R2','R1×','R1○','R1□','R1△','R1 L1']:['Click','1','2','3','4','Z']
     skills.querySelectorAll('.sk kbd').forEach((cap,i)=>put(cap,labels[i]||String(i)))
-    if(!G.player.mount&&firstTile)put(firstTile.querySelector('kbd'),pad?'RS':'G')
+    if(firstTile)put(firstTile.querySelector('kbd'),G.player.mount?(pad?'R1↑':'U'):(pad?'△':'G'))
   }
   function loot(id,n){
     const recent=record.findIndex(x=>x.id===id)
@@ -85,7 +85,7 @@ export function createWatch(G,{hud,nav,pings,pic,glyph,esc,plan}){
     const b=belt(s),stats=G.stats
     const gain=(amount,key,limit)=>Math.max(0,ceil(min(limit,stats[key]+amount))-ceil(stats[key]))
     const supplies=[['R',b.potion],['V',b.food],...(s.hand==='bow'?[['X',b.ammo]]:[])].map(([k,id])=>{
-      if(!id)return line(keycap(k),({V:'Food',R:'Potion',X:'Arrows'})[k],'Empty')
+      if(!id)return line(keycap(G.input.pad?({R:"↑",V:"↓",X:"L1"})[k]:k),({V:'Food',R:'Potion',X:'Arrows'})[k],'Empty')
       const item=items[id],back=spare(s,item.kind,id)
       const detail= k==='X'?(item.power?'+'+item.power+' damage':'Standard'):
         k==='V'&&stats.hunger>95&&!(item.mana&&stats.mana<stats.maxMana)?'Not hungry':
@@ -95,7 +95,7 @@ export function createWatch(G,{hud,nav,pings,pic,glyph,esc,plan}){
           item.mana?'+'+gain(item.mana,'mana',stats.maxMana)+' mana':'',
           item.stamina?'+'+gain(item.stamina,'stamina',stats.maxStamina)+' stamina':'',item.cure?'Cures ailments':''
         ].filter(Boolean).join(' · ')
-      return line(keycap(k),esc(item.name)+' × '+G.count(id),back?'Backup · Out of '+esc(items[back].name):detail)
+      return line(keycap(G.input.pad?({R:"↑",V:"↓",X:"L1"})[k]:k),esc(item.name)+' × '+G.count(id),back?'Backup · Out of '+esc(items[back].name):detail)
     }).join('')
     const finds=record.map(({id,n})=>line(pic(id),esc(items[id]?.name||id)+' +'+n,G.count(id)+' held')).join('')
     const html=pane(mounted?'paw':st.icon,esc(mounted?mounted.q.name:skills.dataset.weapon||st.name),moves)+

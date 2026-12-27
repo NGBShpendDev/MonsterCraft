@@ -80,7 +80,7 @@ async function boot(){
   step(6,'Raising the land');const [s]=await Promise.all([loadSurfaces(),loadWorld()])
   step(24,'Growing the swamp');[G.terrain,G.water,G.flora]=await Promise.all([createTerrain(G.gfx,s),createWater(G.gfx),createFlora(G.gfx,s)]);G.flora.near=treesNear
   step(48,'Opening the market');G.town=await createTown(G,s);G.overlay.userData.lit=G.scene;G.fx=effects(G.overlay)
-  step(60,'Waking the ape');G.input=createInput(document.querySelector('#view'));createUI(G);createNet(G)
+  step(60,'Waking the ape');G.input=createInput(document.querySelector('#view'));createUI(G);createNet(G);G.input.connect(G)
   G.hero=await createHero(load,lookOf(G.save));G.scene.add(G.hero.root);createPlayer(G);G.player.reset(start.x,start.z,start.yaw)
   // a soft halo sprite for sparks and spells
   const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.25,'#fff8');r.addColorStop(1,'#0000');g.fillStyle=r;g.fillRect(0,0,64,64);const halo=new T.CanvasTexture(c)
@@ -135,9 +135,9 @@ function autoPause(){
 addEventListener('blur',autoPause)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)autoPause()})
 G.tick=dt=>{
-  if(G.net.reconnecting){G.input.end();return}
   G.input.poll(dt);const I=G.input
-  if(!G.playing){G.t+=dt;I.end();return}
+  if(G.net.reconnecting){I.end();return}
+  if(!G.playing){G.ui.preview?.(dt);G.t+=dt;I.end();return}
   G.ui.tick(dt,I)
   if(paused()){
     G.player.guarding=false
@@ -162,7 +162,7 @@ G.draw=dt=>{
   if(!G.playing&&!G.hold){orbit+=dt*.012;const r=74;c.position.set(Math.sin(orbit)*r,21,Math.cos(orbit)*r);c.lookAt(Math.sin(orbit+2.6)*30,7,Math.cos(orbit+2.6)*30);G.hero.root.visible=false}
   const shot=G.field?.shot
   if(shot)G.field.frame()
-  const clock=shot?.clock>=0?shot.clock:G.world?.clock??.665;G.gfx.weather(clock,min(1,(G.rain||0)*1.15+.06),G.gloom||0,G.t,G.ambience?.flash()||0)
+  const clock=shot?.clock>=0?shot.clock:G.world?.clock??.665;G.gfx.weather(clock,min(1,(G.rain||0)*1.15+.06),G.gloom||0,G.t,G.ambience?.flash()||0,G.world?.day||1)
   if(G.rooms?.active){G.folk.update(dt,c);G.rooms.draw(dt);return}
   G.rooms?.outside();G.terrain.update(c.position);G.water.update(c.position,G.rain||0);G.flora.update(c.position,[G.p,...[...G.net.peers.values()].map(p=>p.pos)],.5,G.player.mount?.t.fly?G.hero.root.position:null);c.updateMatrixWorld();const at=G.playing?G.p:c.position;G.town.update(dt,c,at,G.gfx.state.night||0)
   if(G.folk){const keep=G.p;if(!G.playing)G.p=c.position;G.folk.update(dt,c);G.p=keep}G.ambience?.tick(dt,G.t);G.gfx.render(dt,at,{underwater:c.position.y<-.05,exposure:shot?2**shot.exposure:1})}
@@ -178,5 +178,18 @@ boot().then(async()=>{
     }
   }
   G.ui.ready()}else G.ui.title();G.draw(.1);window.ready=true;if(q.has('hold'))return
-  let l=performance.now();(function f(n){requestAnimationFrame(f);const ms=n-l,dt=min(.05,max(.001,ms/1000));l=n;G.tick(dt);G.draw(dt);if(G.save.settings.pace!==false&&!document.hidden)G.gfx.pace(ms)})(l)
+  // Reuse the last world frame beneath paused solo menus. Keep the UI,
+  // character turntable, map and input live, and redraw on a resize.
+  let l=performance.now(),frozen=false,lastQuality
+  addEventListener('resize',()=>{frozen=false})
+  document.addEventListener('visibilitychange',()=>{frozen=false})
+  ;(function frame(n){
+    requestAnimationFrame(frame)
+    const ms=n-l,dt=min(.05,max(.001,ms/1000))
+    l=n;G.tick(dt)
+    const still=paused()&&!G.field?.shot&&!G.vault?.active&&!G.siege?.active
+    if(!still||!frozen||lastQuality!==G.save.settings.quality)G.draw(dt)
+    frozen=still;lastQuality=G.save.settings.quality
+    if(!still&&G.save.settings.pace!==false&&!document.hidden)G.gfx.pace(ms)
+  })(l)
 }).catch(e=>{console.error(e.stack);step(100,'Something went wrong: '+e.message);window.ready='error'})

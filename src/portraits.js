@@ -54,20 +54,21 @@ export function createPortraits(G){
         failedCanvas=canvas
         if(canvas.isConnected){
           canvas.hidden=true
-          canvas.parentNode.querySelector('.turn-label').textContent='Preview unavailable'
+          canvas.parentNode.querySelector('.turn-label,.origin-caption').textContent='Preview unavailable'
         }
         loading=null
       })
       return
     }
     elapsed+=dt
-    if(canvas===lastCanvas&&elapsed<1/24)return
-    const q=Math.min(2,window.devicePixelRatio||1)
+    const intro=!!canvas.closest(".origin-stage")
+    if(canvas===lastCanvas&&elapsed<(intro?1/18:1/24))return
+    const q=Math.min(2,Math.max(intro?1.25:1,window.devicePixelRatio||1))
     const w=Math.round(canvas.clientWidth*q),h=Math.round(canvas.clientHeight*q)
     if(w<8||h<8)return
     if(!R)setup()
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-    if(canvas!==lastCanvas){
+    if(canvas!==lastCanvas||hunter.chosen!==(look.meebit||0)){
       hunter.equip(look)
       if(!lastCanvas)hunter.update(.6,age,{})
       lastCanvas=canvas
