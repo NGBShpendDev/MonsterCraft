@@ -270,3 +270,15 @@
  #ui:not(.calm) #hud #flight .saddle-panel i i{transition:transform .2s}
  #ui:not(.calm) #menu .call-banner .glyph{animation:moon-lift .25s ease-out}
 }
+
+/* Keep all ten desktop tabs visible and mounted alerts clear of the target bar. */
+@media(min-width:960px){
+ #menu .folio nav button[data-do=page]{padding-inline:6px;gap:5px}
+}
+@media(max-width:1380px){
+ #menu .folio nav button[data-do=page] kbd{display:none}
+}
+#ui:has(#flight:not([hidden])):has(#menu[hidden]) #hud:has(#boss.on) ~ #toast{top:154px;max-width:42vw}
+@media(max-height:620px){
+ #ui:has(#flight:not([hidden])):has(#menu[hidden]) #hud:has(#boss.on) ~ #toast{top:auto;bottom:25%}
+}

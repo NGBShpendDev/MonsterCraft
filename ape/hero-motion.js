@@ -161,7 +161,7 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
   let mx=0,mz=1,wasFlying=false,lead=1,landing=1,impact=0,lastVertical=0
   let reach=0,stroke=0,defense=0
   const axis=new Vector3(), pivot=new Vector3()
-  let lastCast=0, lastBolt=-10, arc=0, previousSpell, interrupted
+  let lastCast=0, lastBolt=-10, boltIndex=0, previousSpell, interrupted
   let catchAge=1,catchX=0,catchZ=0
 
   // In model space the thigh and shin start 0.046 and -0.108 radians
@@ -247,11 +247,11 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
       interrupted=lastCast>0 ? previousSpell : null
       if(interrupted)castingMotion.capture()
       if(state.spell===1){
-        arc=t-lastBolt<.88 ? (arc+1)%3 : 0
+        boltIndex=t-lastBolt<.88 ? (boltIndex+1)%3 : 0
         lastBolt=t
       }
     }
-    spell.combo=state.spell===1 ? [0,.62,-.58][arc]*spell.follow : 0
+    spell.combo=state.spell===1 ? [0,.62,-.58][boltIndex]*spell.follow : 0
     if(interrupted&&age<releaseTime){
       const mix=smoothstep(age,0,releaseTime)
       for(const key in spell)spell[key]=lerp(interrupted[key],spell[key],mix)
