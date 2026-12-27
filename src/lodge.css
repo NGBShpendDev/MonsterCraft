@@ -1,0 +1,160 @@
+/* The watchtower pass, shared by the hunt board and the castle roster. */
+#menu .lodge{--pad:clamp(12px,1.32vw,22px);--brass:#f7c783;--muted:#b7cdc3;display:grid;grid-template-columns:clamp(246px,23vw,325px) minmax(0,1fr) clamp(265px,24vw,355px);height:100%;flex:1;min-height:0;min-width:0;color:#f5f1df;font:500 14px/1.44 inter;font-variant-numeric:tabular-nums;background:#0a1e1d;isolation:isolate}
+#menu .lodge :is(h2,h3,h4,p,nav){margin:0}
+#menu .lodge :is(h2,h3,h4,b,span){overflow-wrap:anywhere}
+#menu .lodge h2{font:700 clamp(21px,1.9vw,29px)/1.22 cinzel;color:#fff4d7}
+#menu .lodge h3{font:700 20px/1.22 cinzel;color:#fff0cb}
+#menu .lodge h4{display:flex;justify-content:space-between;align-items:baseline;margin:8px 0 0;color:var(--brass);font:700 11px/1.5 inter;letter-spacing:1.2px;text-transform:uppercase}
+#menu .lodge h4 span{color:var(--muted);font:500 12px/1.5 inter;letter-spacing:0;text-transform:none}
+#menu .lodge p{font:500 13px/1.5 inter;color:#cfdbd1}
+#menu .lodge small{display:block;color:var(--muted);font:500 12px/1.43 inter;letter-spacing:0}
+#menu .lodge :is(button,input,select),#menu .town .keep-entry{min-width:0;min-height:35px;border-radius:3px;border:1px solid #9bbfaa3d;background:#142e2cdb;padding:7px 10px;color:#ecebd7;font:600 13px/1.3 inter;white-space:normal}
+#menu .lodge button,#menu .town .keep-entry{display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:color .16s,background .16s,border-color .16s}
+#menu .lodge .glyph,#menu .town .keep-entry .glyph{width:18px;height:18px;flex:none}
+#menu .lodge input,#menu .lodge select{color-scheme:dark;background:#081c1a;appearance:auto}
+#menu .lodge button[aria-pressed=true]{border-color:#dcaa5d99;color:#ffda92;background:linear-gradient(118deg,#76532d66,#3f39296b);box-shadow:inset 0 -2px #daaa61}
+#menu .lodge button.lodge-gold{background:linear-gradient(105deg,#ffda92,#e4a958);color:#251f11;border-color:#ffdf9f;font-weight:750;min-height:41px;box-shadow:inset 0 0 0 2px #74370624}
+#menu .lodge button:disabled{opacity:.6}
+#menu .lodge button:enabled:hover,#menu .town .keep-entry:hover{color:#ffdf9e;background:#2d433a;border-color:#efc577}
+#menu .lodge button.lodge-gold:enabled:hover{background:#ffe1a7;color:#2c1d0a}
+#menu .lodge :focus-visible{outline:2px solid #ffe29c;outline-offset:-2px}
+#menu .lodge [hidden]{display:none!important}
+#menu .lodge :is(.lodge-left,.lodge-right,.lodge-centre){display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0;padding:var(--pad);overflow:auto;scrollbar-width:thin;scrollbar-color:#68897a #0b201e;scrollbar-gutter:auto;background:linear-gradient(145deg,#13312d,#0a1d1b 60%)}
+#menu .lodge :is(.lodge-left,.lodge-right)>*{flex:none}
+#menu .lodge .lodge-left{border-right:1px solid #d4b6774d}
+#menu .lodge .lodge-right{border-left:1px solid #d4b6774d}
+#menu .lodge .quarry-list{gap:0;padding:0;scroll-padding-top:158px}
+#menu .lodge .lodge-head{display:grid;gap:6px}
+#menu .lodge .lodge-head small,#menu .lodge .lodge-title small{display:flex;align-items:center;gap:8px;color:var(--brass);font:700 11px/1.3 inter;text-transform:uppercase;letter-spacing:1.5px}
+#menu .lodge .quarry-head{top:0;background:linear-gradient(130deg,#16332e,#0e2422);padding:var(--pad) var(--pad) 11px;border-bottom:1px solid #accfbb26}
+#menu .lodge .folio-find{margin:3px 0 0;width:100%;min-width:0;padding:0 9px}
+#menu .lodge .folio-find input{padding:0;flex:1;width:40px;background:none;border:0;font-size:12px}
+#menu .lodge-filters,#menu .lodge-tabs,#menu .keep-buttons,#menu .crew-lookup,#menu .keep-drills,#menu .keep-pager{display:flex;gap:5px;align-items:center}
+#menu .lodge :is(.lodge-filters,.lodge-tabs,.keep-drills,.keep-roles,.crew-lookup)>:is(button,select){padding:5px;flex:1 1 auto;font-size:12px;min-height:32px}
+#menu .lodge .lodge-filters select{width:64px;max-width:30%;font-weight:600}
+#menu .lodge-roll{display:grid;gap:3px;padding:9px}
+#menu .lodge .quarry{padding:7px 9px;background:transparent;border-color:transparent;text-align:left;display:flex;justify-content:flex-start;gap:11px;min-height:53px}
+#menu .lodge .quarry[aria-pressed=true]{box-shadow:inset 3px 0 #ecb764}
+#menu .lodge .quarry b{font-size:14px}
+#menu .lodge .quarry>.glyph:first-child,#menu .lodge .quarry .pic{width:40px;height:40px;flex:none;background-color:#0a1819;border:1px solid #a1c9b83d}
+#menu .lodge .quarry span{gap:2px}
+#menu .lodge .lodge-centre{position:relative;isolation:isolate;align-items:stretch;text-align:center;background:linear-gradient(#031616a6,#00191924 32%,#02151700 45%,#051919d9 74%,#061716 97%),url(lodge-pass.svg) center/100% 100% no-repeat,#0a211f;gap:8px}
+#menu .lodge-title{position:relative;padding:9px 30px 0;flex:none;text-shadow:0 2px 9px #030e0a}
+#menu .lodge .lodge-title small{justify-content:center;letter-spacing:1.9px}
+#menu .lodge .lodge-title h2{font-size:clamp(24px,2.42vw,40px);margin:7px 0 2px}
+#menu .lodge .lodge-title p{font-size:14px;color:#f6edcf}
+#menu .lodge-title [data-do=huntStar]{position:absolute;top:3px;right:0;border-radius:50%;padding:8px}
+#menu .lodge-title [aria-pressed=true] .glyph,.lodge-filters [aria-pressed=true] .glyph{fill:currentColor}
+#menu .lodge .specimen{flex:1 0 170px;margin-inline:calc(0px - var(--pad));overflow:clip;isolation:isolate}
+#menu .lodge .specimen canvas{filter:drop-shadow(0 15px 9px #02100cd9)}
+#menu .lodge .study-zoom{position:absolute;display:flex;align-items:center;gap:8px;z-index:2;inset:auto var(--pad) 2px auto;height:30px;font:600 11px inter;color:#e4ead6;padding:2px 9px;background:#0a1d1bc9;border-radius:3px}
+#menu .lodge .study-zoom input{width:78px;accent-color:#f3c583;padding:0;margin:0;cursor:ew-resize;min-height:26px}
+#menu .lodge-stage{display:grid;gap:12px;flex:none}
+#menu .lodge-pose{display:flex;align-items:center;justify-content:center;gap:5px}
+#menu .lodge-pose button{min-height:32px;padding:6px 13px;font-size:12px}
+#menu .lodge-stats{display:grid;grid-template-columns:repeat(3,1fr);border-block:1px solid #eacc8a3d;padding:11px 0}
+#menu .lodge-stats>div+div{border-left:1px solid #f5d38c33}
+#menu .lodge-stats b{display:flex;align-items:center;justify-content:center;gap:6px;color:#ffdd9f;margin-top:3px}
+#menu .lodge .hunt-actions{display:flex;gap:7px}
+#menu .lodge .hunt-actions button:first-child{flex:1.55}
+#menu .lodge-tabs{border-bottom:1px solid #cedcab38;padding-bottom:11px}
+#menu .lodge-copy,#menu .lodge-route,#menu .keep-posts,#menu .keep-team,#menu .keep-goods{display:grid;gap:8px}
+#menu .lodge-route{gap:4px}
+#menu .lodge-route h4{margin:0}
+#menu .lodge-route button{justify-content:flex-start;min-height:27px;padding:4px 8px}
+#menu .lodge-weak,#menu .lodge-drop,#menu .lodge .lodge-recipe,#menu .keep-goods>span{display:flex;align-items:center;gap:9px;text-align:left}
+#menu .lodge-weak{background:linear-gradient(100deg,#5fae9c30,#7bdbcb04);padding:10px;border-left:2px solid #7de4cc;font-weight:700;color:#8ce7d1}
+#menu .lodge-weak .glyph{width:26px;height:26px}
+#menu .lodge-bar{display:grid;grid-template-columns:1fr auto;gap:3px;color:#d4e4da;font-size:13px}
+#menu .lodge-bar .thread-meter{grid-column:1/-1}
+#menu .lodge-copy details{border-bottom:1px solid #90bfb630;padding-bottom:6px;font-size:13px}
+#menu .lodge-copy summary{cursor:pointer}
+#menu .lodge-copy summary::marker{color:#c1884c}
+#menu .lodge-copy details b{float:right;font-weight:500;color:#c8dbcf}
+#menu .lodge-copy details small{padding:5px 12px}
+#menu .lodge-copy .pic,#menu .keep-goods .pic{width:34px;height:34px;flex:none}
+#menu .lodge-copy :is(.lodge-drop,.lodge-recipe) span{flex:1}
+#menu .lodge .lodge-recipe .glyph,#menu .lodge-drop b{color:var(--brass)}
+#menu .lodge .seal-path{width:100%;margin-top:auto;padding-top:6px}
+#menu .seal-path>div{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin:6px 0}
+#menu .lodge .seal-path button{aspect-ratio:1;padding:0;min-height:0;background-color:#061d1d}
+#menu .lodge .seal-path .pic{width:90%;aspect-ratio:1;height:auto}
+#menu .lodge .seal-path button[aria-pressed=false] .pic{filter:saturate(.3);opacity:.68}
+#menu .lodge .sealed{width:min(95%,420px);padding:26px;background:#071a19db;border:1px solid #d7b06d66;gap:18px}
+#menu .town .keep-entry{width:100%;padding:12px;margin-bottom:12px;justify-content:flex-start;text-align:left;background:linear-gradient(105deg,#2e5141,#142d2c);border:1px solid #e5b4747a;color:#ffda94;font:700 15px inter}
+#menu .town .keep-entry span{flex:1}
+#menu .town .keep-entry small{display:block;color:#c8dfd4;font:500 12px inter;margin-top:3px}
+#menu .lodge .keep-team button{padding:5px 9px;justify-content:flex-start;text-align:left;gap:10px;border-left:2px solid var(--job)}
+#menu .keep-team span{flex:1}
+#menu .keep-team .glyph,#menu .keep-roles .glyph{color:var(--job)}
+#menu .keep-book .mug{display:block;width:44px;height:44px;background-size:contain;background-repeat:no-repeat;background-position:center;flex:none}
+#menu .keep-faces{display:grid;gap:5px;grid-template-columns:repeat(4,minmax(0,1fr))}
+#menu .keep-faces button{display:flex;flex-direction:column;gap:2px;padding:2px 0;min-height:55px}
+#menu .keep-faces .mug{width:100%;height:38px}
+#menu .keep-faces small{font-size:11px}
+#menu .keep-pager{justify-content:space-between}
+#menu .keep-pager button{font-size:18px;padding:4px 15px}
+#menu .keep-book .lodge-centre>*:not(.specimen){flex:none}
+#menu .keep-book .specimen{flex-basis:140px}
+#menu .keep-name{display:flex;align-items:center;gap:10px}
+#menu .keep-name input,#menu .crew-lookup input{flex:1;width:70px}
+#menu .keep-roles{display:grid;gap:5px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#menu .keep-buttons button{flex:1;min-height:41px}
+#menu .keep-state{min-height:16px}
+#menu .keep-goods>span{font-size:13px}
+#hud #track .hunt-watch,#hud #track .crew-watch{display:grid;gap:2px;border-right:2px solid #edb572;background:linear-gradient(90deg,#05121122,#0a1816ed);padding:8px 11px;color:#ffda97}
+#hud #track .crew-watch{border-color:#7dd8b6;color:#a7ebd1}
+#hud #track :is(.hunt-watch,.crew-watch) small{color:#f0ebd9}
+#hud #track :is(.hunt-watch,.crew-watch)~.tipbox{display:none}
+@keyframes pass-rise{from{opacity:.35;transform:translateY(7px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){
+ #ui:not(.calm) #menu .lodge:not(.low-motion) :is(.lodge-title,.lodge-copy,.sealed,.keep-roles){animation:pass-rise .22s ease-out both}
+}
+@media(max-width:1110px){
+ #menu .lodge{grid-template-columns:223px minmax(0,1fr) 243px;--pad:12px;font-size:13px}
+ #menu .lodge .quarry{padding:5px;gap:7px}
+ #menu .lodge .quarry b{font-size:13px}
+ #menu .lodge .quarry .pic{width:32px;height:32px}
+ #menu .lodge .lodge-filters button,#menu .lodge .lodge-filters select{padding:3px;font-size:11px}
+ #menu .lodge .hunt-actions button,#menu .lodge-pose button{padding:5px}
+ #menu .lodge .keep-roles .glyph{display:none}
+ #menu .lodge .lodge-title h2{font-size:22px}
+ #menu .lodge .lodge-title small{font-size:10px;letter-spacing:1px}
+}
+@media(max-height:800px){
+ #menu .lodge{--pad:12px}
+ #menu .lodge-stage{gap:8px}
+ #menu .lodge .lodge-centre{gap:5px}
+ #menu .lodge .lodge-title{padding-top:2px}
+ #menu .lodge .lodge-title h2{margin-top:4px}
+ #menu .lodge .quarry{min-height:44px;padding-block:5px}
+ #menu .lodge .quarry .pic{width:32px;height:32px}
+ #menu .lodge-stats{padding:7px 0}
+ #menu .lodge .specimen{flex-basis:135px}
+}
+@media(max-width:895px){
+ #menu:is(.p-town,.p-hunts) .frame main:has(.lodge){display:block;overflow:auto}
+ #menu .lodge{height:auto;grid-template-columns:minmax(203px,33%) minmax(0,1fr);grid-template-rows:clamp(495px,78vh,750px) auto}
+ #menu .lodge :is(.lodge-left,.lodge-right,.lodge-centre){width:100%}
+ #menu .lodge :is(.lodge-left,.lodge-centre){height:100%}
+ #menu .lodge .lodge-right{grid-column:1/-1;border-top:1px solid #dec07554;overflow:visible}
+ #menu .lodge .seal-path>div{max-width:400px}
+ #menu .lodge .keep-roles .glyph{display:inline}
+}
+@media(max-width:615px){
+ #menu .lodge{display:flex;flex-direction:column}
+ #menu .lodge .lodge-left{height:clamp(235px,32vh,310px);flex:none;border-right:0}
+ #menu .lodge .quarry-head{padding:8px;gap:4px}
+ #menu .lodge .quarry-head small{display:none}
+ #menu .lodge .quarry-head h2{font-size:18px}
+ #menu .lodge .quarry-list{scroll-padding-top:112px}
+ #menu .lodge .lodge-centre{height:max(520px,67vh);flex:none}
+ #menu .lodge .lodge-right{flex:none}
+ #menu .lodge .lodge-title h2{font-size:20px}
+ #menu .lodge .keep-roles .glyph{display:none}
+ #menu .lodge .lodge-stats b{font-size:12px}
+ #menu .lodge .hunt-actions .glyph{display:none}
+}
+#menu .lodge .lodge-bar.health i{background:#70d7b3}
+#menu .lodge .quarry[data-claimed=true] small{color:#a3dfbf}
+#menu .lodge-route+nav{position:sticky;top:0;padding-top:8px;z-index:1;background:#0d2522}

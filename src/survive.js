@@ -2,6 +2,7 @@
 // jobs, chests, weather and the turn of the days.
 import {belt,equipmentStats,potionIssue,healAmount} from './loadout.js'
 import * as T from 'three'
+import {advance,eligible} from './hunt-route.js'
 import {items,gear,weapons,tools,recipes,loot,pieces,boards,jobsFor,price,sets,slots,isFood,ammo,schoolOf,vests} from './items.js'
 import {plantsNear,pick_,trees,wood} from './flora.js'
 import {height,removeSolid,normalAt} from './world.js'
@@ -101,13 +102,13 @@ export function createSurvival(G){
     s.jobs.splice(i,1);G.persist()
   }
   G.turnIn=(id,town)=>{const s=save(),i=s.jobs.findIndex(j=>j.id===id&&j.done&&j.town===town);if(i<0||s.done.includes(id))return;const j=s.jobs[i];s.jobs.splice(i,1);s.done.push(j.id);if(s.done.length>60)s.done.shift();G.coins(j.coins);G.xp(j.xp);sound('promotion')}
-  G.hunt=id=>{save().hunt=save().hunt===id?null:id;sound('take');G.persist()}
+  G.hunt=id=>{if(id&&!eligible(save(),id))return;save().huntNext=[];save().hunt=save().hunt===id?null:id;sound('take');G.persist()}
   G.huntSpot=()=>{const b=boards.find(b=>b.id===save().hunt);if(!b)return null;return b.spot==='temple'?{x:temple.x,z:temple.z+30,b}:{...dens.find(d=>d.id===b.spot),b}}
   // ---- monsters report in
   G.event=(kind,m,a)=>{
     if(kind==='death'){const s=save(),near=hypot(m.pos.x-p.x,m.pos.z-p.z)<70||a===G.net.pid;if(G.net.auth)G.net.send('ev',{k:'death',m:m.id,by:a});if(!near)return
       const xp=round(m.s.xp*(1+.2*((m.lvl||1)-1))*(m.tint?1.5:1));G.xp(xp,'hunter');G.growth.study(m.kind,'k');G.pets.onKill(m,xp);if(K('blood'))G.bloodUp=G.t+10;G.stat('kills');progress('kill',m.kind);
-      if(m.boss){G.hud.slain(m.s);if(!s.trophies.includes(m.kind)){s.trophies.push(m.kind)}const b=boards.find(b=>b.id===m.kind);if(b&&(s.hunt===m.kind||!s.seals[m.kind])){G.coins(b.coins);s.seals[m.kind]=1;if(s.hunt===m.kind)s.hunt=null}m.carves=K('apex')?6:4;G.persist();if(s.trophies.length===8)setTimeout(()=>G.hud.banner('The eighth seal breaks','Something wakes in the Sealed Temple'),7000);if(m.kind==='sovereign')setTimeout(()=>G.hud.ending(),6500)}
+      if(m.boss){G.hud.slain(m.s);if(!s.trophies.includes(m.kind)){s.trophies.push(m.kind)}const b=boards.find(b=>b.id===m.kind);if(b&&(s.hunt===m.kind||!s.seals[m.kind])){G.coins(b.coins);s.seals[m.kind]=1;advance(s,m.kind)}m.carves=K('apex')?6:4;G.persist();if(s.trophies.length===8)setTimeout(()=>G.hud.banner('The eighth seal breaks','Something wakes in the Sealed Temple'),7000);if(m.kind==='sovereign')setTimeout(()=>G.hud.ending(),6500)}
       else m.carves=1}
     else{if(G.net.auth)G.net.send('ev',{k:kind,m:m.id,p:a});if(kind==='rage'){G.hud.banner(m.s.name+' is enraged','',1);fieldSound('roar',0,.8)}if(kind==='limp')G.hud.toast(m.s.name+' is limping back to its den');if(kind==='break'){G.hud.banner('Part broken',m.s.name+' · '+a);fieldSound('fracture');G.spellFx.impacts.burst('shatter',V(m.pos.x,m.pos.y+m.h*.5,m.pos.z),4,true);if(hypot(m.pos.x-p.x,m.pos.z-p.z)<60)drop(m,1)}if(kind==='topple')G.hud.toast(m.s.name+' is down. Strike now!')}}
   function drop(m,rolls=1){const s=m.s,got={},table=m.boss?loot.boss:loot[s.loot]||loot.gator,extra=K('knife')+(G.growth.tier(m.kind)>2?1:0);for(const [i,c,a,b] of table)if(random()<c){got[i]=(got[i]||0)+a+floor(random()*(b-a+1))+(random()<extra*.5?1:0)}for(const [i,n] of Object.entries(got))G.give(i,n,true)}

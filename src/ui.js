@@ -199,7 +199,7 @@ export function createUI(G){
     const previous=polish.before()
     menu.className='p-'+pg
     menu.innerHTML=`<div class="frame">${menuHeader(tabs,pg==='journal'||pg==='river'?'map':pg==='kits'?'bag':pg,G,glyph)}<main>${P[pg]()}</main></div>`
-    if(pg==='craft')bench.mount();else if(pg==='beasts')pages.den.mount(menu);else folio.mount(pg)
+    if(pg==='craft')bench.mount();else if(pg==='beasts')pages.den.mount(menu);else if(pg==='town'&&sel.keep)pages.guard.mount(menu);else folio.mount(pg)
     menu.querySelectorAll(scrollers).forEach((e,i)=>{
       const at=offsets.get(e.dataset.scroll||i)
       if(at){e.scrollTop=at[0];e.scrollLeft=at[1]}
@@ -226,6 +226,7 @@ export function createUI(G){
     }
     if(!menu.contains(document.activeElement))menu.focus({preventScroll:true})
   }
+  U.townChanged=()=>{if(U.page==='town'&&sel.keep&&!/^crew/.test(document.activeElement?.id||''))draw()}
   U.draw=draw
   // ---- map
   const mapImg=new Image();mapImg.src='data/map.webp';mapImg.onload=()=>U.page==='map'&&paintMap()
@@ -253,6 +254,8 @@ export function createUI(G){
   const D={
     ...fieldTools.acts,...folio.acts,
     bcat(v){arg=v},bpick(v){G.build.choose(+v);U.close()},
+    lodgeCraft(id){showRecipe(gear[id]?'armour':weapons[id]?(weapons[id].school==='bow'?'bows':'arms'):id==='arrow'?'bows':'basics',id)},
+    lodgeGuide(k){sel={btab:'guide',kind_:k};U.open('beasts',k)},
     keeperRecipe(id){showRecipe('basics',id)},
     ...bench.acts,
     pin(v,b){pinRecipe(G,v,+b.dataset.batches||targetCount(G.save,v));slow=0},
@@ -356,7 +359,7 @@ export function createUI(G){
     for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.t+=dt;if(f.t>1){f.e.remove();floats.splice(i,1);continue}const s=w2s(f.at);if(!s){f.e.style.opacity=0;continue}f.e.style.opacity=min(1,(1-f.t)*3);f.e.style.transform=`translate(${s[0]+f.dx*f.t}px,${s[1]-60*Math.sqrt(f.t)}px) scale(${1.35-.35*min(1,f.t*7)})`}
     if(!G.playing)return
     if(U.modal&&I.pad&&I.hit('menu')){U.close();return}
-    if(U.page){if(U.page==='bag')pack.tick(dt);if(U.page==='craft')bench.tick(dt);const c=menu.querySelector('canvas[data-live]');if(c)pages.art.tick(dt,c);}
+    if(U.page){if(U.page==='town'&&sel.keep)pages.guard.tick(menu);if(U.page==='bag')pack.tick(dt);if(U.page==='craft')bench.tick(dt);const c=menu.querySelector('canvas[data-live]');if(c)pages.art.tick(dt,c);}
     if(!U.modal&&!G.player.dead&&box.hidden){for(const [k,,,] of tabs)if(I.hit(k==='settings'?'menu':k==='bag'?'bag':k)){if(k==='settings'&&G.build.active){G.build.toggle(false);break}const kind=k==='beasts'&&G.pets.focusGuide();sel=kind?{btab:'guide',kind_:kind}:{};U.open(k);break}
       if(I.hit('help'))U.open('help');if(G.net.online&&I.hit('chat')){box.hidden=false;I.free();I.clear();setTimeout(()=>box.focus())}if(G.net.online&&I.hit('ping')){const x=G.p.x+G.aim.x*18,z=G.p.z+G.aim.z*18;H.ping(x,z,'');G.net.send('ping',{x,z})}}
     // vitals
