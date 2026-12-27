@@ -1,0 +1,219 @@
+
+/* Stable and field research share the Pack's colours and real character renderer. */
+#menu.p-beasts .frame main{padding:0;overflow:hidden;min-width:0}
+#menu .beast-book{--pad:clamp(12px,1.4vw,22px);height:100%;min-height:0;display:flex;flex-direction:column;flex:1;min-width:0;isolation:isolate;color:#f4f0db;font:500 14px/1.45 inter;font-variant-numeric:tabular-nums;background:#0b201f}
+#menu .beast-book :is(h2,h4,p,ol){margin:0}
+#menu .beast-book small{display:block;font:500 12px/1.45 inter;letter-spacing:0;color:#b9cfc5}
+#menu .beast-book button,#menu .beast-book select{min-width:0;min-height:34px;padding:7px 11px;border-radius:3px;border:1px solid #9bbfaa3d;background:#15302cc9;display:inline-flex;align-items:center;justify-content:center;gap:7px;color:#e8ebda;font:600 13px/1.3 inter;white-space:normal;transition:background .14s,border-color .14s,color .14s}
+#menu .beast-book select{color-scheme:dark;background:#0c201e;appearance:auto}
+#menu .beast-book [hidden]{display:none!important}
+#menu .beast-book button[aria-pressed=true]{box-shadow:inset 0 -2px #e1b765;border-color:#d7b46575;color:#ffd488;background:#c9ac551c}
+#menu .beast-book button:enabled:hover{background:#39605294;border-color:#98cabc}
+#menu .beast-book :is(button,select,input):focus-visible{outline:2px solid var(--jade);outline-offset:-2px}
+#menu .beast-book button.den-primary{color:#201a0c;background:linear-gradient(116deg,#ffe3a1,#dca955);border-color:#e2c382}
+#menu .beast-book .den-primary:enabled:hover{background:linear-gradient(120deg,#fff2bf,#eac06e)}
+#menu .beast-book .glyph{height:17px;width:17px;flex:none}
+#menu .beast-book .gain{color:#89e0bb}
+#menu .beast-book .short{color:#ffab81}
+#menu .den-top,#menu .den-top nav{display:flex;align-items:center;gap:5px}
+#menu .den-top{padding:9px var(--pad);border-bottom:1px solid var(--edge);background:#08191890;gap:13px;flex:none}
+#menu .den-top nav:first-child{margin-right:auto}
+#menu .den-top button{background:none;border-color:transparent;padding-inline:14px}
+#menu .den-top button small{display:inline;color:inherit}
+#menu .den-top>span,#menu .beast-book h4,#menu .den-stage .den-title small,#menu .den-start .nobeasts>small{color:var(--gold);text-transform:uppercase;font:700 11px/1.5 inter;letter-spacing:1.35px}
+.den-grid{display:grid;min-height:0;min-width:0;flex:1;grid-template-columns:clamp(234px,22%,330px) minmax(0,1fr) clamp(344px,31%,465px)}
+.den-book,.den-notes,.den-stage{display:flex;flex-direction:column;min-width:0;min-height:0}
+.den-book{border-right:1px solid var(--edge);background:linear-gradient(170deg,#182f2a,#071918);padding-top:var(--pad);gap:12px}
+#menu .beast-book h2{color:#f6e5be;font:600 clamp(18px,1.6vw,23px)/1.25 cinzel}
+#menu .den-book h2{display:flex;gap:9px;align-items:center;margin-inline:var(--pad)}
+#menu .den-book h2 .glyph{color:var(--gold);height:23px;width:23px}
+#menu .beast-book .den-find{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin:0 12px}
+#menu .den-find .folio-find{grid-column:1/-1;width:100%;padding:0 8px;gap:6px}
+#menu .den-find input{font-size:12px;min-width:0}
+#menu .den-find select{font-size:12px;padding:6px}
+#menu .den-find small{text-align:right;font-size:11px}
+.den-list,.den-notes,.den-stage{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#ae9158 #0211114d}
+.den-list{padding:0 6px 15px 10px;min-height:0;flex:1}
+#menu .beast-book button.den-row{display:flex;position:relative;width:100%;text-align:left;padding:8px;gap:11px;background:linear-gradient(90deg,#79958212,#12534508);border-color:#97cdb122;margin-bottom:6px;align-items:center;border-left:2px solid #7c9e8a66}
+#menu .beast-book .den-row.on{border-color:#e4bd71;border-left:3px solid #f0c676;background:linear-gradient(100deg,#85612c4f,#183a32);box-shadow:inset 0 0 17px #d5b16e14}
+#menu .beast-book .den-row .mug{height:52px;width:52px;border-radius:3px;background-color:#1e3830;border:1px solid #a1bc9255;box-shadow:inset 0 0 14px #041d1b96;background-size:cover}
+#menu .den-row span{display:grid;flex:1;min-width:0;gap:2px}
+#menu .den-row b{display:flex;align-items:center;gap:4px;text-align:left;font:650 13px/1.3 inter;overflow-wrap:anywhere}
+#menu .den-row small{font-size:11px}
+#menu .den-row .glyph{width:14px;height:14px;color:#f4c76d}
+.den-meter,.den-marks,.den-gauge{display:flex;gap:4px;background:#a5d6b725;height:4px;position:relative;overflow:hidden}
+.den-marks{background:none;margin-top:3px;height:3px}
+.den-marks i{flex:1;background:#acbcb136}
+.den-marks .lit,.den-meter.gold i{background:linear-gradient(90deg,#c88439,#ffe49e)}
+.den-meter>i,.den-gauge>i{display:block;height:100%;background:linear-gradient(90deg,#469977,#93e6c3)}
+/* Model stage */
+.den-stage{position:relative;isolation:isolate;align-items:center;padding:var(--pad);gap:12px;background:linear-gradient(#051918e8,#091e1f33 35%,#07181817 56%,#061916f5 88%),url(den-glade.svg) center/cover,#142e29;scrollbar-gutter:auto}
+.den-stage:before{content:"";position:absolute;pointer-events:none;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 44%,transparent 33%,#04151266 76%),linear-gradient(90deg,#021a1999,transparent 11%,transparent 89%,#021a1999)}
+.den-title{display:grid;text-align:center;justify-items:center;gap:5px;width:100%;text-shadow:0 2px 7px #041714}
+#menu .den-stage .den-title small{color:var(--coat)}
+#menu .den-title h2,#menu .den-title #petname{background:none;display:block;text-align:center;width:100%;min-width:0;margin:0;padding:0;border:none;color:#fff1cd;font:600 clamp(20px,2.25vw,36px)/1.3 cinzel;letter-spacing:.025em;text-shadow:0 2px 8px #021814}
+#menu .den-title #petname{border-bottom:1px dashed #cfb4746b;width:min(100%,340px)}
+.den-window{flex:1;position:relative;width:100%;min-height:215px;overflow:hidden;isolation:isolate}
+.den-window canvas{width:100%;height:100%;position:absolute;inset:0;touch-action:none;cursor:grab;filter:drop-shadow(0 9px 12px #05151199)}
+.den-window canvas:active{cursor:grabbing}
+.den-window.silhouette canvas{filter:brightness(0) sepia(1);opacity:.84}
+.den-window:before,.den-window:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.8;background:radial-gradient(circle at 8% 52%,#fee583 1px,transparent 2px),radial-gradient(circle at 86% 62%,#ffe582 1px,transparent 2px),radial-gradient(circle at 26% 32%,#fce9ab 1px,transparent 2px),radial-gradient(circle at 70% 23%,#fbe890 1px,transparent 2px);filter:drop-shadow(0 0 5px #ffd77c)}
+.den-window:after{inset:15% 4% -4%;opacity:.45}
+#menu .beast-book .study-zoom{position:absolute;display:flex;align-items:center;justify-content:center;gap:8px;inset:auto 12px 0 auto;padding:5px 9px;background:#041612b8;border:1px solid #b4b08340;color:#eae7cd;font:550 11px inter;border-radius:3px}
+#menu .beast-book .study-zoom input{margin:0;padding:0;width:82px;min-height:18px;height:18px;accent-color:#e4be72}
+#menu .den-pose,#menu .den-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:5px;width:100%}
+#menu .den-pose button{font-size:12px;padding:6px 10px;background:#091f1de3;min-height:32px}
+#menu .den-stage p{text-align:center;color:#e1e6d2;font-size:13px;line-height:1.48;text-wrap:balance;max-width:440px}
+#menu .den-stage p b{color:var(--coat)}
+#menu .den-actions{border-top:1px solid var(--edge);padding-top:14px;gap:8px}
+#menu .den-actions button{min-height:42px;flex:1;overflow-wrap:anywhere}
+#menu .den-actions .den-primary{flex:1.6}
+@keyframes mote-rise{from{opacity:.12;transform:translate(-4px,8px)}to{opacity:.98;transform:translate(9px,-19px)}}
+@keyframes den-wake{from{opacity:.3;transform:translateY(6px)}}
+.beast-book:not(.low-motion) .den-window:not(:has([data-still=true])):before,.beast-book:not(.low-motion) .den-window:not(:has([data-still=true])):after{animation:mote-rise 5s ease-in-out infinite alternate}
+.beast-book:not(.low-motion) .den-window:after{animation-delay:-3s!important}
+.beast-book:not(.low-motion) .den-levels li,.beast-book:not(.low-motion) .den-branch{animation:den-wake .22s both}
+.beast-book:not(.low-motion) :is(.den-levels li,.den-branch):nth-of-type(2){animation-delay:.04s}
+.beast-book:not(.low-motion) :is(.den-levels li,.den-branch):nth-of-type(3){animation-delay:.08s}
+/* Care, training, comparison and research pages */
+.den-notes{padding:var(--pad);gap:12px;background:linear-gradient(#142e29,#091b19);border-left:1px solid var(--edge)}
+.den-notes>*,.den-stage>:not(.den-window){flex:none}
+#menu .beast-book h4,.den-rank,.den-meal,.den-bond,.den-supply>div,.den-stats,.den-tabs,.den-checks,.den-links,.den-moves,.den-food{display:flex;align-items:center;gap:8px}
+#menu .beast-book h4,.den-bond,.den-meal{justify-content:space-between}
+#menu .beast-book h4{border-top:1px solid var(--line);padding-top:13px;margin:4px 0 0}
+#menu .beast-book h4:first-child{border:0;padding:0;margin-top:0}
+#menu .beast-book h4 span{font:600 12px inter;letter-spacing:0;text-transform:none;color:#e9e3c8;text-align:right}
+.den-rank{gap:13px}
+.den-rank>span{position:relative;display:grid;width:51px;height:51px;place-items:center;color:var(--gold);font:600 21px cinzel;flex:none;--c:var(--coat)}
+.den-rank .ring{position:absolute;inset:0;width:100%;height:100%}
+.den-rank>div{flex:1;display:grid;gap:6px}
+.den-rank b{font-weight:600}
+.den-stats{border-block:1px solid var(--line);padding-block:11px;gap:0;text-align:center}
+.den-stats span{flex:1;color:#f3dca5}
+.den-stats span+span{border-left:1px solid var(--line)}
+.den-stats b{font:700 17px cinzel}
+.den-tabs{gap:4px;position:sticky;top:calc(-1 * var(--pad));padding-block:6px;background:#112925;z-index:1}
+#menu .beast-book .den-tabs button{flex:1;padding:6px 4px}
+#menu .beast-book .hearts{display:flex;gap:4px;align-items:center}
+#menu .beast-book .hearts svg{height:18px;width:18px}
+#menu .beast-book .hearts .on{filter:drop-shadow(0 0 5px #ffc17744)}
+#menu .beast-book .den-quiet{font-size:12px;background:none;border-color:transparent;color:#c8b8a5}
+.den-danger{border:1px solid #db805f91;padding:12px}
+.den-danger p{color:#ffb49a;padding-bottom:10px}
+.den-danger button+button{margin-left:6px}
+.den-meal{margin-top:4px}
+.den-food,.den-moves,.den-checks,.den-cost,.den-links{flex-wrap:wrap}
+#menu .beast-book .den-food button{padding:4px 6px;gap:3px;min-width:44px;flex:1}
+#menu .den-food .pic{width:29px;height:29px;flex:none}
+.den-moves,.den-checks{font-size:12px;color:#dfdfcb}
+.den-moves span,.den-checks span{border-radius:3px;background:#05181380;padding:5px 8px}
+.den-checks span.done{color:#95dfbb}
+.den-supply{display:grid;gap:9px;padding:12px;background:#061a19a6;border:1px solid #cfa45454;border-radius:4px;width:100%}
+.den-supply>div:first-child>span{flex:1}
+.den-supply>div:first-child>.pic{height:34px;width:34px;flex:none}
+.den-cost span{display:inline-flex;align-items:center;gap:5px;color:#9ae0ba;font-size:12px}
+.den-cost .pic{width:20px;height:20px}
+#menu .beast-book .den-supply button{font-size:12px;min-height:29px}
+#menu .den-notes p,#menu .den-start p{color:#d7e1d6;font:500 13px/1.5 inter}
+#menu .beast-book .den-record{font:600 12px inter;color:#ebe6ce}
+#menu .beast-book .den-levels{padding:0;list-style:none;display:grid;gap:0}
+.den-levels li{position:relative;padding:9px 0;display:flex;gap:14px;align-items:center;font-size:13px}
+.den-levels li:not(:last-child):before{position:absolute;content:"";width:1px;background:var(--edge);left:15px;top:50%;height:100%}
+.den-levels li>b{position:relative;border:1px solid var(--edge);display:grid;place-items:center;width:31px;height:31px;border-radius:50%;background:#112723;color:#abb9af;flex:none}
+.den-levels li.earned b{color:#173730;background:var(--jade)}
+.den-levels li.next b{color:var(--gold);border-color:var(--gold);box-shadow:0 0 14px #ffcc7230}
+.den-branch>div{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+#menu .den-branch button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;gap:5px;padding:11px}
+#menu .den-branch button[aria-pressed=true]{opacity:1}
+#menu .den-branch button .glyph,#menu .den-branch strong{color:#f2d38e}
+#menu .den-branch button small{font-size:11.5px}
+#menu .den-branch button:disabled{opacity:.72}
+.den-branch>button{margin-top:6px}
+.den-opponent{display:grid;gap:7px}
+.den-compare>div{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:10px;border-top:1px solid var(--line);padding-block:8px;font-size:13px;overflow-wrap:anywhere}
+.den-compare>div:first-child{border:0}
+.den-compare b{color:var(--coat);min-width:0}
+.den-compare b:last-child{color:var(--gold)}
+.den-compare b:last-child i i{background:var(--gold)}
+.den-compare .den-meter{margin-top:5px}
+.den-compare em,.den-branch em{font:600 12px inter}
+.den-compare em{display:block}
+#menu .den-start{grid-template-columns:minmax(340px,40%) 1fr}
+#menu .beast-book .nobeasts{display:flex;min-width:0;min-height:0;flex-direction:column;justify-content:safe center;align-items:stretch;gap:13px;margin:0;padding:clamp(18px,3vw,46px);overflow:auto;border-right:1px solid var(--edge);background:#102724}
+#menu .beast-book .nobeasts>*{flex:none}
+#menu .beast-book .nobeasts h2{font-size:clamp(20px,2vw,31px)}
+#menu .beast-book .nobeasts li{font-size:13px;color:#c8ddd1;line-height:1.5}
+#menu .beast-book .nobeasts li b{display:block;color:#f6e4b9}
+#hud #mates .mateh{border-color:var(--coat)}
+#hud #mates .mateh.hurt{border-color:#ff9265}
+#hud #mates .mateh.hurt .hpb i{background:#ff9265}
+#hud #mates .mateh .glyph{width:12px;height:12px;margin-left:4px;color:#f9d785}
+#hud #mates .mateh small{font-size:11px;white-space:nowrap;color:#e2e8da}
+#hud #mates .mateh.hurt small{color:#ffaf89}
+#hud #track .den-gauge{height:5px;width:100%;margin-block:2px;background:#476054}
+#hud #track .den-gauge i{background:#ff996a}
+#hud #track .den-gauge:after{content:"";position:absolute;inset:0 auto 0 0;width:var(--limit);border-right:2px solid white;background:#59d797bb}
+#menu .beast-book.low-motion button{transition:none}
+@media(max-width:1120px),(max-height:740px){
+  #menu .beast-book{--pad:13px}
+  .den-book,.den-notes,.den-stage{gap:9px}
+  #menu .beast-book .den-top button{font-size:12px;padding:6px 8px}
+  #menu .beast-book .den-top{padding-block:5px}
+  #menu .beast-book .den-pose button{font-size:11px;padding:5px 7px;min-height:30px}
+  #menu .beast-book .den-actions button{min-height:35px;padding:6px 8px}
+  .den-window{min-height:178px}
+  .den-grid{grid-template-columns:minmax(202px,22%) minmax(0,1fr) minmax(305px,33%)}
+  #menu .beast-book .den-row{gap:7px;padding-inline:6px}
+  #menu .beast-book .den-row .mug{height:42px;width:42px}
+  #menu .beast-book .den-row b{font-size:12px}
+  #menu .den-stage p{font-size:12px}
+  #menu .den-stage .den-title small{font-size:10px}
+  #menu .beast-book .den-tabs button{font-size:12px}
+  #menu .den-actions{padding-top:8px}
+  .den-stats{padding-block:8px}
+}
+@media(max-width:920px),(max-height:540px){
+  #menu .beast-book .den-top{gap:5px;flex-wrap:wrap}
+  .den-grid{grid-template-columns:minmax(195px,30%) minmax(0,1fr);overflow:auto;align-content:start}
+  .den-book{grid-row:1/3;position:sticky;top:0;height:100%;max-height:var(--book-height,60vh)}
+  .den-stage{min-height:360px;overflow:visible}
+  .den-notes{overflow:visible;scrollbar-gutter:auto}
+  .den-notes,.den-stage{border:0}
+  #menu .den-start{grid-template-columns:47% 1fr;align-content:stretch}
+  #menu .den-start .den-stage{overflow:auto;min-height:0}
+  #menu .beast-book .den-top>span{display:none}
+  .den-tabs{top:0}
+  #menu .beast-book .den-stage h2,#menu .beast-book .den-stage #petname{font-size:22px}
+}
+@media(max-width:630px){
+  #menu .den-grid,#menu .den-start{display:flex;flex-direction:column;overflow:auto}
+  #menu .den-grid>*{position:relative;flex:none;min-height:auto;width:100%;border:0}
+  #menu .beast-book .den-book{height:auto;max-height:none;padding-block:9px;gap:7px}
+  #menu .beast-book .den-book h2{display:none}
+  #menu .beast-book .den-find{grid-template-columns:minmax(0,1fr) minmax(106px,36%);gap:6px}
+  #menu .den-find small,#menu .den-find kbd{display:none}
+  #menu .den-find .folio-find{grid-column:1;min-height:34px}
+  #menu .den-find .folio-find svg{display:none}
+  #menu .den-list{max-height:139px;min-height:42px;flex:none;padding-bottom:0}
+  #menu .beast-book .den-row{padding:5px 8px;margin-bottom:4px}
+  #menu .beast-book .den-row .mug{width:39px;height:39px}
+  #menu .beast-book .den-row span{grid-template-columns:1fr auto;align-items:center;gap:3px 5px}
+  #menu .beast-book .den-row span :is(.den-meter,.den-marks){grid-column:1/-1;grid-row:2;margin-top:0}
+  #menu .beast-book .den-row small:last-child{grid-column:1/-1}
+  #menu .beast-book .den-top{justify-content:center;padding:4px 6px}
+  #menu .beast-book .den-top nav{width:100%;margin:0}
+  #menu .beast-book .den-top button{flex:1;font-size:12px;min-height:30px;padding:4px}
+  #menu .beast-book .den-top>small{display:none}
+  #menu .beast-book .den-start .den-stage{order:-1;overflow:visible}
+  #menu .beast-book .nobeasts{padding:18px 16px;overflow:visible}
+  .den-window{min-height:214px}
+  .den-notes{gap:12px;padding:16px}
+}
+@media(prefers-reduced-motion:reduce){#menu .beast-book *{animation:none!important;transition:none!important}}
+
+
+#menu .den-row .den-secret{width:42px;height:42px;display:grid;place-items:center;color:#89a899;border:1px dashed #acc4af42;background:#112420}
+#menu .den-row .den-secret .glyph{color:#9bb9a8;height:22px;width:22px;opacity:.7}
+#ui.crisp #menu .beast-book small{color:#e6f5ee}
+#ui.crisp #menu .beast-book .den-row{border-color:#bdd5cd66}
+#ui.crisp #menu .beast-book .den-row.on{border-color:#ffdd87}

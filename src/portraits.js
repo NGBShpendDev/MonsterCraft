@@ -93,6 +93,40 @@ export function createPortraits(G){
     mug(kind,tint=0,cls=''){const id=kind+':'+(tint||0),u=shots.get(id);if(!u&&!queue.includes(id)){queue.push(id);setTimeout(pump)}return `<i class="mug ${u?'ready ':''}${cls}" data-mug="${id}"${u?` style="background-image:url(${u})"`:''}></i>`},
     turn(d){live.yaw+=d;live.spin=0;live.held=2.5},cheer(){live.act=1.5},
     tick(dt,canvas){const id=canvas.dataset.live;if(live.wait>G.t&&live.miss===id)return;live.miss=id;if(live.id!==id){live.g?.userData.off?.();live.id=id;live.g=null;canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);live.yaw=.6;live.act=0;if(!R)setup();const [k,t]=id.split(':');body(k,+t).then(g=>{if(live.id===id&&g)live.g=g;else{g?.userData.off?.();if(live.id===id){live.id='';live.wait=G.t+4}}}).catch(e=>console.error('portrait',id,e))}
-      const g=live.g;if(!g)return;live.held=max(0,(live.held||0)-dt);if(!live.held){if(g.userData.off){live.sway=(live.sway||0)+dt;live.yaw+=(.3+Math.sin(live.sway*.5)*.55-live.yaw)*Math.min(1,dt*2)}else live.yaw+=dt*.22}live.act=max(0,live.act-dt);posePreview(g,canvas.dataset.motion,dt);const q=Math.min(2,devicePixelRatio||1),w=Math.round(canvas.clientWidth*q),h=Math.round(canvas.clientHeight*q);if(w<8||h<8)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-      const tall=h>q*300,actor=g.userData.actor,fly=actor?.motion?.air||0;render(g,w,h,live.yaw,actor?.s.sky?(tall?.84:.85):actor?(tall?.755:.82)*(1-.33*fly):(tall?.86:1),actor?.s.sky?(tall?-.06:-.075)+fly*.045:actor?(tall?.08:-.13)+fly*.21:(tall?.2:0));const c=canvas.getContext('2d');c.clearRect(0,0,w,h);c.drawImage(R.domElement,0,0)}}
+      const g=live.g
+      if(!g)return
+      const scale=canvas.parentNode.querySelector('.study-zoom input')?.valueAsNumber||1
+      const still=canvas.dataset.still==='true',q=Math.min(2,devicePixelRatio||1)
+      const w=Math.round(canvas.clientWidth*q),h=Math.round(canvas.clientHeight*q)
+      if(w<8||h<8)return
+      // A paused study needs a new frame only after a drag, zoom, resize or menu change.
+      const same=live.last===canvas
+      if(still&&same&&canvas.width===w&&canvas.height===h&&live.yaw===live.angle&&live.scale===scale)return
+      if(still)dt=0
+      live.held=max(0,(live.held||0)-dt)
+      if(!live.held){
+        if(g.userData.off){
+          live.sway=(live.sway||0)+dt
+          live.yaw+=(.3+Math.sin(live.sway*.5)*.55-live.yaw)*Math.min(1,dt*2)
+        }else live.yaw+=dt*.22
+      }
+      live.act=max(0,live.act-dt)
+      if(!still||!same)posePreview(g,canvas.dataset.motion,dt)
+      live.last=canvas;live.angle=live.yaw;live.scale=scale
+      if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+      const tall=h>q*300,actor=g.userData.actor,fly=actor?.motion?.air||0
+      let zoom=actor?.s.sky?(tall?.84:.85):actor?(tall?.755:.82)*(1-.33*fly):(tall?.86:1)
+      let low=actor?.s.sky?(tall?-.06:-.075)+fly*.045:actor?(tall?.08:-.13)+fly*.21:(tall?.2:0)
+      if(actor&&canvas.dataset.still!=null){
+        zoom*=scale
+        if(G.practice==='bestiary')zoom*=actor.s.sky?1.06:Math.min(1.7,1.76/Math.max(1,g.userData.h))
+        else if(!actor.s.sky){
+          // Keep short, long-bodied beasts close to the ground line of the glade.
+          const flat=Math.max(0,1-g.userData.h/1.4)
+          zoom*=1+.36*flat
+          low=.08+.32*flat+fly*.21
+        }
+      }
+      render(g,w,h,live.yaw,zoom,low)
+      const c=canvas.getContext('2d');c.clearRect(0,0,w,h);c.drawImage(R.domElement,0,0)}}
 }

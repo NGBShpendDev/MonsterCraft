@@ -1,6 +1,3 @@
-import {tames} from './pets.js'
-import {guideTier} from './growth.js'
-
 // Filter in place. Keeping the canvases mounted preserves their camera, pose and drag state.
 export function createIndex(G,{menu,pic,glyph,esc,sel,meter,flag}){
   const q=s=>menu.querySelector(s)
@@ -20,33 +17,16 @@ export function createIndex(G,{menu,pic,glyph,esc,sel,meter,flag}){
       if(b?.matches('[data-inspect]'))b.click()
     }
   })
-  function guide(){
-    const list=q('.guide>.grow')
-    const stats=G.save.guide
-    const complete=Object.keys(stats).filter(k=>guideTier(k,stats[k])>=3).length
-    list.insertAdjacentHTML('afterbegin',`<div class="guide-search">${search('Search known beasts')}
-      <select aria-label="Study filter"><option value="all">All species</option><option value="known">Discovered</option>
-      <option value="tame">Known tameables</option><option value="study">Still studying</option><option value="done">Fully studied</option></select>
-      <span>${complete} mastered</span></div>`)
-    for(const b of list.querySelectorAll('.beast')){
-      const k=b.dataset.v,record=stats[k],tier=record?guideTier(k,record):0
-      b.dataset.entry=''
-      b.dataset.filters=[record?'known':'',!b.classList.contains('dark')&&tames[k]?'tame':'',record&&tier<3?'study':'',tier===3?'done':''].join(' ')
-    }
-    q('.guide .show').classList.add('scene')
-  }
-  function roster(town){
+  function townRoster(){
     const list=q('.roster')
     if(!list)return
     const l=G.world.folk||[],names={stall:'Stalls',walk:'Walkers',guard:'Guards'}
-    const info=town?`<div class="town-counts">${Object.entries(names).map(([job,label])=>`<span><b>${l.filter(f=>f.job===job).length}</b>${label}</span>`).join('')}</div>${meter(l.length,24)}`:''
-    list.insertAdjacentHTML('afterbegin',`<div class="roster-head">${flag(town?'Lanternrest':'Your stable')}${info}${search(town?'Name, job or number':'Find a companion')}</div>`)
+    const info=`<div class="town-counts">${Object.entries(names).map(([job,label])=>`<span><b>${l.filter(f=>f.job===job).length}</b>${label}</span>`).join('')}</div>${meter(l.length,24)}`
+    list.insertAdjacentHTML('afterbegin',`<div class="roster-head">${flag('Lanternrest')}${info}${search('Name, job or number')}</div>`)
     for(const b of list.querySelectorAll('.mate,.faces button')){
+      const id=+b.dataset.v,person=l.find(f=>f.id===id)
       b.dataset.entry=''
-      if(town){
-        const id=+b.dataset.v,person=l.find(f=>f.id===id)
-        b.dataset.extra=[id,person&&names[person.job],G.folk.find(id)?.name].filter(Boolean).join(' ')
-      }
+      b.dataset.extra=[id,person&&names[person.job],G.folk.find(id)?.name].filter(Boolean).join(' ')
     }
   }
   function settings(){
@@ -84,30 +64,26 @@ export function createIndex(G,{menu,pic,glyph,esc,sel,meter,flag}){
     q('.set-list h3').after(group)
   }
   function mount(pg){
-    if(pg==='beasts'&&q('.guide'))guide()
-    else if(pg==='town'||pg==='beasts'){
+    if(pg==='town'){
       q('.show')?.classList.add('scene')
-      roster(pg==='town')
+      townRoster()
     }else if(pg==='settings'||pg==='help')settings()
     const field=q('.folio-find input')
     if(!field)return
-    const pick=q('.guide-search select')
     const key=pg+'-'+field.placeholder
-    if(sel.queryKey!==key){sel.queryKey=key;sel.folioQuery='';sel.studyFilter='all'}
+    if(sel.queryKey!==key){sel.queryKey=key;sel.folioQuery=''}
     field.value=sel.folioQuery||''
-    if(pick)pick.value=sel.studyFilter||'all'
     const entries=[...menu.querySelectorAll('[data-entry]')]
     const note=document.createElement('small')
     note.className='no-results';note.setAttribute('role','status')
     field.parentElement.after(note)
-    const groups=menu.querySelectorAll('.beasts,.faces')
+    const groups=menu.querySelectorAll('.faces')
     function filter(){
       sel.folioQuery=field.value
       const words=field.value.toLowerCase().trim().split(/\s+/)
-      const mode=sel.studyFilter=pick?.value||'all'
       const shown=entries.filter(row=>{
         const text=[row.textContent,row.dataset.extra, row.dataset.materials].join(' ').toLowerCase()
-        row.hidden=!words.every(w=>text.includes(w))||mode!=='all'&&!row.dataset.filters?.split(' ').includes(mode)
+        row.hidden=!words.every(w=>text.includes(w))
         return !row.hidden
       })
       groups.forEach(g=>{g.hidden=!g.querySelector('[data-entry]:not([hidden])');g.previousElementSibling.hidden=g.hidden})
@@ -116,9 +92,8 @@ export function createIndex(G,{menu,pic,glyph,esc,sel,meter,flag}){
     }
     field.oninput=()=>{
       filter()
-      menu.querySelectorAll('.grid,.market .list,.roster,.guide>.grow').forEach(e=>e.scrollTop=0)
+      menu.querySelectorAll('.grid,.market .list,.roster').forEach(e=>e.scrollTop=0)
     }
-    if(pick)pick.onchange=field.oninput
     filter()
   }
   return {mount,search}

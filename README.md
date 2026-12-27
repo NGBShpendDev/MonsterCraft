@@ -80,9 +80,11 @@ The host can press **E** at a war standard to start Castle Wars or at an ember b
 
 ## Tame, level and grow
 
+- **Browse your stable.** Search by name, role or trait. **Compare** shows differences at the companions’ current levels without changing your team. Under **Skills**, the first choice at each tier is free. Confirm a replacement to pay the displayed cost.
+- **Plan a tame.** In **O → Field guide**, star a species to save it. **Prepared** checks your mastery, trophies, stable space and bait. You still need to find the beast and get close enough. The HUD tracks its health against the bait threshold.
 - **Find a beast.** Open **O → Field guide**, select a species you have seen and choose **Track for taming**. A paw on the compass marks a nearby sighting. Your companions leave that species alone. The guide lists bait, missing ingredients and a shortcut to the recipe.
 - **Earn trust.** Throw Sweet Bait with **T** from within 19 m of a Moss Stag before approaching. Other beasts need their preferred bait and low health. Stand close, hold **E** during green, release at the bell and wait for green again. A well-timed release earns extra trust and two starting bond points, up to six. Three misses end the attempt.
-- **Look after your companions.** Open **O → Companions** to feed them, check bond and preview movement. Hold **E** nearby to pet one. **T** gives orders when you have no eligible bait target. **Y** calls your team or sends them home.
+- **Look after your companions.** Open **O → Stable** to feed them, check bond and preview movement. Drag the model to turn it, adjust zoom or pause a pose. Hold **E** nearby to pet one. **T** gives orders when you have no eligible bait target. **Y** calls your team or sends them home.
 - **Ride.** A rideable companion needs two hearts and a Mire Saddle. Press **U** nearby or choose **Ride now** in the stable. Land before dismounting with **U**.
 - **Fly.** Hold **Space** to climb and **W** to move forward. Release Space to glide. **C** dives and **Shift** adds speed. **F** extends Stormwing’s glide or activates one of the [six new flight techniques](BEASTS.md#six-mounts-from-mudtopia). [Try the Fire Drake on SwampDock](https://www.theswampdock.com/mirewild/?solo&clean&wyvern) in a temporary world.
 
@@ -145,6 +147,7 @@ node tools/test-folio.mjs
 node tools/test-watch.mjs
 node tools/test-armory.mjs
 node tools/test-workbench.mjs
+node tools/test-menagerie.mjs
 node --test tools/test-land.mjs
 ```
 
