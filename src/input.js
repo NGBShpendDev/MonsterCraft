@@ -1,12 +1,13 @@
 // Keyboard, mouse and gamepad become one set of named actions.
+import {connectTouch} from './touch.js'
 import {connectController} from './controller.js'
 export const keymap={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',ShiftLeft:'sprint',ShiftRight:'sprint',KeyC:'low',KeyQ:'dodge',KeyE:'use',KeyF:'vine',KeyX:'guard',KeyR:'quick',KeyV:'eat',Tab:'lock',KeyB:'build',KeyI:'bag',KeyJ:'craft',KeyK:'skills',KeyM:'map',KeyL:'hunts',KeyH:'help',KeyG:'school',KeyT:'tame',KeyY:'whistle',KeyU:'ride',KeyO:'beasts',KeyP:'town',KeyN:'ping',Digit1:'m1',Digit2:'m2',Digit3:'m3',Digit4:'m4',Digit5:'ult',KeyZ:'ult',Enter:'chat',Escape:'menu',Backquote:'stats'}
 export function createInput(canvas){
   const held=new Set(),pressed=new Set(),released=new Set()
   const I={held,pressed,released,dx:0,dy:0,wheel:0,x:0,z:0,locked:false,enabled:true,pad:false,sensitivity:1,invert:false,
     down:a=>held.has(a),hit:a=>pressed.has(a),up:a=>released.has(a),
-    end(){pressed.clear();released.clear();I.dx=I.dy=I.wheel=0},clear(){I.padClear?.();held.clear();I.end();I.x=I.z=0;I.drag=false},
-    grab(){if(!I.pad&&canvas.requestPointerLock&&!document.pointerLockElement)canvas.requestPointerLock()?.catch?.(()=>{})},free(){if(document.pointerLockElement)document.exitPointerLock()}}
+    end(){pressed.clear();released.clear();I.dx=I.dy=I.wheel=0},clear(){I.touchClear?.();I.padClear?.();held.clear();I.end();I.x=I.z=0;I.drag=false},
+    grab(){if(!I.touch&&!I.pad&&canvas.requestPointerLock&&!document.pointerLockElement)canvas.requestPointerLock()?.catch?.(()=>{})},free(){if(document.pointerLockElement)document.exitPointerLock()}}
   const press=a=>{if(!held.has(a))pressed.add(a);held.add(a)},lift=a=>{if(held.delete(a))released.add(a)}
   addEventListener('keydown',e=>{
     if(I.menuOpen?.()||!e.isTrusted&&e.shiftKey)return
@@ -21,16 +22,17 @@ export function createInput(canvas){
   addEventListener('keyup',e=>{const a=keymap[e.code];if(a)lift(a)})
   addEventListener('blur',()=>I.clear())
   document.addEventListener('pointerlockchange',()=>{I.locked=!!document.pointerLockElement;if(!I.locked){held.delete('light');held.delete('aim');I.onfree?.()}})
-  canvas.addEventListener('mousedown',e=>{if(!I.enabled)return;if(!I.locked){I.grab();if(I.everLocked!==false&&!I.drag){I.drag=true}}
+  canvas.addEventListener('mousedown',e=>{if(I.touch||!I.enabled)return;if(!I.locked){I.grab();if(I.everLocked!==false&&!I.drag){I.drag=true}}
     press(e.button===2?'aim':e.button===1?'lock':'light')})
-  addEventListener('mouseup',e=>{I.drag=false;lift(e.button===2?'aim':e.button===1?'lock':'light')})
+  addEventListener('mouseup',e=>{if(I.touch)return;I.drag=false;lift(e.button===2?'aim':e.button===1?'lock':'light')})
   addEventListener('mousemove',e=>{if(I.locked||I.drag){I.dx+=Math.max(-120,Math.min(120,e.movementX));I.dy+=Math.max(-120,Math.min(120,e.movementY))}})
   canvas.addEventListener('wheel',e=>{I.wheel+=Math.sign(e.deltaY);e.preventDefault()},{passive:false})
   canvas.addEventListener('contextmenu',e=>e.preventDefault())
-  I.connect=G=>connectController(G,I,press,lift)
+  I.connect=G=>{connectController(G,I,press,lift);connectTouch(G,canvas,I,press,lift)}
   I.poll=dt=>{
     I.x=(held.has('right')?1:0)-(held.has('left')?1:0);I.z=(held.has('forward')?1:0)-(held.has('back')?1:0)
     I.controller?.(dt)
+    I.touchPoll?.(dt)
   }
   return I
 }

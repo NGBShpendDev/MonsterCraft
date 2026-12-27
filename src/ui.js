@@ -1,3 +1,5 @@
+import {defaultQuality} from './phone-profile.js'
+import {touchGuide,touchOptions} from './touch.js'
 import {actions,guide} from './pad-ui.js'
 import {createFieldTools} from './field-tools.js'
 import {buildMenu,buildBar} from './build-menu.js'
@@ -172,10 +174,10 @@ export function createUI(G){
     hunts:folio.hunts,board:folio.board,shop:folio.shop,store:folio.store,
     map:mapPage,
     settings(){const s=G.save.settings,on=(k,d=true)=>(s[k]??d);return `<div class="cols">${G.net.online?lobby.invite():''}<section class="grow set-list"><h3>Settings <small>${G.net.code?'World is live':'Paused'}</small></h3>
-      <h4>Graphics and camera</h4>${G.net.code?'':'<button data-do="page" data-v="photo">Photo mode · Shift + P</button>'}<label>Graphics <select data-set="quality">${['Low','Medium','High','Ultra'].map((n,i)=>`<option value="${i}" ${(+s.quality||0)===i&&s.quality!=null||s.quality==null&&i===2?'selected':''}>${n}</option>`).join('')}</select></label>
-      <label>Hold 60 frames a second <input type="checkbox" data-set="pace" ${on('pace')?'checked':''}></label>
+      <h4>Graphics and camera</h4>${G.net.code?'':'<button data-do="page" data-v="photo">Photo mode · Shift + P</button>'}<label>Graphics <select data-set="quality">${['Low','Medium','High','Ultra'].map((n,i)=>`<option value="${i}" ${(+s.quality||0)===i&&s.quality!=null||s.quality==null&&i===defaultQuality?'selected':''}>${n}</option>`).join('')}</select></label>
+      <label>Adjust resolution for smoother play <input type="checkbox" data-set="pace" ${on('pace')?'checked':''}></label>
       <label>Look speed <input type="range" min="0.3" max="2.5" step="0.1" value="${s.look||1}" data-set="look"></label><label>Invert look <input type="checkbox" data-set="invert" ${on('invert',false)?'checked':''}></label>
-      <h4>DualSense</h4><button data-do="page" data-v="actions">Controller actions and guide</button>
+      ${I().touch?touchOptions(on):''}<h4>DualSense</h4><button data-do="page" data-v="actions">Controller actions and guide</button>
       <label>Stick sensitivity <input type="range" data-set="padSpeed" min="0.4" max="2" step=".1" value="${+s.padSpeed||1}"></label>
       <label>Stick dead zone <input type="range" data-set="padDead" min=".07" max=".35" step=".01" value="${+s.padDead||.16}"></label>
       <label>Vibration when available <input type="checkbox" data-set="rumble" ${on('rumble')?'checked':''}></label>
@@ -183,8 +185,8 @@ export function createUI(G){
       ${!G.net.online?'<div class="pause-actions"><button class="big" data-do="close">Resume</button><button data-do="quit">Save and leave to title</button></div>'+dockLink:''}</section><section class="detail wide">${controls()}</section></div>`},
     help(){return `<section class="detail wide help">${controls()}</section>`},
     ending(){const s=G.save;return `<section class="end"><h1>The temple is quiet</h1><p>The Umbral Sovereign is gone and the mire belongs to whoever keeps it. ${esc(s.name)} took ${s.trophies.length} trophies, swung at timber ${s.stats.chops||0} times, set ${s.stats.built||0} pieces and fell ${s.stats.deaths||0} times in ${G.world.day} days.</p><p>Every den fills again in time. The market is still open.</p><button class="big" data-do="close">Keep playing</button></section>`}}
-  const controls=()=>`${I().pad?guide:''}<h3>Controls</h3><div class="keys">${[['Backquote','Hold for field overview'],['6 / 7 / 8','Equip a kit saved in Pack'],['Shift + P','Solo photo mode'],['Shift + H','Honeybell Garden and hive'],['Shift + F','River log, fishing and diving'],['Q in water','Scan for treasure'],['Shift + M','Field journal, fast travel, runs and minimap'],['W A S D','Move'],['Shift','Sprint'],['Space','Jump. Hold near a trunk or ledge to climb'],['Q','Dodge. A perfect dodge or guard gives your next basic melee hit +35% base damage'],['F','Swing on a vine, or glide while falling'],['C','Hold to knuckle-walk on land. Slide at speed or dive in water'],['E','Use or talk. Hold to gather, carve or revive. At water, cast and tap again on a bite'],['Click','Strike. With a bow, hold to draw and let go to shoot'],['Right click','Guard, or aim with a bow'],['1 to 4','Weapon moves'],['Z','Finisher when charged'],['X','Guard. Time it for a perfect guard. With a bow, change arrows'],['G','Swap weapon, bow and magic'],['Tab','Lock on'],['R','Use quick potion'],['V','Eat quick food'],['/','Search the Pack'],['Arrows','Move through items in the Pack'],['B','Build and dig'],['Shift + B','Sieges'],['Tab in build mode','Open the builder’s book'],['R / X','Turn piece / toggle furniture grid'],['2 then E','Move furniture, including full chests'],['E at a standard','Start Castle Wars as host'],['T','Throw bait, or command your beast'],['Y','Call your beast or send it home'],['U','Mount or dismount on the ground'],['Space / F / C','Stormwing climbs with Space, coasts with F and dives with C'],['E','Calm a baited beast. Release at the bell, then wait for green.'],['I J K O L M P','Pack, craft, skills, beasts, hunts, map, town'],['H','Controls'],['Esc','Settings and save'],...(!G.net.online?[]:[['Enter','Chat'],['N','Ping a spot for friends']])].map(([a,b])=>`<kbd>${a}</kbd><span>${b}</span>`).join('')}</div>`
-  P.actions=()=>actions(G)
+  const controls=()=>`${I().touch?touchGuide:''}${I().pad?guide:''}<h3>Controls</h3><div class="keys">${[['Backquote','Hold for field overview'],['6 / 7 / 8','Equip a kit saved in Pack'],['Shift + P','Solo photo mode'],['Shift + H','Honeybell Garden and hive'],['Shift + F','River log, fishing and diving'],['Q in water','Scan for treasure'],['Shift + M','Field journal, fast travel, runs and minimap'],['W A S D','Move'],['Shift','Sprint'],['Space','Jump. Hold near a trunk or ledge to climb'],['Q','Dodge. A perfect dodge or guard gives your next basic melee hit +35% base damage'],['F','Swing on a vine, or glide while falling'],['C','Hold to knuckle-walk on land. Slide at speed or dive in water'],['E','Use or talk. Hold to gather, carve or revive. At water, cast and tap again on a bite'],['Click','Strike. With a bow, hold to draw and let go to shoot'],['Right click','Guard, or aim with a bow'],['1 to 4','Weapon moves'],['Z','Finisher when charged'],['X','Guard. Time it for a perfect guard. With a bow, change arrows'],['G','Swap weapon, bow and magic'],['Tab','Lock on'],['R','Use quick potion'],['V','Eat quick food'],['/','Search the Pack'],['Arrows','Move through items in the Pack'],['B','Build and dig'],['Shift + B','Sieges'],['Tab in build mode','Open the builder’s book'],['R / X','Turn piece / toggle furniture grid'],['2 then E','Move furniture, including full chests'],['E at a standard','Start Castle Wars as host'],['T','Throw bait, or command your beast'],['Y','Call your beast or send it home'],['U','Mount or dismount on the ground'],['Space / F / C','Stormwing climbs with Space, coasts with F and dives with C'],['E','Calm a baited beast. Release at the bell, then wait for green.'],['I J K O L M P','Pack, craft, skills, beasts, hunts, map, town'],['H','Controls'],['Esc','Settings and save'],...(!G.net.online?[]:[['Enter','Chat'],['N','Ping a spot for friends']])].map(([a,b])=>`<kbd>${a}</kbd><span>${b}</span>`).join('')}</div>`
+  P.actions=()=>actions(G,I().touch?touchGuide:guide)
   const pages=createPages(G,{esc,glyph,pic,sel:selection});Object.assign(P,pages.pages)
   const menuControls='button:enabled:not([tabindex="-1"]),summary,a[href],input:enabled,select:enabled,textarea:enabled,[tabindex="0"]'
   // Tab cycles inside a menu even if the canvas still owns focus.
@@ -267,7 +269,7 @@ export function createUI(G){
   const shopOf=n=>({name:n.name,kind:n.role==='smith'?'tools':n.role==='trade'?'books':Object.keys(shops).find(k=>shops[k]===wares(n.kind))})
   // ---- every button
   const D={
-    padAction(name){G.input.padAction(name)},
+    padAction(name){if(name==='chat'&&I().touch){U.close();U.chatOpen();return}G.input.padAction(name)},
     ...fieldTools.acts,...folio.acts,
     bcat(v){arg=v},bpick(v){G.build.choose(+v);U.close()},
     keeperRecipe(id){showRecipe('basics',id)},
@@ -302,15 +304,31 @@ export function createUI(G){
       draw()}})
   root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='mbnum'){e.preventDefault();D.mbgo();draw();menu.querySelector('#mbnum')?.select()}})
   root.addEventListener('change',e=>{if(e.target.id==='mbname'){sel.mbname=e.target.value;return}if(e.target.id==='mbnum')return;if('armour' in e.target.dataset){G.showArmour(e.target.checked);return}if('mbonly' in e.target.dataset){G.world.op({k:'folkonly',on:e.target.checked});return}if(e.target.dataset.pet){const q=G.pets.find(e.target.dataset.pet);if(q){G.pets.rename(q,e.target.value);draw()}return}
-    const k=e.target.dataset.set;if(!k)return;const v=e.target.type==='checkbox'?e.target.checked:+e.target.value;if(k==='audio'){if(audioEnabled()!==v)toggleAudio();return}if(k==='pvp'){if(G.net.auth)G.world.op({k:'pvp',on:v});return}G.save.settings[k]=v;readouts.apply();if(!['meterValues','guidance','contrast','compact','watchMode','watchZoom','watchNorth','radar'].includes(k))G.settings();G.persist()})
+    const k=e.target.dataset.set;if(!k)return;const v=e.target.type==='checkbox'?e.target.checked:+e.target.value;if(k==='audio'){if(audioEnabled()!==v)toggleAudio();return}if(k==='pvp'){if(G.net.roomOwner)G.world.op({k:'pvp',on:v});return}G.save.settings[k]=v;readouts.apply();if(!['meterValues','guidance','contrast','compact','watchMode','watchZoom','watchNorth','radar'].includes(k))G.settings();G.persist()})
   let drag=null;root.addEventListener('pointerdown',e=>{if(e.target.dataset?.live){drag=e.clientX;e.target.setPointerCapture(e.pointerId)}});root.addEventListener('pointermove',e=>{if(drag!=null){pages.art.turn((e.clientX-drag)*.011);drag=e.clientX}});root.addEventListener('pointerup',()=>drag=null);root.addEventListener('pointercancel',()=>drag=null)
   U.ready=()=>{watch.reset();readouts.apply();who();bar();party();$('#title').hidden=true;hud.hidden=false;U.modal=false}
   // ---- chat box
-  const box=$('#chat input');box.onkeydown=e=>{e.stopPropagation();if((e.key==='Enter'||e.key==='Escape')&&!e.isComposing){I().clear();if(e.key==='Enter'&&box.value.trim())G.net.online?G.net.send('chat',{text:box.value.trim()}):H.chat(G.save.name,box.value.trim());box.value='';box.hidden=true;box.blur();G.input.grab()}}
-  box.onblur=()=>{box.hidden=true}
+  const box=$('#chat input')
+  const send=document.createElement('button')
+  send.id='touch-send';send.textContent='Send';send.hidden=true
+  box.enterKeyHint='send';box.setAttribute('aria-label','Message your party');box.after(send)
+  function finishChat(submit){
+    const text=box.value.trim()
+    if(submit&&text)G.net.online?G.net.send('chat',{text}):H.chat(G.save.name,text)
+    box.value='';box.hidden=send.hidden=true;box.blur();I().clear();I().grab()
+  }
+  U.chatOpen=()=>{
+    if(!G.net.online||G.net.reconnecting)return
+    box.hidden=false;send.hidden=!I().touch;I().free();I().clear()
+    box.focus({preventScroll:true})
+  }
+  send.onpointerdown=e=>e.preventDefault()
+  send.onpointerup=send.onclick=()=>{if(!box.hidden)finishChat(true)}
+  box.onkeydown=e=>{e.stopPropagation();if(!e.isComposing&&['Enter','Escape'].includes(e.key)){e.preventDefault();finishChat(e.key==='Enter')}}
+  box.onblur=()=>{box.hidden=send.hidden=true}
   // Browsers can consume Escape themselves when leaving pointer lock.
   I().onfree=()=>{
-    if(I().pad)return
+    if(I().pad||I().touch)return
     if(!G.playing||U.modal||!box.hidden||G.player.dead||G.net.reconnecting)return
     setTimeout(()=>{
       if(G.playing&&!U.modal&&box.hidden&&!I().locked&&!G.net.reconnecting&&!G.player.dead&&!G.build.active)U.open('settings')
@@ -383,7 +401,7 @@ export function createUI(G){
     if(U.modal&&I.pad&&I.hit('menu')){U.close();return}
     if(U.page){if(U.page==='bag')pack.tick(dt);if(U.page==='craft')bench.tick(dt);const c=menu.querySelector('canvas[data-live]');if(c)pages.art.tick(dt,c);}
     if(!U.modal&&!G.player.dead&&box.hidden){for(const [k,,,] of tabs)if(I.hit(k==='settings'?'menu':k==='bag'?'bag':k)){if(k==='settings'&&G.build.active){G.build.toggle(false);break}const kind=k==='beasts'&&G.pets.focusGuide();sel=kind?{btab:'guide',kind_:kind}:{};U.open(k);break}
-      if(I.hit('help'))U.open('help');if(G.net.online&&I.hit('chat')){box.hidden=false;I.free();I.clear();setTimeout(()=>box.focus())}if(G.net.online&&I.hit('ping')){const x=G.p.x+G.aim.x*18,z=G.p.z+G.aim.z*18;H.ping(x,z,'');G.net.send('ping',{x,z})}}
+      if(I.hit('help'))U.open('help');if(G.net.online&&I.hit('chat')){U.chatOpen()}if(G.net.online&&I.hit('ping')){const x=G.p.x+G.aim.x*18,z=G.p.z+G.aim.z*18;H.ping(x,z,'');G.net.send('ping',{x,z})}}
     // vitals
     readouts.values()
     polish.hud()
@@ -402,7 +420,7 @@ export function createUI(G){
       const timer=i===5&&ch<100?floor(ch)+'%':left>.1?String(Math.ceil(left)):''
       if(e.dataset.timer!==timer){polish.timer(e,timer);e.dataset.timer=timer}})}
     // prompt, crosshair, lock
-    const p=G.survival.prompt,b=G.build.active;const pt=b?G.build.hint:p&&!U.modal&&!G.tame.m?p.label:'';if(pr._t!==pt||pr._pad!==I.pad){pr._t=pt;pr._pad=I.pad;pr.innerHTML=pt?(b?esc(pt):`<kbd>${I.pad?'□':'E'}</kbd>${esc(pt)}<i></i>`):''}const wk=G.player.work;pr.classList.toggle('bite',!!p?.bite)
+    const p=G.survival.prompt,b=G.build.active;const pt=b?G.build.hint:p&&!U.modal&&!G.tame.m?p.label:'';if(pr._t!==pt||pr._touch!==I.touch||pr._pad!==I.pad){pr._t=pt;pr._pad=I.pad;pr._touch=I.touch;pr.innerHTML=pt?(b?esc(pt):`<kbd>${I.touch?(p.hold?'Hold':'Use'):I.pad?'□':'E'}</kbd>${esc(pt)}<i></i>`):''}const wk=G.player.work;pr.classList.toggle('bite',!!p?.bite)
     const bob=p?.float&&!U.modal&&w2s(p.float)
     floatCue.hidden=!bob
     if(bob){

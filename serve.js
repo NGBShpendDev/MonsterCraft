@@ -51,6 +51,7 @@ function room(code,create,given){
   r={code,file,world:{...freshWorld(),...world},players:new Map(),next:1,dirty:true};r.sieges=sieges(r.world,m=>tell(r,m));rooms.set(code,r);return r}
 function store(r){if(!r.dirty)return;r.dirty=false;mkdirSync(saves,{recursive:true});const tmp=r.file+'.tmp';writeFileSync(tmp,JSON.stringify(r.world));renameSync(tmp,r.file)}
 const send=(p,m)=>{if(p.ws.readyState===1&&p.ws.bufferedAmount<2e6)p.ws.send(typeof m==='string'?m:JSON.stringify(m))},tell=(r,m,not)=>{const s=JSON.stringify(m);for(const p of r.players.values())if(p!==not)send(p,s)}
+import {nextHost,presence} from './src/seat.js'
 const wss=new WebSocketServer({server,path:'/world',maxPayload:512*1024,verifyClient:({origin,req})=>{if(!origin)return true;try{return new URL(origin).host===req.headers.host}catch{return false}}})
 wss.on('connection',ws=>{
   let me=null,r=null,budget=300,last=Date.now();const no=why=>{ws.send(JSON.stringify({t:'no',why}));ws.close()}
@@ -58,11 +59,16 @@ wss.on('connection',ws=>{
     const now=Date.now();budget=Math.min(300,budget+(now-last)*.12);last=now;if(--budget<0)return
     let m;try{m=JSON.parse(raw)}catch{return}if(!m||typeof m.t!=='string')return
     if(!me){if(m.t!=='join')return;const code=String(m.code||'').toUpperCase();if(!/^[A-Z0-9]{4,8}$/.test(code))return no('World codes are 4 to 8 letters or numbers');r=room(code,!!m.create,m.world);if(!r)return no('No world with that code');if(r.players.size>=4)return no('That world already has four players')
-      me={ws,pid:r.next++,name:clean(m.name)||'Ape',look:m.look||{},pos:null,hits:0,hitAt:0};if(!r.players.size)r.host=me.pid;r.players.set(me.pid,me)
-      send(me,{t:'welcome',pid:me.pid,host:r.host,code,world:r.world,peers:[...r.players.values()].filter(p=>p!==me).map(p=>({pid:p.pid,name:p.name,look:p.look}))});r.sieges.join(m=>send(me,m));tell(r,{t:'peer',pid:me.pid,name:me.name,look:me.look},me);return}
+      me={ws,pid:r.next++,name:clean(m.name)||'Ape',look:m.look||{},pos:null,hits:0,hitAt:0};if(!r.players.size)r.owner=r.host=me.pid;r.players.set(me.pid,me)
+      send(me,{t:'welcome',pid:me.pid,host:r.host,owner:r.owner,code,world:r.world,peers:[...r.players.values()].filter(p=>p!==me).map(p=>({pid:p.pid,name:p.name,look:p.look}))});r.sieges.join(m=>send(me,m));tell(r,{t:'peer',pid:me.pid,name:me.name,look:me.look},me);return}
     const host=r.host===me.pid,out={...m,from:me.pid}
     switch(m.t){
       case 'siegeTable':r.sieges.receive(me,m,msg=>send(me,msg));break
+      case 'presence':{
+        const next=presence(r.players,me,m,r.host)
+        if(next!==r.host){r.host=next;tell(r,{t:'authority',host:r.host,owner:r.owner})}
+        break
+      }
       case 'garden':{
         const result=gardenRequest(r.world,me,m)
         if(!result)return
@@ -79,13 +85,13 @@ wss.on('connection',ws=>{
       case 'hit':{if(!Number.isFinite(m.n)||m.n<0||m.n>4000)break;const h=r.players.get(r.host);out.by=me.pid;if(h)send(h,out);break}
       case 'pvp':{const t=r.players.get(m.to);if(!r.world.pvp||!t||t===me||!t.pos||!me.pos||!Number.isFinite(m.n))break;if(now-me.hitAt>1000){me.hitAt=now;me.hits=0}if(++me.hits>9||Math.hypot(t.pos[0]-me.pos[0],t.pos[2]-me.pos[2])>42)break;out.n=Math.max(1,Math.min(140,m.n));send(t,out);break}
       case 'pets':if(Array.isArray(m.l)&&m.l.length<=2){me.pets=m.l;tell(r,out,me)}break
-      case 'op':if(checkOp(m.o)&&(!fortKinds.has(m.o.k)||allowFort(m.o,r.world,host))&&!(m.o.k==='build'&&(r.world.builds.length>=4000||r.world.builds.some(b=>b.id===m.o.o.id)))&&!(m.o.k==='pvp'&&!host)){applyOp(r.world,m.o);if(m.o.k!=='siege')r.dirty=true;tell(r,out,me)}break
+      case 'op':if(checkOp(m.o)&&(!fortKinds.has(m.o.k)||allowFort(m.o,r.world,host))&&!(m.o.k==='build'&&(r.world.builds.length>=4000||r.world.builds.some(b=>b.id===m.o.o.id)))&&!(m.o.k==='pvp'&&me.pid!==r.owner)){applyOp(r.world,m.o);if(m.o.k!=='siege')r.dirty=true;tell(r,out,me)}break
       case 'look':me.look=m.look||{};tell(r,out,me);break
       case 'help':{const t=r.players.get(m.to);if(t)send(t,out);break}
       case 'chat':out.text=String(m.text||'').slice(0,160);if(out.text)tell(r,out);break
       case 'act':case 'ping':case 'down':case 'up':case 'sleep':tell(r,out,me)}
   })
-  ws.on('close',()=>{if(!me)return;r.players.delete(me.pid);r.sieges.depart(me.pid);if(!r.players.size){store(r);rooms.delete(r.code);return}if(r.host===me.pid)r.host=Math.min(...r.players.keys());tell(r,{t:'left',pid:me.pid,host:r.host})})
+  ws.on('close',()=>{if(!me)return;r.players.delete(me.pid);r.sieges.depart(me.pid);if(!r.players.size){store(r);rooms.delete(r.code);return}r.host=nextHost(r.players,r.host);if(me.pid===r.owner)r.owner=r.host;tell(r,{t:'left',pid:me.pid,host:r.host,owner:r.owner})})
   ws.on('error',()=>{})
 })
 setInterval(()=>{for(const r of rooms.values())store(r)},15000).unref()

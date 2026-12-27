@@ -1,5 +1,6 @@
 // CDLOD terrain: instanced quarter patches displaced from the height texture.
 import {climateGLSL,groundGLSL} from './climate.js'
+import {phone} from './phone-profile.js'
 import * as T from 'three'
 import {passes} from './frontier.js'
 import {size,half,villages} from './layout.js'
@@ -14,11 +15,16 @@ vec3 groundNormal(vec2 p,float e){return normalize(vec3(ground(p-vec2(e,0.))-gro
 `
 const loader=new T.TextureLoader()
 export async function layers(url,count,srgb,renderer){
-  const img=await loader.loadAsync(url),w=img.image.width,h=img.image.height/count
-  const c=new OffscreenCanvas(w,h*count),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img.image,0,0)
+  const img=await loader.loadAsync(url),source=img.image
+  // Resize each tile independently to avoid bleeding between texture layers.
+  const scale=phone?Math.min(1,384/source.width):1
+  const w=Math.round(source.width*scale),height=source.height/count,h=Math.round(height*scale)
+  const c=new OffscreenCanvas(w,h*count),g=c.getContext('2d',{willReadFrequently:true})
+  if(scale===1)g.drawImage(source,0,0)
+  else for(let i=0;i<count;i++)g.drawImage(source,0,height*i,source.width,height,0,h*i,w,h)
   const t=new T.DataArrayTexture(new Uint8Array(g.getImageData(0,0,w,h*count).data.buffer),w,h,count)
   t.format=T.RGBAFormat;t.type=T.UnsignedByteType;t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter
-  t.generateMipmaps=true;t.anisotropy=8;if(srgb)t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;img.dispose();return t
+  t.generateMipmaps=true;t.anisotropy=phone?2:8;if(srgb)t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;img.dispose();return t
 }
 export async function createTerrain(gfx,surfaces){
   const {renderer,scene}=gfx

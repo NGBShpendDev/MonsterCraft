@@ -25,7 +25,7 @@ export function keeperHUD(G,root,glyph){
       icon.innerHTML=glyph(({near:'paw',warn:'bell',wait:'hand',release:'hand'})[mood]||'heart')
     }
     text(name,t.m.s.name)
-    const key=G.input.pad?'□':'E'
+    const key=G.input.touch?'Use':G.input.pad?'□':'E'
     const good=t.perfect>0&&!t.hold
     text(cue,({near:'Move closer · '+Math.ceil(t.distance)+' m',ready:'Hold '+key+' to calm',calm:t.hold?'Keep holding '+key:'Hold '+key+' to build trust',release:'Release '+key,warn:good?'Good timing · Wait':t.hold?'Release '+key+' now':'Wait for calm',wait:good?'Good timing · Wait':t.hold?'Let go now':'Wait for calm'})[mood])
     text(miss,good?'+'+Math.round(t.m.boss?4.7:7.9)+'% trust':t.miss?t.miss+' / 3 misses':'Trust')

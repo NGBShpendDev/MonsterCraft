@@ -21,7 +21,7 @@ export function createNet(G){
   // One opaque ID per page. Reconnecting replaces this tab's stale seat only.
   const resume=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
   let retryTimer,attempt=0
-  const N=G.net={pid:1,host:1,auth:true,peers,code:null,online:false,connecting:false,reconnecting:false,others:()=>peers.size>0,
+  const N=G.net={pid:1,host:1,owner:1,get roomOwner(){return N.owner===N.pid},auth:true,peers,code:null,online:false,connecting:false,reconnecting:false,others:()=>peers.size>0,
     look(){N.send('look',{look:mine()})},
     send(t,m={}){
       if(!N.online||ws?.readyState!==WebSocket.OPEN)return
@@ -44,7 +44,8 @@ export function createNet(G){
     const h=await createHero(load);if(peers.get(pid)!==q)return;q.hero=h;h.root.visible=false;G.scene.add(h.root);dress(q)}
   function dress(q){const l=q.look||{},g={};for(const k of ['helmet','chest','gloves','boots','ring','amulet'])if(/^(reed|pyre|rime|bloom|eclipse)-[a-z]+$/.test(l.gear?.[k]||''))g[k]=l.gear[k];const w=weapons[l.weapon]&&weapons[l.weapon].school!=='bow'?l.weapon:'fists',b=weapons[l.bow]?.school==='bow'?l.bow:'';try{q.hero?.equip({meebit:l.meebit,hand:l.hand==='bow'&&b?'bow':l.hand==='magic'?'magic':'melee',weapon:w,school:weapons[w].school,bow:b,gear:g,armour:!!l.armour,vest:vests[l.vest]?l.vest:'classic'})}catch(e){console.warn('look',e.message)}}
   function drop(pid,quiet=false){const q=peers.get(pid);if(!q)return;q.trace?.dispose();q.gear?.dispose();q.hero?.select(0);q.hero&&G.scene.remove(q.hero.root);G.pets.leave(q);peers.delete(pid);asleep.delete(pid);if(!quiet)G.hud.toast(q.name+' left');G.hud.party()}
-  function setHost(pid){
+  function setHost(pid,owner=pid){
+    N.owner=owner
     const was=N.auth
     N.host=pid;N.auth=pid===N.pid
     if(N.auth&&!was){
@@ -53,7 +54,7 @@ export function createNet(G){
     }
   }
   const on={
-    peer(m){add(m)},left(m){setHost(m.host);drop(m.pid)},
+    peer(m){add(m)},left(m){setHost(m.host,m.owner);drop(m.pid)},
     look(m,q){q.look=m.look;dress(q);G.hud.party()},
     me(m,q){const d=m.d;q.to.set(d[0],d[1],d[2]);if(q.pos.y<-90||q.pos.distanceTo(q.to)>14)q.pos.copy(q.to);q.d=Array.isArray(m.motion)&&m.motion.length===10&&m.motion.every(Number.isFinite)?d.slice(0,26).concat(m.motion):d.slice(0,26)
       q.hp=d[4];q.dead=!!d[5];q.seen=G.t},
@@ -92,6 +93,7 @@ export function createNet(G){
     chat(m,q){G.hud.chat(m.from===N.pid?G.save.name:q?.name||'?',m.text)},ping(m,q){G.hud.ping(m.x,m.z,q?.name)},down(m,q){q.dead=true;G.hud.toast(q.name+' is down. Hold E beside them to help.')},up(m,q){q.dead=false},help(m,q){if(G.player.dead){G.revive(true);G.hud.toast(q.name+' helped you up')}},sleep(m){N.sleepy(m.from)}}
   function dispatch(m){
     if(m.t==='siegeTable')return G.siege.receive(m)
+    if(m.t==='authority'&&m.from==null){setHost(m.host,m.owner);G.hud.party();return}
     if(m.t==='garden')return G.garden.receive(m)
     const q=peers.get(m.from)
     if(q||['peer','left','mon','atk','ev','clock','op','hit','chat','sleep'].includes(m.t)){
@@ -128,7 +130,7 @@ export function createNet(G){
         clearTimeout(deadline)
         accepted=true
         N.connecting=false
-        N.pid=m.pid;N.host=m.host;N.auth=m.pid===m.host;N.code=m.code
+        N.pid=m.pid;N.host=m.host;N.owner=m.owner??m.host;N.auth=m.pid===m.host;N.code=m.code
         N.online=true;N.waiting=m.peers;N.queue=[]
         return resolve(m.world)
       }
@@ -149,6 +151,17 @@ export function createNet(G){
       scheduleRetry()
     }
   })
+  // Keep the same room and seat through a phone lock or app switch.
+  function visible(){
+    if(!N.online)return
+    sendT=0
+    N.send('presence',{awake:!document.hidden})
+  }
+  if(typeof document!=='undefined'){
+    document.addEventListener('visibilitychange',visible)
+    addEventListener('pageshow',visible)
+    addEventListener('online',()=>{if(N.reconnecting&&!document.hidden)N.retry()})
+  }
   N.start=()=>{
     N.live=true
     G.garden.resume()
@@ -156,6 +169,7 @@ export function createNet(G){
     for(const q of N.waiting||[])add(q,true)
     for(const m of N.queue||[])dispatch(m)
     N.waiting=N.queue=null
+    visible()
   }
   const delays=[1000,2000,4000,8000]
   function scheduleRetry(message){
@@ -192,7 +206,7 @@ export function createNet(G){
     reconnect()
   }
   N.tick=dt=>{
-    if(N.online){sendT-=dt;if(sendT<=0){sendT=1/15;const P=G.player,s=P.pose||{},p=G.p,w=s.wild||{},r=v=>round((v||0)*100)/100
+    if(N.online){sendT-=dt;if(sendT<=0){sendT=Math.max(0,sendT+1/15);const P=G.player,s=P.pose||{},p=G.p,w=s.wild||{},r=v=>round((v||0)*100)/100
         N.send('me',{d:[r(p.x),r(p.y),r(p.z),r(P.mount?.yaw??G.hero.root.rotation.y),round(G.stats.health/G.stats.maxHealth*100),P.dead?1:0,r(s.speed),(P.mount?P.falling:s.airborne)?1:0,r(P.mount?P.dy:s.vertical),r(P.mount?.clearance??s.clearance),r(s.dodge),s.guarded?1:0,r(w.swim),r(w.depth),P.climb?1:P.swing?2:P.glide?3:0,r(P.climb?.phase),r(s.work),s.workType||'',G.save.school,P.sit?1:0,r(s.moveX),r(s.moveZ),r(w.run),r(s.hit),P.mount?r(G.pets.saddleY(P.mount)):0,P.bow?.aim?max(.01,r(G.combat.draw)):0],motion:motionPacket(P,s)});petT-=1;if(petT<=0){petT=2;const l=G.pets.pack();if(l.length||petN){petN=l.length;N.send('pets',{l})}}}
       if(N.auth&&peers.size){monT-=dt;if(monT<=0){monT=.1;N.send('mon',{l:G.beastsys.pack(),effects:G.combat.elements.pack()})}}if(N.auth){clockT-=dt;if(clockT<=0){clockT=3;N.send('clock',{clock:G.world.clock,day:G.world.day,rainAim:G.world.rainAim||0})}}}
     for(const q of peers.values()){if(!q.hero||!q.d)continue;const d=q.d,old=q.pos.clone(),k=1-Math.exp(-dt*13);q.pos.lerp(q.to,k);q.vel.subVectors(q.pos,old).divideScalar(max(dt,1e-3));q.yaw+=atan2(sin(d[3]-q.yaw),cos(d[3]-q.yaw))*min(1,dt*14);const R=q.hero.root;R.position.copy(q.pos);const seat=min(8,max(0,+d[24]||0));R.position.y+=seat;R.rotation.set(0,q.act?atan2(q.act.dir.x,q.act.dir.z):q.yaw,0,'YXZ');R.visible=q.pos.distanceTo(G.camera.position)<220;if(!R.visible){q.gear?.reset();q.trace?.(Infinity,null);q.act=null;continue}

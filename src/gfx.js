@@ -1,6 +1,7 @@
 // Renderer, cascaded sun shadows, sky, and the HDR frame: opaque world, contact
 // shading, water and effects, volumetric haze, bloom, adaptation and grade.
 import {localLight,localFog} from './climate.js'
+import {phone,defaultQuality,pixels,shadow,fitFrame} from './phone-profile.js'
 import * as T from 'three'
 import {daylight,contacts,composite,airLight} from './daylight.js'
 const {min,max,exp}=Math
@@ -64,14 +65,14 @@ export const sky={
   moonDir:{value:V()},lunar:{value:0},detail:{value:2},wetGround:{value:0},
   sunDir:{value:V(0,1,0)},sunTint:{value:new T.Color()},zenith:{value:new T.Color()},horizon:{value:new T.Color()},nadir:{value:new T.Color()},skyMood:{value:new T.Vector4()},time:{value:0}
 }
-export const settings={quality:2}
+export const settings={quality:defaultQuality}
 export function createGraphics(canvas){
   const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false})
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=true
   renderer.toneMapping=T.NoToneMapping;renderer.info.autoReset=false;renderer.autoClear=false
   const scene=new T.Scene(),overlay=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.2,2600)
   const suns=[24,78,250].map((r,i)=>{
-    const l=new T.DirectionalLight(0xffffff,1);l.castShadow=true;l.shadow.mapSize.setScalar([2048,2048,2048][i])
+    const l=new T.DirectionalLight(0xffffff,1);l.castShadow=true;l.shadow.mapSize.setScalar(shadow(defaultQuality,i))
     Object.assign(l.shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:[170,300,700][i]});l.shadow.camera.updateProjectionMatrix()
     l.shadow.bias=[-.00022,-.0004,-.0007][i];l.shadow.normalBias=[.028,.075,.22][i];l.shadow.radius=[1.7,1.3,1.1][i]
     l.shadow.autoUpdate=false;l.userData={r,reach:[80,150,340][i]};scene.add(l,l.target);return l
@@ -126,7 +127,7 @@ export function createGraphics(canvas){
   const pmrem=new T.PMREMGenerator(renderer);let env,envAt=-99
   // ---- frame targets
   const HF=T.HalfFloatType,rt=(o={})=>new T.WebGLRenderTarget(4,4,{type:HF,depthBuffer:false,...o})
-  const main=rt({depthBuffer:true,samples:2,depthTexture:new T.DepthTexture(4,4,T.UnsignedIntType)})
+  const main=rt({depthBuffer:true,samples:phone?0:2,depthTexture:new T.DepthTexture(4,4,T.UnsignedIntType)})
   const wet=rt({depthBuffer:true,depthTexture:new T.DepthTexture(4,4,T.UnsignedIntType)})
   const aoA=rt({type:T.UnsignedByteType}),aoB=rt({type:T.UnsignedByteType}),fogA=rt(),fogB=rt(),mips=[0,1,2,3,4,5].map(()=>rt()),ups=[0,1,2,3,4].map(()=>rt()),lum=[rt(),rt()]
   lum.forEach(l=>l.setSize(1,1))
@@ -233,25 +234,41 @@ export function createGraphics(canvas){
       gl_FragColor=vec4(c,1.);
     }`,endU)
   let W=0,H=0,scale=1,ema=16,frames=0,hold=0
-  const css=new T.Vector2(),budget=()=>[1.25e6,1.9e6,2.7e6,4.2e6][settings.quality]
+  const css=new T.Vector2(),budget=()=>pixels(settings.quality)
   function resize(){
-    css.set(innerWidth,innerHeight);const pr=min(devicePixelRatio||1,Math.sqrt(budget()/(css.x*css.y)))*scale
-    W=max(320,Math.round(css.x*pr/2)*2);H=max(200,Math.round(css.y*pr/2)*2)
+    css.set(max(1,innerWidth),max(1,innerHeight))
+    const [w,h]=fitFrame(css.x,css.y,devicePixelRatio||1,budget(),scale)
+    W=w;H=h
     renderer.setPixelRatio(1);renderer.setSize(W,H,false)
     main.setSize(W,H);wet.setSize(W,H);const a=W>>1,b=H>>1
     aoA.setSize(a,b);aoB.setSize(a,b)
-    const div=[4,3,2,2][settings.quality]
+    const div=phone?[6,5,4,3][settings.quality]:[4,3,2,2][settings.quality]
     fogA.setSize(Math.ceil(W/div),Math.ceil(H/div));fogB.setSize(fogA.width,fogA.height)
     mips.forEach((m,i)=>m.setSize(max(2,a>>i),max(2,b>>i)));ups.forEach((m,i)=>m.setSize(max(2,a>>i),max(2,b>>i)))
     camera.aspect=css.x/css.y;camera.updateProjectionMatrix();endU.res.value.set(W,H);endU.fogRes.value.set(fogA.width,fogA.height)
   }
-  resize();addEventListener('resize',resize)
+  resize()
+  let pending
+  addEventListener('resize',()=>{
+    if(!phone)return resize()
+    // Safari sends a burst of resizes as the toolbar and keyboard animate.
+    clearTimeout(pending)
+    const apply=()=>{
+      if(css.x===innerWidth&&css.y===innerHeight)return
+      resize();canvas.dispatchEvent(new Event('framesize'))
+    }
+    if((css.x>css.y)!==(innerWidth>innerHeight))apply()
+    else pending=setTimeout(apply,90)
+  })
   // Hold the frame rate by trading resolution in small, rare steps.
   function pace(ms){
-    ema+=(min(80,ms)-ema)*.04;if(++frames<150||frames<hold)return
+    ema+=(min(80,ms)-ema)*.04;if(++frames<(phone?54:150)||frames<hold)return
     const old=scale
-    if(ema>20.5&&scale>.62)scale=max(.62,scale*.92);else if(ema<17.2&&scale<1&&ema>4)scale=min(1,scale*1.03)
-    if(old!==scale){resize();hold=frames+(scale>old?420:90)}
+    if(phone){
+      if(ema>24)scale=max(.6,scale-.1)
+      else if(ema>4&&ema<17.8)scale=min(1,scale+.05)
+    }else if(ema>20.5&&scale>.62)scale=max(.62,scale*.92);else if(ema<17.2&&scale<1&&ema>4)scale=min(1,scale*1.03)
+    if(old!==scale){resize();hold=frames+(scale>old?420:phone?48:90)}
   }
   const palette={zenith:[[.018,.028,.062],[.11,.13,.27],[.060,.175,.40]],horizon:[[.035,.055,.085],[.81,.265,.178],[.40,.58,.66]],nadir:[[.008,.013,.013],[.07,.055,.04],[.055,.085,.05]],sun:[[.12,.17,.29],[2.74,.78,.26],[3.3,2.85,2.1]],mist:[[.03,.05,.07],[.54,.225,.155],[.42,.55,.47]]}
   const tone=(k,n,t,o)=>{const p=palette[k];o.setRGB(...[0,1,2].map(i=>{const d=p[2][i]*(1-n)+p[0][i]*n;return d*(1-t)+p[1][i]*t}));return o}
@@ -280,13 +297,13 @@ export function createGraphics(canvas){
     scene.environmentIntensity=(.95+.35*night)*(1-.2*overcast)
     if(t-envAt>8||t<envAt||Math.abs((state.probe??-1)-night)>.28||Math.abs((state.cover??-1)-overcast)>.3){
       envAt=t;state.probe=night;state.cover=overcast
-      const next=pmrem.fromScene(envScene,0,1,3000,{size:settings.quality===3?256:128});scene.environment=next.texture;overlay.environment=next.texture;env?.dispose();env=next}
+      const next=pmrem.fromScene(envScene,0,1,3000,{size:phone?64:settings.quality===3?256:128});scene.environment=next.texture;overlay.environment=next.texture;env?.dispose();env=next}
   }
   const snap=V(),fwd=V(),q=V(),lm=new T.Matrix4(),inv=new T.Matrix4();let frame=0
   function aimShadows(focus){
     camera.getWorldDirection(fwd);fwd.y=0;fwd.normalize()
     suns.forEach((l,i)=>{
-      if(frame>2&&(settings.quality>2?i&&frame%[1,2,9][i]:(i===0?frame%2:i===1?frame%4!==1:frame%12!==3)))return
+      if(frame>2&&(phone?frame%[2,6,18][i]!==[0,1,3][i]:settings.quality>2?i&&frame%[1,2,9][i]:(i===0?frame%2:i===1?frame%4!==1:frame%12!==3)))return
       const r=l.userData.r,texel=2*r/l.shadow.mapSize.x
       q.copy(focus).addScaledVector(fwd,r*[.42,.5,.45][i])
       lm.lookAt(lightDir,snap.set(0,0,0),T.Object3D.DEFAULT_UP);inv.copy(lm).invert();q.applyMatrix4(inv);q.x=Math.round(q.x/texel)*texel;q.y=Math.round(q.y/texel)*texel;q.applyMatrix4(lm)
@@ -313,7 +330,7 @@ export function createGraphics(canvas){
     ;[['shadow0','m0'],['shadow1','m1'],['shadow2','m2']].forEach(([s,m],i)=>{fogU[s].value=suns[i].shadow.map?.depthTexture??null;fogU[m].value.copy(suns[i].shadow.matrix)})
     view.px.value.set(1/fogA.width,1/fogA.height);if(fogU.shadow0.value){fogPass(fogA);fogBlur(fogB)}
     let src=wet.texture,w=W,h=H
-    const levels=settings.quality<2?4:6
+    const levels=phone?(settings.quality<2?3:4):settings.quality<2?4:6
     mips.forEach((m,i)=>{if(i>=levels)return;downU.src.value=src;downU.first.value=i===0?1:0;downU.step_.value.set(1/w,1/h);down(m);src=m.texture;w=m.width;h=m.height})
     let low=mips[levels-1]
     for(let i=levels-2;i>=0;i--){upU.low.value=low.texture;upU.high.value=mips[i].texture;upU.step_.value.set(1/low.width,1/low.height);up(ups[i]);low=ups[i]}
@@ -324,7 +341,7 @@ export function createGraphics(canvas){
   return {lights,wetness,renderer,scene,overlay,camera,suns,weather,render,resize,pace,state,view,main,hooks,get size(){return [W,H,scale]},get ms(){return ema},quality(q){
     if(!Number.isInteger(q)||q<0||q>3)q=2
     if(frame&&q===settings.quality)return
-    const samples=[0,0,2,4][q]
+    const samples=phone?0:[0,0,2,4][q]
     if(main.samples!==samples){main.dispose();main.samples=samples}
-    settings.quality=sky.detail.value=q;scale=1;envAt=-99;frame=0;for(const [i,l] of suns.entries()){const n=[1024,1280,i?2048:1536,2048][q];if(l.shadow.mapSize.x!==n){l.shadow.mapSize.setScalar(n);l.shadow.map?.dispose();l.shadow.map=null}}resize()}}
+    settings.quality=sky.detail.value=q;scale=1;envAt=-99;frame=0;for(const [i,l] of suns.entries()){const n=shadow(q,i);if(l.shadow.mapSize.x!==n){l.shadow.mapSize.setScalar(n);l.shadow.map?.dispose();l.shadow.map=null}}resize()}}
 }

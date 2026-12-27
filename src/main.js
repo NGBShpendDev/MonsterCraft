@@ -77,10 +77,11 @@ G.leave=()=>{
   url.searchParams.delete('join');url.searchParams.delete('solo')
   if(url.href===location.href)location.reload();else location.replace(url)
 }
+import {phone,defaultQuality} from './phone-profile.js'
 G.stats={health:100,stamina:100,maxStamina:100,hunger:90,maxHealth:100,mana:100,maxMana:100}
 G.gfx=createGraphics(document.querySelector('#view'));G.scene=G.gfx.scene;G.camera=G.gfx.camera;G.overlay=G.gfx.overlay
 const bar=document.querySelector('#load i'),note=document.querySelector('#load p'),step=(n,t)=>{if(bar){bar.style.width=n+'%';note.textContent=t}}
-G.settings=()=>{const s=G.save.settings;G.gfx.quality(s.quality??2);G.flora.quality.value=s.quality??2;G.input.sensitivity=s.look||1;G.input.invert=!!s.invert}
+G.settings=()=>{const s=G.save.settings;G.gfx.quality(s.quality??defaultQuality);G.flora.quality.value=s.quality??defaultQuality;G.input.sensitivity=s.look||1;G.input.invert=!!s.invert}
 async function boot(){
   step(6,'Raising the land');const [s]=await Promise.all([loadSurfaces(),loadWorld()])
   step(24,'Growing the swamp');[G.terrain,G.water,G.flora]=await Promise.all([createTerrain(G.gfx,s),createWater(G.gfx),createFlora(G.gfx,s)]);G.flora.near=treesNear
@@ -202,14 +203,17 @@ boot().then(async()=>{
   // character turntable, map and input live, and redraw on a resize.
   let l=performance.now(),frozen=false,lastQuality
   addEventListener('resize',()=>{frozen=false})
+  G.gfx.renderer.domElement.addEventListener('framesize',()=>{frozen=false})
   document.addEventListener('visibilitychange',()=>{frozen=false})
   ;(function frame(n){
     requestAnimationFrame(frame)
+    // A quiet title screen leaves headroom for the character preview.
+    if(phone&&!G.playing&&n-l<40)return
     const ms=n-l,dt=min(.05,max(.001,ms/1000))
     l=n;G.tick(dt)
     const still=paused()&&G.ui.page!=='garden'&&!G.field?.shot&&!G.vault?.active&&!G.siege?.active
     if(!still||!frozen||lastQuality!==G.save.settings.quality)G.draw(dt)
     frozen=still;lastQuality=G.save.settings.quality
-    if(!still&&G.save.settings.pace!==false&&!document.hidden)G.gfx.pace(ms)
+    if(!still&&G.playing&&G.save.settings.pace!==false&&!document.hidden)G.gfx.pace(ms)
   })(l)
 }).catch(e=>{console.error(e.stack);step(100,'Something went wrong: '+e.message);window.ready='error'})

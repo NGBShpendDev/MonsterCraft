@@ -13,7 +13,7 @@ export const guide=`<h3>DualSense</h3><div class="keys">`+[
   ['Right stick','Scroll or move pointer · R3 toggle pointer · × click']
 ].map(([a,b])=>'<kbd>'+a+'</kbd><span>'+b+'</span>').join('')+'</div>'
 
-export function actions(G){
+export function actions(G,instructions=guide){
   const buttons=[
     ['bag','Pack'],['craft','Craft'],['skills','Skills'],['map','Map'],
     ['beasts','Beasts'],['hunts','Hunts'],['town','Town'],['journal','Journal'],
@@ -24,7 +24,7 @@ export function actions(G){
     ...(G.net.online?[['chat','Chat'],['ping','Ping']]:[['photo','Photo mode']]),
     ['help','Controls'],['menu','Settings']
   ]
-  return '<section class="field-actions"><div>'+buttons.map(([a,b])=>'<button data-do="padAction" data-v="'+a+'">'+b+'</button>').join('')+'</div><aside>'+guide+'</aside></section>'
+  return '<section class="field-actions"><div>'+buttons.map(([a,b])=>'<button data-do="padAction" data-v="'+a+'">'+b+'</button>').join('')+'</div><aside>'+instructions+'</aside></section>'
 }
 
 const controls='button:enabled,summary,a[href],input:enabled:not([type=hidden]),select:enabled,textarea:enabled,[tabindex="0"],[role=button]'

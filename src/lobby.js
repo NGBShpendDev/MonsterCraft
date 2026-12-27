@@ -33,7 +33,7 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
     if(state==='online'){
       reconnect.close()
       updateParty()
-      G.hud.toast(ui.modal?'Reconnected':'Reconnected · Click to look around')
+      G.hud.toast(ui.modal||G.input.touch?'Reconnected':'Reconnected · Click to look around')
       return
     }
     const failed=state==='failed'
@@ -96,12 +96,12 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
           ${action('replace','Replace solo world')}`
       }else if(next==='host'){
         modes.innerHTML=`<div class="room-label">Host world ${back}</div>
-          <p class="explainer">Press <kbd>Esc</kbd> in the world to invite up to three friends${hosted?'':' on your Wi-Fi'}. Anyone with the code can revisit.</p>
+          <p class="explainer">${G.input.touch?'Tap the party code':'Press <kbd>Esc</kbd>'} in the world to invite up to three friends${hosted?'':' on your Wi-Fi'}. Anyone with the code can revisit.</p>
           <label class="pvp"><input type="checkbox" id="pv"> Allow players to fight each other</label>
           ${action('create','Open world','invite')}`
       }else{
         modes.innerHTML=`<div class="room-label"><label for="cd">World code</label> ${back}</div>
-          <input id="cd" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="8" placeholder="Enter code" aria-describedby="invite-help">
+          <input id="cd" enterkeyhint="go" autocorrect="off" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="8" placeholder="Enter code" aria-describedby="invite-help">
           <p id="invite-help" class="explainer">Use the code or invite link from your friend.</p>
           ${action('join','Join world','enter')}`
         const code=find('#cd')
@@ -182,7 +182,7 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
   // An invite URL needs a reachable host name. A loopback address only works on this device.
   const link=()=>new URL('?join='+G.net.code,location.href).href
   const local=()=>['localhost','127.0.0.1','[::1]'].includes(location.hostname)
-  const canLink=()=>hosted||!local()
+  const canLink=()=>!local()
   const friends=()=>[...G.net.peers.values()]
   const host=id=>G.net.host===id||G.net.auth&&id===G.net.pid
   const occupancy=()=>`${friends().length+1} / 4`
@@ -231,10 +231,11 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
       ${canLink()?`<div class="share-row"><input aria-label="Invite link" value="${esc(link())}" readonly>
         <button class="big" data-copy="link">${icon('link')} Copy link</button></div>`
       :'<p>Share the Wi-Fi address from your server window and this code.</p>'}
+      ${navigator.share&&canLink()?'<button data-copy="share">'+icon('invite')+' Share invite</button>':''}
       <p class="share-note" role="status">Anyone with this code can revisit your world.</p>
       <div class="room-label">Party</div>
       <ul>${roster.map(q=>`<li>${glyph('folk')}<b>${displayName(q)}</b>${q.id===G.net.pid?'<small>You</small>':''}${role(q.id)}</li>`).join('')}</ul>
-      ${G.net.auth?`<label class="pvp"><input type="checkbox" data-set="pvp" ${G.world?.pvp?'checked':''}> Allow players to fight each other</label>`:`<p>${G.world?.pvp?'Players can fight each other.':'Friendly fire is off.'}</p>`}
+      ${G.net.roomOwner?`<label class="pvp"><input type="checkbox" data-set="pvp" ${G.world?.pvp?'checked':''}> Allow players to fight each other</label>`:`<p>${G.world?.pvp?'Players can fight each other.':'Friendly fire is off.'}</p>`}
       <p class="party-help"><kbd>Enter</kbd> Chat &nbsp; <kbd>N</kbd> Ping &nbsp; <kbd>E</kbd> Revive</p>
       <div class="room-actions"><button class="big" data-do="close">Resume</button>
         <button data-do="quit">Save and leave</button></div>
@@ -245,6 +246,11 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
     if(e.target.matches('.share-row input'))return e.target.select()
     const kind=e.target.closest('[data-copy]')?.dataset.copy
     if(!kind)return
+    if(kind==='share'){
+      try{await navigator.share({title:'Mirewild',text:'Join my Mirewild world · '+G.net.code,url:link()})}
+      catch(e){if(e.name!=='AbortError')root.querySelector('.share-note').textContent='Use Copy link or share the world code.'}
+      return
+    }
     const note=root.querySelector('.share-note'),url=kind==='link'
     try{
       await navigator.clipboard.writeText(url?link():G.net.code)
@@ -255,7 +261,7 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
         const code=root.querySelector('.room-pane .code')
         if(code)getSelection().selectAllChildren(code)
       }
-      note.textContent='Press Ctrl+C or ⌘C to copy the selected text.'
+      note.textContent=G.input.touch?'Touch and hold the selection to copy.':'Press Ctrl+C or ⌘C to copy the selected text.'
     }
   })
   return {updateParty,invite,placeTags}

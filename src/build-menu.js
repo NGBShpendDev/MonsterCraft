@@ -28,6 +28,11 @@ import {book} from './workbook.js'
 export const buildMenu=(G,category,pic)=>book(G,category,pic,descriptions)
 export function buildBar(G,pic,cost){
   const B=G.build,p=pieces[B.index]
+  if(G.input.touch){
+    const tips={remove:'Clear to salvage · Move to reposition furniture',dig:'Hold Dig · Pinch to resize',raise:'Hold Raise · 1 clay · Pinch to resize'}
+    const tip=tips[B.tool]||(B.moving?'Place or cancel':repeatable(p.id)?'Layout to start a row · Turn to rotate':'Place or copy · Pinch to change piece')
+    return '<div class="costs">'+(B.tool==='build'&&!B.moving?cost(G,B.cost(p)):'')+'<span class="tip">'+tip+'</span></div>'
+  }
   const tips={remove:'Click to salvage · E to move furniture',dig:'Hold click to dig · Scroll to resize',raise:'Hold click to raise · 1 clay · Scroll to resize'}
   const tools=[['build','Build'],['remove','Salvage'],['dig','Dig'],['raise','Raise']]
   const head='<div class="tools"><span class="on"><kbd>Tab</kbd>Book</span>'+tools.map(([k,t],i)=>
