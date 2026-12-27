@@ -41,8 +41,12 @@ export async function createWater(gfx){
       vec4 sc=shadowM*vec4(w,1.);float lit=1.;vec2 e=abs(sc.xy-.5);if(max(e.x,e.y)<.49)lit=texture(shadow,vec3(sc.xy,sc.z-.0008));
       float day=clamp(sunPower/5.4,0.,1.2);
       vec3 amb=mix(horizon,zenith,.5)*(.55+.45*day);
+      float canal=1.-smoothstep(109.,142.,length(w.xz));
+      cover*=1.-canal*.95;
       vec3 absorb=mix(vec3(.95,.62,.92),vec3(.62,.30,.27),max(open*.6,sea));
       vec3 murk=mix(vec3(.040,.052,.020),vec3(.012,.050,.052),max(open*.55,sea))*(amb*1.5+sunTint*lit*.34*day);
+      absorb=mix(absorb,vec3(1.06,.43,.39),canal);
+      murk=mix(murk,vec3(.009,.057,.063)*(amb*1.42+sunTint*lit*.35*day),canal);
       vec3 col;
       if(under){col=mix(bedC,skyBase(refract(V,-N,1.33)+vec3(0.,.001,0.))*.6,.5);gl_FragColor=vec4(col,1.);return;}
       vec3 tr=exp(-absorb*path*1.15);col=bedC*tr+murk*(1.-tr);
@@ -54,7 +58,7 @@ export async function createWater(gfx){
         float z=metres(texture2D(depth,uv).r);float dz=-q.z-z;if(dz>0.&&dz<st*1.7+.35){float a=t-st,b=t;for(int k=0;k<4;k++){float m=(a+b)*.5;vec3 q2=vp+vr*m;vec4 c2=proj*vec4(q2,1.);uv=c2.xy/c2.w*.5+.5;if(-q2.z>metres(texture2D(depth,uv).r))b=m;else a=m;}
           huv=uv;vec2 ed=smoothstep(vec2(0.),vec2(.09),uv)*smoothstep(vec2(1.),vec2(.91),uv);hit=ed.x*ed.y;break;}}
       if(hit>0.)rs=mix(rs,min(texture2D(scene,huv).rgb,vec3(5.)),hit);
-      col=mix(col,rs,fres*(1.-cover*.93));
+      col=mix(col,rs,mix(fres,.16+.84*fres,canal)*(1.-cover*.93));
       vec3 H=normalize(sunDir-V);float sp=pow(max(0.,dot(N,H)),mix(420.,140.,open));col+=sunTint*sp*sunPower*3.2*lit*(1.-cover)*step(0.,sunDir.y);
       if(cover>.003){vec3 wc=mix(vec3(.045,.078,.016),vec3(.085,.115,.028),lh)*mix(.55,1.2,vfbm(w.xz*.6));vec3 wl=wc*(amb*2.1+sunTint*lit*sunPower*.36*max(.15,sunDir.y+.2));col=mix(col,wl,cover*.94);}
       float foam=smoothstep(.16,.0,path)*(.35+.65*sea);foam*=smoothstep(.35,.75,vnoise(w.xz*5.+time*.3)+.25);col=mix(col,(amb*.9+sunTint*lit*.4*day)*.55,foam*.45);

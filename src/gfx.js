@@ -176,12 +176,19 @@ export function createGraphics(canvas){
       vec2 u=v;if(underwater>.5)u+=vec2(sin(v.y*22.+time*2.),cos(v.x*19.+time*1.7))*.0028;
       vec2 o=1./res;vec4 fg=fogTap(u,metres(texture2D(depth,u).r));vec3 c=tap(u,fg);
       vec3 n=tap(u+vec2(o.x,0.),fg),s=tap(u-vec2(o.x,0.),fg),e=tap(u+vec2(0.,o.y),fg),w=tap(u-vec2(0.,o.y),fg);
-      vec3 blur=(n+s+e+w)*.25;vec3 hi=max(c,max(max(n,s),max(e,w))),lo=min(c,min(min(n,s),min(e,w)));c=clamp(c+(c-blur)*.42,lo*.92,hi*1.06);
+      vec3 blur=(n+s+e+w)*.25;vec3 hi=max(c,max(max(n,s),max(e,w))),lo=min(c,min(min(n,s),min(e,w)));
+      // Filter high contrast silhouettes along their tangent, keep material detail.
+      vec3 weights=vec3(.2126,.7152,.0722);
+      vec2 grad=vec2(dot(n-s,weights),dot(e-w,weights));
+      float edge=smoothstep(.27,.76,length(grad)/(.04+dot(hi,weights)));
+      vec2 axis=vec2(-grad.y,grad.x)/max(.001,length(grad))*o*.73;
+      vec3 along=(tap(u+axis,fg)+tap(u-axis,fg))*.5;
+      c=clamp(mix(c+(c-blur)*.28,along,edge*.58),lo*.94,hi*1.045);
       c+=texture2D(bloom,u).rgb*.075;
       if(underwater>.5)c=mix(c,vec3(.03,.10,.085),.55);
       float key=texture2D(lum,vec2(.5)).r;c*=grade.x*clamp(.25/(key+.045),.55,2.7);
       float vig=length((v-.5)*vec2(1.,.82));c*=1.-.62*smoothstep(.32,.86,vig);
-      c=agx(c);
+      c=agx(c);c*=mix(vec3(.87,.91,.96),vec3(1.05,1.025,1.),smoothstep(.02,.36,dot(c,weights)));
       float l=dot(c,vec3(.2126,.7152,.0722));
       c=mix(c,c*vec3(.90,1.02,1.03)+vec3(0.,.004,.005),1.-smoothstep(.0,.28,l));c=mix(c,c*vec3(1.05,1.01,.93),smoothstep(.25,.9,l));
       c=l+(c-l)*(1.02-.55*grade.y);float gm=max(0.,c.g-max(c.r,c.b));c-=vec3(-.10,.16,-.02)*gm;
@@ -228,7 +235,7 @@ export function createGraphics(canvas){
     for(const l of suns){l.color.copy(sky.sunTint.value).multiplyScalar(.36);l.intensity=I*(night>.5?3.2:1)}
     // Hold onto the mist outside the palisade while keeping the market legible.
     const street=Math.max(0,Math.min(1,(158-Math.hypot(camera.position.x,camera.position.z))/48))
-    fogU.density.value.set((1-.46*street)*(.0042+.0075*twilight+.004*night+.007*overcast)*(1+1.8*gloom),.13,(.0007+.0016*overcast)*(1+gloom),1)
+    fogU.density.value.set((1-.60*street)*(.0042+.0075*twilight+.004*night+.007*overcast)*(1+1.8*gloom),.13,(.0007+.0016*overcast)*(1+gloom),1)
     scene.environmentIntensity=(.95+.35*night)*(1-.2*overcast)
     if(t-envAt>6||t<envAt){envAt=t;const next=pmrem.fromScene(envScene,0,1,3000);scene.environment=next.texture;overlay.environment=next.texture;env?.dispose();env=next}
   }

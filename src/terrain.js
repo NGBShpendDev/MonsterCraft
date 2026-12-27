@@ -33,25 +33,50 @@ export async function createTerrain(gfx,surfaces){
   const vertex=`uniform vec3 eye;attribute vec4 patch_;varying vec3 vWorld;${heightGLSL}
     vec3 landVertex(){float s=patch_.z;vec2 g=position.xz;vec2 w=patch_.xy+g*s;float d=distance(vec3(w.x,ground(w),w.y),eye);
       float k=smoothstep(.72,.96,d/patch_.w);w-=fract(g*.5)*2.*s*k;return vec3(w.x,ground(w),w.y);}`
+  // Two channels hold wide pools of light and reflected lantern cores.
+  // Baking the stationary street lights avoids a shader loop over the whole city.
+  const lamps={value:null}
+  function lightStreets(points){
+    const size=1024,data=new Uint8Array(size*size*2)
+    for(const {x,z,y,p} of points){
+      if(Math.hypot(x,z)>117||y<2.3)continue
+      const u=x*4+size/2,v=z*4+size/2,h=Math.min(5,y-1.72),power=(p||7)/12
+      for(let j=Math.floor(v)-24;j<=v+24;j++)for(let i=Math.floor(u)-24;i<=u+24;i++){
+        const d=((i+.5-u)**2+(j+.5-v)**2)/16,k=(j*size+i)*2
+        data[k]=Math.min(255,data[k]+160*power*Math.exp(-d/(h*2.2)))
+        data[k+1]=Math.min(255,data[k+1]+255*power*Math.exp(-d/.23))
+      }
+    }
+    const t=new T.DataTexture(data,size,size,T.RGFormat)
+    t.minFilter=t.magFilter=T.LinearFilter;t.needsUpdate=true;lamps.value=t
+  }
   const mat=new T.MeshStandardMaterial({roughness:1,metalness:0})
   mat.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,land,{eye,ga:{value:ga},gn:{value:gn},time:sky.time,wetness:gfx.wetness})
+    Object.assign(s.uniforms,land,{eye,streetMap:lamps,mood:sky.skyMood,ga:{value:ga},gn:{value:gn},time:sky.time,wetness:gfx.wetness})
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+vertex)
       .replace('#include <beginnormal_vertex>','vec3 lv=landVertex();vec3 objectNormal=vec3(0.,1.,0.);')
       .replace('#include <begin_vertex>','vec3 transformed=lv;vWorld=lv;')
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-      varying vec3 vWorld;uniform vec3 eye;uniform sampler2D maskMap;uniform highp sampler2DArray ga,gn;uniform float time,wetness;${heightGLSL}${noiseGLSL}
-      vec4 lA[5];vec3 landN;float landRough,landAO;vec3 landC;
+      varying vec3 vWorld;uniform vec3 eye;uniform sampler2D maskMap,streetMap;uniform vec4 mood;uniform highp sampler2DArray ga,gn;uniform float time,wetness;${heightGLSL}${noiseGLSL}
+      vec4 lA[5];vec3 landN;float landRough,landAO;vec3 landC,lantern;
       void taps(vec2 uv,float layer,float blend,out vec3 c,out vec3 n){
         vec2 u2=mat2(.8,.6,-.6,.8)*uv*.83+.37;c=mix(texture(ga,vec3(uv,layer)).rgb,texture(ga,vec3(u2,layer)).rgb,blend);
         vec3 a=texture(gn,vec3(uv,layer)).xyz,b=texture(gn,vec3(u2,layer)).xyz;b.xy=(b.xy*2.-1.)*mat2(.8,.6,-.6,.8);a.xy=a.xy*2.-1.;n=mix(a,b,blend);
       }
       // Worn setts laid in rings round each market. x,y: slope along and across the ring. z: stone height. w: stone tone.
       vec4 setts(vec2 q,float s){float r=length(q),row=floor(r/s),mid=(row+.5)*s,n=max(6.,floor(6.2832*mid/(s*1.45))),a=(atan(q.y,q.x)/6.2832+.5)*n+mod(row,2.)*.5+vnoise(vec2(row*7.3,1.))*2.,c=mod(floor(a),n);
-        vec2 id=vec2(row,c),j=vec2(vnoise(id*3.7+.5),vnoise(id*5.1+20.))-.5;vec2 u=vec2(fract(r/s),fract(a))*2.-1.+j*.10;vec2 e=abs(u);float d=max(pow(e.x,1.2),pow(e.y,1.15));
-        vec2 g=sign(u)*pow(min(e,vec2(1.)),vec2(6.));vec2 er=q/max(r,.01),et=vec2(-er.y,er.x);vec2 sl=er*g.x+et*g.y*.8+j*.12;return vec4(sl,1.-smoothstep(.80,.98,d),vnoise(id*9.1+3.));}
+        vec2 id=vec2(row,c),j=vec2(vnoise(id*3.7+.5),vnoise(id*5.1+20.))-.5;vec2 u=vec2(fract(r/s),fract(a))*2.-1.+j*.063;
+        // Rounded corners and irregular cuts at two different scales.
+        float grit=vnoise(q*29.)-.5;
+        vec2 e=abs(u)+.052*grit+.075*(vnoise(q*7.8)-.5);
+        float d=length(max(e-.76,0.))+.76;
+        float lip=smoothstep(.77,.97,d);
+        vec2 g=sign(u)*max(e-.76,0.)*4.5;
+        vec2 er=q/max(r,.01),et=vec2(-er.y,er.x);
+        vec2 sl=(er*g.x+et*g.y*.76)*lip+j*.145;
+        return vec4(sl,1.-smoothstep(.86,1.01,d),vnoise(id*9.1+3.));}
       void shadeLand(){
-        vec2 p=vWorld.xz;vec4 m=texture2D(maskMap,(p+${half.toFixed(1)})/${size.toFixed(1)});float dist=distance(vWorld,eye);
+        lantern=vec3(0.);vec2 p=vWorld.xz;vec4 m=texture2D(maskMap,(p+${half.toFixed(1)})/${size.toFixed(1)});float dist=distance(vWorld,eye);
         vec3 N=groundNormal(p,.9);float slope=1.-N.y;
         float n1=vnoise(p*.071),n2=vnoise(p*.31+9.),n3=vnoise(p*1.3);
         float blend=smoothstep(.35,.65,vnoise(p*.17+31.));
@@ -89,7 +114,7 @@ export async function createTerrain(gfx,surfaces){
         else{${villages.map(v=>`{vec2 q=p-vec2(${v.x.toFixed(1)},${v.z.toFixed(1)});if(dot(q,q)<260.){hub=q;unit=.62;pave=smoothstep(14.6,13.,length(q));}}`).join('')}}
         vec4 st=vec4(0.);
         if(pave>.01){st=setts(hub,unit);float fade=smoothstep(26.,70.,dist);pave*=smoothstep(.14,.34,vnoise(p*.33+50.)*.7+vnoise(p*1.7)*.3+.10*fade);st.z=mix(st.z,.82,fade);st.xy*=1.-fade;
-          vec3 stone=mix(vec3(.105,.098,.085),vec3(.225,.205,.17),st.w)*mix(.8,1.2,n1)*(.86+.28*n3);stone=mix(stone,vec3(.05,.075,.028),smoothstep(.56,.8,vnoise(p*.55+12.))*.55);
+          vec3 stone=mix(vec3(.078,.085,.09),vec3(.246,.216,.179),st.w)*mix(.8,1.2,n1)*(.86+.28*n3);stone=mix(stone,vec3(.05,.075,.028),smoothstep(.56,.8,vnoise(p*.55+12.))*.55);
           // Dark basalt borders, brass inlays and turquoise lozenges.
           if(R<113.){
             float ring=min(min(abs(R-24.2),abs(R-28.6)),min(abs(R-34.8),abs(R-17.6)));
@@ -101,10 +126,30 @@ export async function createTerrain(gfx,surfaces){
             vec3 tile=mix(vec3(.035,.055,.059),vec3(.025,.235,.202),1.-smoothstep(.40,.46+edge,motif));
             stone=mix(stone,mix(tile,vec3(.59,.318,.092),gold),border*(1.-smoothstep(38.,85.,dist)));
           }
-          float k=pave*st.z;cs=mix(cs*mix(1.,.62,pave),stone*mix(1.,.62,damp_),k);landC=cs;landRough=mix(landRough,mix(.78,.34,wetness),k*(1.-puddle));landAO=mix(landAO,.55+.45*st.z,pave);ns.xy=mix(ns.xy,ns.xy*.35,k);}
+          float grain=vnoise(p*49.);
+          float polish=smoothstep(.46,.79,.49*n2+.21*n3+.30*st.w+wetness*.39);
+          float k=pave*st.z;
+          stone*=mix(.74,1.14,grain)*mix(1.,.69,polish)*mix(.92,1.11,hs);
+          cs=mix(cs*mix(1.,.47,pave),stone*mix(1.,.63,damp_),k);
+          landC=cs;landRough=mix(landRough,mix(.77,.21,polish),k*(1.-puddle));
+          landAO=mix(landAO,.41+.59*st.z,pave);
+          ns.xy=mix(ns.xy,ns.xy*mix(.58,.18,polish),k);
+          if(R<116.&&mood.x>.01){
+            float light=texture2D(streetMap,p/256.+.5).r;
+            vec3 view=eye-vWorld;
+            vec2 offset=-view.xz/max(.75,view.y);
+            // Trace into the lamp field at the typical heights of a post and a hanging light.
+            vec2 q=p+ns.xy*.44+(grain-.5)*.31;
+            float reflection=texture2D(streetMap,(q+offset*3.)/256.+.5).g;
+            reflection+=texture2D(streetMap,(q+offset*4.45)/256.+.5).g;
+            float glint=reflection*polish*wetness*(.18+.82*grain)*(.55+.45*st.z);
+            lantern=vec3(1.,.34,.078)*mood.x*k*(light*.105+glint*.62)*(1.-smoothstep(14.,35.,dist));
+          }
+        }
         landN=normalize(N*max(.2,sqrt(max(0.,1.-dot(ns.xy,ns.xy))))+(T_*ns.x-B_*ns.y)*s+vec3(st.x,0.,st.y)*.55*pave*(1.-puddle));
       }`)
       .replace('#include <map_fragment>','shadeLand();diffuseColor.rgb=landC;')
+      .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=lantern;')
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=landRough;')
       .replace('#include <normal_fragment_begin>','vec3 normal=normalize((viewMatrix*vec4(landN,0.)).xyz);vec3 nonPerturbedNormal=normal;')
       .replace('#include <normal_fragment_maps>','')
@@ -132,5 +177,5 @@ export async function createTerrain(gfx,surfaces){
     const w=x1-x0+1,h=z1-z0+1,d=new Float32Array(w*h);for(let j=0;j<h;j++)for(let i=0;i<w;i++)d[j*w+i]=field[(z0+j)*N+x0+i]
     const t=new T.DataTexture(d,w,h,T.RedFormat,T.FloatType);t.needsUpdate=true;renderer.copyTextureToTexture(t,hm,null,new T.Vector2(x0,z0));t.dispose()
   }
-  return {mesh,update,get patches(){return n}}
+  return {mesh,update,lightStreets,get patches(){return n}}
 }

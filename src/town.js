@@ -112,6 +112,7 @@ export async function createTown(G,surfaces){
   chests.push({id:'temple',x:temple.x,z:temple.z+36,yaw:0,tier:3});for(const c of chests)put('chest',c.x,c.z,c.yaw)
   put('camp',start.x-3.2,start.z-4,0);lamps.push({x:start.x-3.2,y:height(start.x-3.2,start.z-4)+.7,z:start.z-4,c:0xffb070,p:15});smokes.push([start.x-3.2,height(start.x-3.2,start.z-4)+1.2,start.z-4,1]);stations.push({kind:'cook',x:start.x-3.2,z:start.z-4,r:2.6})
   put('sign',start.x+3.6,start.z-6,PI*.4);put('clutter-1',start.x-6.4,start.z-2,1.2);put('stump',start.x-5.2,start.z-6.2,0)
+  G.terrain.lightStreets(lamps)
   // ---- a few real lights follow the nearest lamps
   const pool=Array.from({length:6},()=>{const l=new T.PointLight(0xffb878,0,15,1.7);G.scene.add(l);return l}),near=[]
   let clock=0;T_.extra=[]

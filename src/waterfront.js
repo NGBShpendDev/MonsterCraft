@@ -103,38 +103,84 @@ function guildSigns(scene) {
   scene.add(signs)
 }
 
+// Bent sprays with a darker underside. Carry the wind weight in the last
+// material channel so leaves and timber can share an instanced draw.
+function leaf(b, x, y, z, a, len, rise, c, wide = 0.32) {
+  const dx = cos(a) * len,
+    dz = sin(a) * len
+  function point(u, v, h, w, ao) {
+    return b.vert(
+      x + dx * u - dz * v,
+      y + rise * u + len * h,
+      z + dz * u + dx * v,
+      cos(a) * 0.55 - sin(a) * v,
+      1,
+      sin(a) * 0.55 + cos(a) * v,
+      u,
+      v,
+      { l: L.leaf, c, ao, v: w }
+    )
+  }
+  const k = point(0, 0, 0, 0, 0.42)
+  point(0.42, wide, 0.16, 0.5, 0.85)
+  point(1, 0, 0, 1, 1)
+  point(0.54, -wide, 0.12, 0.5, 0.95)
+  b.x.push(k, k + 1, k + 2, k, k + 2, k + 3, k + 2, k + 1, k, k + 3, k + 2, k)
+}
+
 function shadeTree(b, pink) {
-  const leaf = pink ? [0xdf6691, 0xf990a3, 0xfcbdad, 0xb94776] : [0x438667, 0x709f42, 0xa5b542, 0x4c853c]
+  const colors = pink
+    ? [0xc74d79, 0xff98ab, 0xffe3cf, 0xed8892, 0xffc6bc]
+    : [0x386543, 0x679447, 0x9dba49, 0x507539, 0xc3c958]
+  const wood = { l: L.bark, c: 0x957052, flat: 1 }
   b.cyl(0, -0.12, 0, 1.46, 1.39, 0.68, { l: L.stone, c: 0xb9ac95, n: 12 })
   b.cyl(0, 0.56, 0, 1.47, 1.47, 0.14, { l: L.temple, c: 0xe8cc9e, n: 12, top: { c: 0x39261c } })
-  b.cyl(0, 0.65, 0, 0.38, 0.16, 4.4, { l: L.bark, c: 0x946a49, wob: 0.2 })
-  for (let i = 0; i < 9; i++) {
+  b.cyl(0, 0.65, 0, 0.38, 0.12, 4.7, { ...wood, wob: 0.2 })
+  for (let i = 0; i < 11; i++) {
     const a = i * 2.4,
-      d = 1.8 - i * 0.17,
-      y = 3.95 + i * 0.34
-    const x = cos(a) * d,
-      z = sin(a) * d
-    b.beam([0, 2.5 + i * 0.25, 0], [x, y, z], 0.16, { l: L.bark, c: 0x926342 })
-    b.ball(x, y, z, 1.58, { l: L.earth, c: leaf[i % 4], n: 7, sy: 0.69 })
-    if (!b.lite)
-      for (let j = 0; j < 23; j++) {
-        const t = j * 2.4 + i
-        b.ball(x + cos(t) * 1.32, y + b.r(-0.51, 0.75), z + sin(t) * 1.32, b.r(0.25, 0.56), {
-          l: L.earth,
-          c: b.pick(leaf),
-          sy: 0.82,
-          n: 5,
-          m: 4
-        })
+      d = 1.96 - i * 0.15,
+      x = d * cos(a),
+      z = d * sin(a),
+      y = 3.75 + i * 0.29
+    const crotch = [x * 0.55, 2.94 + i * 0.24, z * 0.45]
+    b.beam([0, 2.3 + i * 0.27, 0], crotch, 0.21, wood)
+    b.beam(crotch, [x, y, z], 0.125, wood)
+    for (let j = 0; j < 10; j++) {
+      const t = j * 2.4 + a,
+        r = b.r(0.32, 1.48),
+        px = x + cos(t) * r,
+        pz = z + sin(t) * r,
+        py = y + b.r(-0.34, 0.82)
+      b.beam([x, y, z], [px, py, pz], 0.052, wood)
+      const count = b.lite ? 14 : 58
+      for (let n = 0; n < count; n++) {
+        const angle = n * 2.4 + t,
+          h = b.r(-1, 1),
+          radius = Math.sqrt(1 - h * h) * b.r(0.15, 0.64)
+        const len = b.lite ? b.r(0.46, 0.72) : b.r(0.16, 0.41)
+        leaf(
+          b,
+          px + radius * cos(angle),
+          py + h * 0.44,
+          pz + radius * sin(angle),
+          angle,
+          len,
+          len * (h - 0.25),
+          b.pick(colors),
+          0.42
+        )
       }
+    }
   }
-  for (let i = 0; i < 22; i++)
-    b.ball(cos(i * 2.4) * 1.06, b.r(0.7, 0.95), sin(i * 2.4) * 1.06, 0.29, {
-      l: L.earth,
-      c: b.pick([0xfbc452, 0x5c893b, 0xb24161]),
-      n: 5,
-      m: 3
-    })
+  for (let i = 0; i < 45; i++) {
+    const a = i * 2.4,
+      x = cos(a) * 1.06,
+      z = sin(a) * 1.06
+    for (let j = 0; j < (b.lite ? 3 : 10); j++)
+      leaf(b, x, 0.7, z, a + j * 2.4, b.r(0.24, 0.57), b.r(0.03, 0.56), b.pick([0x487433, 0x738834, 0x95b441]))
+    const y = b.r(1.02, 1.3)
+    for (let j = 0; j < 6; j++) leaf(b, x, y, z, (j * PI) / 3, 0.116, 0.065, i % 2 ? 0xffbd48 : 0xf2828c, 0.46)
+  }
   return {
     solids: [
       { x: 0, z: 0, r: 1.4, h: 0.7 },
@@ -172,7 +218,23 @@ function silk(b, c) {
         bulge: 0.45,
         n: 9
       })
-      lamp(b, s * 2.15, 3.93 + 0.44 * (i !== 1), z, lamps, 0.52)
+      const x = s * 2.15,
+        y = 3.96 + 0.44 * (i !== 1)
+      b.cyl(x, y + 0.47, z, 0.19, 0.13, 0.075, brass)
+      b.cyl(x, y - 0.055, z, 0.13, 0.19, 0.065, brass)
+      b.cyl(x, y - 0.13, z, 0.04, 0.035, 0.08, brass)
+      for (let k = 0; k < 5; k++) {
+        const r = 0.185 + 0.08 * sin((PI * (0.06 + 0.09 * k)) / 0.48)
+        b.cyl(x, y + 0.06 + 0.09 * k, z, r, r, 0.012, { ...brass, n: 14 })
+        b.cyl(x + (k - 2) * 0.025, y - 0.39 + 0.025 * Math.abs(k - 2), z, 0.021, 0.008, 0.3, {
+          l: L.cloth,
+          c: 0xac2b17,
+          n: 4
+        })
+      }
+      const top = 5.91 - 1.22 * (1 - (z * z) / 25)
+      b.cyl(x, y + 0.54, z, 0.011, 0.011, top - y - 0.54, brass)
+      lamps.push({ x, y: y + 0.24, z, c: 0xff9545, p: 12 })
     }
   }
   return { lamps }

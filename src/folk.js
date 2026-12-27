@@ -31,7 +31,7 @@ export async function createFolk(G){
   // Small groups in the gaps between neighbouring stalls and at the docks.
   for(let k=0;k<16;k++){
     const a=k*PI/8
-    for(const r of (k%2?[19,32.8,54.9]:[40.7])){
+    for(const r of (k%2?[24,32.8,57.45]:[40.7])){
       if(k%2===0&&k===4)continue
       for(const side of [-1,1]){
         const t=a+side*.83/r
@@ -42,7 +42,7 @@ export async function createFolk(G){
   for(let k=0;k<8;k++){
     const a=(k+.5)*PI/4
     for(const side of [-1,1]){
-      const t=a+side*.016
+      const t=a+side*.012
       mk({town:'city',role:'chat',x:67*cos(t),z:67*sin(t),y:1.78,yaw:atan2(side*sin(a),-side*cos(a))},i++)
     }
   }
