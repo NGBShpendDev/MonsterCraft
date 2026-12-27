@@ -106,7 +106,9 @@ export function mountDrill(menu){
   if(!panel)return
   const key=panel.querySelector('.bell-key'),bar=key.querySelector('i'),score=key.querySelector('span')
   const title=key.querySelector('b'),note=panel.querySelector('small')
-  let game,frame,time
+  // A key press can arrive before the browser dispatches the details toggle.
+  const reset=()=>practiceRound(+panel.dataset.span)
+  let game=reset(),frame,time
   const update=now=>{
     if(!panel.isConnected||!panel.open||menu.hidden)return
     const {phase,remaining,round,score:total,held}=game.tick((now-time)/1000)
@@ -123,14 +125,16 @@ export function mountDrill(menu){
   }
   panel.ontoggle=()=>{
     cancelAnimationFrame(frame)
-    if(panel.open){game=practiceRound(+panel.dataset.span);time=performance.now();update(time)}
+    if(!panel.open){game=reset();delete key.dataset.phase;return}
+    time=performance.now()
+    update(time)
   }
-  key.onpointerdown=e=>{if(e.isPrimary&&e.button===0){key.setPointerCapture(e.pointerId);game?.press()}}
-  key.onlostpointercapture=key.onpointerup=key.onpointercancel=key.onblur=()=>game?.release()
+  key.onpointerdown=e=>{if(e.isPrimary&&e.button===0){key.setPointerCapture(e.pointerId);game.press()}}
+  key.onlostpointercapture=key.onpointerup=key.onpointercancel=key.onblur=()=>game.release()
   key.onkeydown=key.onkeyup=e=>{
     if(!['Space','Enter'].includes(e.code))return
     e.preventDefault();e.stopPropagation()
-    if(!e.repeat)game?.[e.type==='keydown'?'press':'release']()
+    if(!e.repeat)game[e.type==='keydown'?'press':'release']()
   }
-  key.onclick=e=>{if(!e.detail&&game)game[game.tick(0).held?'release':'press']()}
+  key.onclick=e=>{if(!e.detail)game[game.tick(0).held?'release':'press']()}
 }
