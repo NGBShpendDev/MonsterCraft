@@ -5,6 +5,7 @@ import {passes} from './frontier.js'
 import {size,half,villages} from './layout.js'
 import {N,field,mask,changed,height} from './world.js'
 import {noiseGLSL,sky} from './gfx.js'
+import {groundVisibility} from './ground-visibility.js'
 export const land={heightMap:{value:null},maskMap:{value:null}}
 export const heightGLSL=`
 uniform highp sampler2D heightMap;
@@ -217,6 +218,7 @@ export async function createTerrain(gfx,surfaces){
   }
   const mesh=new T.Mesh(geo,mat);mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.castShadow=true;scene.add(mesh)
   mesh.customDepthMaterial=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...land,eye},vertexShader:vertex+'void main(){gl_Position=projectionMatrix*viewMatrix*vec4(landVertex(),1.);}',fragmentShader:'void main(){gl_FragColor=vec4(1.);}'})
+  const submit=groundVisibility(mesh,gfx.suns,patch,Q)
   let n=0
   const near=(x,z,s,y,r)=>{const dx=Math.max(x-eye.value.x,0,eye.value.x-x-s),dz=Math.max(z-eye.value.z,0,eye.value.z-z-s),dy=Math.max(0,eye.value.y-y);return dx*dx+dz*dz+dy*dy<r*r}
   function visit(x,z,s,l){
@@ -230,7 +232,7 @@ export async function createTerrain(gfx,surfaces){
     while(changed.length){const [a,b,c,d]=changed.shift();upload(a,b,c,d)}
     if(last.distanceToSquared(cam)<1)return;last.copy(cam);eye.value.copy(cam);n=0
     const S=leaf*2**(LEVELS-1);for(let x=-half;x<half;x+=S)for(let z=-half;z<half;z+=S)visit(x,z,S,LEVELS-1)
-    geo.instanceCount=n;patch.clearUpdateRanges();patch.addUpdateRange(0,n*4);patch.needsUpdate=true
+    submit(n)
   }
   function upload(x0,z0,x1,z1){
     if(x1-x0>400){hm.needsUpdate=true;return}

@@ -1,6 +1,7 @@
 // Instanced scenery. One type is a set of meshes at two levels of detail;
 // placements are culled together, with nearby ones kept for shadows.
 import * as T from 'three'
+import {sceneryBatch} from './scenery-batch.js'
 import {fetchModel} from '../ape/scene.js'
 const M=new T.Matrix4(),F=new T.Frustum(),S=new T.Sphere()
 export function createPieces(gfx){
@@ -8,21 +9,72 @@ export function createPieces(gfx){
   function define(key,near,far,o={}){ // near and far are lists of [geometry, material, local matrix]
     const t={key,near:[],far:[],list:[],cap:0,range:o.range||620,lod:o.lod||120,shadow:o.shadow??150,r:0,c:new T.Vector3(),o};const b=new T.Box3()
     for(const [g,,l] of near){g.computeBoundingBox();b.union(g.boundingBox.clone().applyMatrix4(l||M.identity()))}
-    b.getCenter(t.c);t.r=b.getSize(new T.Vector3()).length()/2;t.box=b;t.src=[near,far||null];types.set(key,t);return t}
-  function grow(t){
-    t.cap=Math.max(8,t.cap*2,t.list.length);for(const k of ['near','far'])for(const m of t[k]){scene.remove(m);m.dispose()}
-    const make=(src,k)=>(src||[]).map(([g,mat,local])=>{const m=new T.InstancedMesh(g,mat,t.cap);m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.castShadow=t.o.cast!==false;m.receiveShadow=true;m.local=local;m.main=0;m.all=0
-      m.onBeforeShadow=()=>{m.count=m.all};m.onAfterShadow=()=>{m.count=m.main};m.count=0;if(t.o.order)m.renderOrder=t.o.order;scene.add(m);return m})
-    t.near=make(t.src[0],'near');t.far=make(t.src[1],'far')}
-  function add(key,matrix,data){const t=types.get(key);if(!t)throw Error('No piece '+key);const p={t,m:matrix.clone(),c:t.c.clone().applyMatrix4(matrix),r:t.r*matrix.getMaxScaleOnAxis(),data};t.list.push(p);if(t.list.length>t.cap)grow(t);return p}
+    b.getCenter(t.c);t.r=b.getSize(new T.Vector3()).length()/2;t.box=b;t.src=[near,far||null]
+    // Near and distant geometry can differ. Include wind motion on cloth and foliage.
+    t.extent=b.clone()
+    for(const [g,,l] of far||[]){g.computeBoundingBox();t.extent.union(g.boundingBox.clone().applyMatrix4(l||M.identity()))}
+    t.extent.expandByScalar(.35)
+    types.set(key,t);return t}
+  let revision=0
+  function grow(t,needed){
+    // Size the draw lists for this part of the world, not every distant copy.
+    t.cap=Math.max(8,t.cap*2,needed)
+    t.close?.dispose()
+    t.distant?.dispose()
+    const batch=src=>sceneryBatch(scene,src,t.cap,t.o,gfx.suns)
+    t.close=batch(t.src[0])
+    t.near=t.close.meshes
+    if(t.src[1]){
+      t.distant=batch(t.src[1])
+      t.far=t.distant.meshes
+    }
+  }
+  function add(key,matrix,data){
+    const t=types.get(key)
+    if(!t)throw Error('No piece '+key)
+    const p={t,m:matrix.clone(),c:t.c.clone().applyMatrix4(matrix),r:t.r*matrix.getMaxScaleOnAxis(),data,
+      bounds:null,previous:null,revision:0}
+    t.list.push(p)
+    return p
+  }
   function remove(p){const i=p.t.list.indexOf(p);if(i>=0)p.t.list.splice(i,1)}
+  const inRange=[]
   function update(cam){
-    M.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);F.setFromProjectionMatrix(M);const e=cam.position
-    for(const t of types.values()){if(!t.list.length&&!t.near.some(m=>m.all))continue
-      const A=[],B=[],C=[],D=[]
-      for(const p of t.list){if(p.hidden)continue;const d=p.c.distanceTo(e)-p.r;if(d>t.range)continue;S.center.copy(p.c);S.radius=p.r;const seen=F.intersectsSphere(S),far=t.far.length&&d>t.lod;if(seen)(far?C:A).push(p);else if(d<t.shadow)(far?D:B).push(p)}
-      const fill=(ms,a,b)=>{for(const m of ms){let i=0;for(const l of [a,b])for(const p of l){(m.local?M.multiplyMatrices(p.m,m.local):p.m).toArray(m.instanceMatrix.array,i++*16)}m.main=a.length;m.all=m.count=a.length;m.all=i;m.visible=i>0;if(i){m.instanceMatrix.clearUpdateRanges();m.instanceMatrix.addUpdateRange(0,i*16);m.instanceMatrix.needsUpdate=true}}}
-      fill(t.near,A,B);if(t.far.length)fill(t.far,C,D)}
+    M.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+    F.setFromProjectionMatrix(M)
+    const e=cam.position
+    for(const t of types.values()){
+      inRange.length=0
+      for(const p of t.list){
+        const reach=t.range+p.r
+        if(!p.hidden&&p.c.distanceToSquared(e)<=reach*reach)inRange.push(p)
+      }
+      if(inRange.length>t.cap)grow(t,inRange.length)
+      if(!inRange.length&&!t.active)continue
+      t.active=inRange.length>0
+      t.close.begin()
+      t.distant?.begin()
+      for(const p of inRange){
+        const d=p.c.distanceTo(e)-p.r
+        S.center.copy(p.c)
+        S.radius=p.r
+        const seen=F.intersectsSphere(S)
+        if(!seen&&d>=t.shadow)continue
+        const batch=t.distant&&d>t.lod?t.distant:t.close
+        // Use actual transforms, including animated lifts and assembly. Keep
+        // the original distance, LOD and off-screen shadow eligibility rules.
+        if(!p.revision){p.previous=new T.Matrix4();p.bounds=new T.Box3()}
+        if(!p.revision||!p.previous.equals(p.m)){
+          p.previous.copy(p.m)
+          p.bounds.copy(t.extent).applyMatrix4(p.m)
+          p.revision=++revision
+        }
+        if(seen&&F.intersectsBox(p.bounds))batch.visible.push(p)
+        batch.candidates.push(p)
+      }
+      t.close.submit()
+      t.distant?.submit()
+    }
   }
   // A model from the library, scaled to a height and standing on its base.
   async function defineModel(key,h,o={}){

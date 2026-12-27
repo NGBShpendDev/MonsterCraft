@@ -25,22 +25,23 @@ export function overlaps(a,b){
   return !apart(a,b)&&!apart(b,a)
 }
 export function placement(G,B){
-  const solids=[]
+  const solids=[],local=[]
   function planSpot(plan,hit,r){
     const x=round(hit.x/1.5)*1.5,z=round(hit.z/1.5)*1.5
     const tiles=expand(plan,{x,z,y:0,r,id:'ghost'}).filter(deck)
     let low=Infinity,high=-Infinity,why
+    const actors=G.players()
     for(const t of tiles){
       for(const dx of [-1.48,0,1.48])for(const dz of [-1.48,0,1.48]){
         const h=height(t.x+dx,t.z+dz)
         low=min(low,h);high=max(high,h)
         why||=zone(t.x+dx,t.z+dz)
       }
-      for(const actor of G.players())if(abs(actor.pos.x-t.x)<1.92&&abs(actor.pos.z-t.z)<1.92)why||='Step clear of the footprint'
+      for(const actor of actors)if(abs(actor.pos.x-t.x)<1.92&&abs(actor.pos.z-t.z)<1.92)why||='Step clear of the footprint'
       for(const s of nearby(t.x,t.z,3,solids)){
         if(!s.built&&distanceTo(s,t.x,t.z)<1.5)why||=s.tree?'Clear the trees first':'Choose open ground'
       }
-      for(const p of B.list.values())if(abs(t.x-p.x)<(deck(p)?2.96:1.66)&&abs(t.z-p.z)<(deck(p)?2.96:1.66))why||='Clear the footprint first'
+      for(const p of B.nearby(t.x,t.z,3,local))if(abs(t.x-p.x)<(deck(p)?2.96:1.66)&&abs(t.z-p.z)<(deck(p)?2.96:1.66))why||='Clear the footprint first'
     }
     if(low<-.25||high-low>1.45)why||='Find flatter, drier ground'
     if(hypot(x-G.p.x,z-G.p.z)>11)why||='Move closer'
@@ -50,19 +51,20 @@ export function placement(G,B){
     const step=v=>B.grid?round(v*4)/4:v
     const x=step(hit.x),z=step(hit.z),a=rot*PI/4-(B.grid?0:G.player.yaw)
     let y=height(x,z),why
-    for(const q of B.list.values())if(deck(q)&&abs(x-q.x)<=1.5&&abs(z-q.z)<=1.5&&q.y<=hit.y+.6&&q.y>y)y=q.y
+    B.nearby(x,z,4,local)
+    for(const q of local)if(deck(q)&&abs(x-q.x)<=1.5&&abs(z-q.z)<=1.5&&q.y<=hit.y+.6&&q.y>y)y=q.y
     const spot={k:p.id,x,y,z,r:0,a},rect=bounds(spot,B.made)
     if(hypot(x-G.p.x,z-G.p.z)>9||abs(y-G.p.y)>8)why='Move closer'
     else if(y<-.25)why='Place above the water'
     else if(!mat(p.id)&&distanceTo(rect,G.p.x,G.p.z)<.3&&abs(y-G.p.y)<1.6)why='Step clear of the furniture'
-    for(const q of B.list.values()){
+    for(const q of local){
       if(why||q===B.moving||abs(q.y-y)>1.6||abs(x-q.x)>4||abs(z-q.z)>4)continue
       if((parts.get(q.k).free||edgeKind.has(q.k)||q.k==='stairs')&&mat(q.k)===mat(p.id)&&overlaps(rect,bounds(q,B.made)))why='Already occupied'
     }
     if(!why&&y>height(x,z)+.1){
       for(const u of [-1,1])for(const v of [-1,1]){
         const X=rect.x+u*rect.c*rect.w+v*rect.s*rect.d,Z=rect.z-u*rect.s*rect.w+v*rect.c*rect.d
-        if(![...B.list.values()].some(q=>deck(q)&&abs(q.y-y)<.1&&abs(X-q.x)<=1.52&&abs(Z-q.z)<=1.52))why='Keep the whole piece on the floor'
+        if(!B.nearby(X,Z,1.52,local).some(q=>deck(q)&&abs(q.y-y)<.1&&abs(X-q.x)<=1.52&&abs(Z-q.z)<=1.52))why='Keep the whole piece on the floor'
       }
     }
     return {...spot,ok:!why,why}
