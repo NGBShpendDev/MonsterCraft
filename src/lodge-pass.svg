@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 780 900" preserveAspectRatio="xMidYMid slice">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1">
+   <stop stop-color="#071d23"/><stop offset=".26" stop-color="#356468"/><stop offset=".46" stop-color="#dd9f66"/><stop offset=".55" stop-color="#f3ce88"/><stop offset=".71" stop-color="#4e7268"/><stop offset="1" stop-color="#0a2120"/>
+  </linearGradient>
+  <radialGradient id="mist"><stop stop-color="#fff0b0" stop-opacity=".85"/><stop offset=".4" stop-color="#efb25d" stop-opacity=".38"/><stop offset="1" stop-color="#e69d5e" stop-opacity="0"/></radialGradient>
+  <linearGradient id="ridge" x2="0" y2="1"><stop stop-color="#2c4245"/><stop offset="1" stop-color="#bd9466"/></linearGradient>
+  <linearGradient id="lake" x2="0" y2="1"><stop stop-color="#9e996b"/><stop offset=".32" stop-color="#345355"/><stop offset="1" stop-color="#0b2524"/></linearGradient>
+  <path id="pine" d="M0 0l-9 34 6-4-13 26 10-4-16 28 14-5-21 32 25-9-1 20H5L4 98l21 7-17-28 13 3L5 50l10 5L4 28l5 5Z"/>
+  <g id="wood"><use xlink:href="#pine"/><use xlink:href="#pine" transform="translate(28 32) scale(.73)"/><use xlink:href="#pine" transform="translate(52 10) scale(.95)"/><use xlink:href="#pine" transform="translate(76 45) scale(.6)"/></g>
+  <g id="watch">
+    <path d="M-23 142l5-103-5-8V18h7v7h6v-7h7v7h6v-7h7v7h6v-7h7v13l-6 8 7 103ZM-1 18v-60h2v60"/>
+    <path fill="#8e4129" d="M1-40Q16-49 30-40T68-39L52-28l10 6C35-14 20-36 1-22"/>
+    <path fill="#ffcd7e" d="M-10 57v-9l2-3 2 3v9ZM6 57v-9l2-3 2 3v9ZM-3 85V73l3-4 3 4v12Z"/>
+  </g>
+  <path id="fly" d="M0 6L1 1 4 0 1-1 0-6-1-1-4 0-1 1Z"/>
+ </defs>
+ <path fill="url(#sky)" d="M0 0h780v900H0z"/>
+ <ellipse fill="url(#mist)" cx="392" cy="395" rx="370" ry="310"/>
+ <circle cx="390" cy="360" r="111" fill="#ffdf97" opacity=".78"/>
+ <g fill="none" stroke="#ffe5a0" opacity=".61">
+  <circle cx="390" cy="360" r="119"/><circle cx="390" cy="360" r="138" stroke-dasharray="1 9" stroke-width="4"/>
+  <path d="M194 360a196 196 0 1 1 392 0M200 360a190 190 0 1 1 380 0M390 133l7 28-7 22-7-22Z"/>
+ </g>
+ <path fill="#ffe7b2" opacity=".23" d="M0 268l148 13 34-4 90 15-194-9L0 285zm780 66-117 5-77 9-163 8 203-3 154-9ZM0 387l164-7 146 2 184 10-260-4-234 17Z"/>
+ <path fill="#936c5d" d="M0 353l102 29 31-5 30 14 60-51 9 4 26-36 34 44 43 17 55 62 83-69 24-5 58-74 32 49 57 18 136-73v298H0Z" opacity=".72"/>
+ <path fill="url(#ridge)" d="M0 300l47-38 55 71 26 1 21 26 34 2 54 48 55-13 77 42 47 7 48-33 55-23 46-42 61-11 72-111 96 100v218H0Z"/>
+ <g fill="#334442"><use xlink:href="#watch" transform="translate(158 309) scale(.8)"/><use xlink:href="#watch" transform="translate(613 290) scale(.65)"/>
+  <path d="M0 359l111 23 50-3 68 62 96 29 65 32 148-72 55-83 187-15v196H0Z"/>
+ </g>
+ <path fill="#f1cb85" opacity=".33" d="M0 422l152 17 83-3 189 17 356-49v138H0Z"/>
+ <path fill="url(#lake)" d="M0 488h780v412H0Z"/>
+ <path stroke="#fed689" stroke-width="2" opacity=".43" d="M33 492h669m-575 9h143m-36 13h378m-317 14h210M98 552h310m129-10h110M162 574h428"/>
+ <g fill="#203b3b"><use xlink:href="#wood" transform="translate(87 355)"/><use xlink:href="#wood" transform="translate(176 415) scale(.7)"/><use xlink:href="#wood" transform="translate(611 390) scale(.9)"/>
+  <path d="M0 377l154 62 140 58H0Zm780-37L622 451l-147 49h305Z"/></g>
+ <g fill="#102a2a"><use xlink:href="#wood" transform="translate(52 234) scale(2.1)"/><use xlink:href="#wood" transform="translate(676 276) scale(1.8)"/>
+  <path d="M0 408l104 19 36 52 78 41-57 27 209 41 244-47-42-11 100-74 108-48v492H0Z"/></g>
+ <g fill="#0a201f"><use xlink:href="#wood" transform="translate(42 288) scale(2.62)"/><use xlink:href="#wood" transform="translate(738 196) scale(-2.75 2.75)"/>
+ <path d="M0 525l220 72 335 5 225-83v381H0Z"/></g>
+ <g fill="#ffdc92"><use xlink:href="#fly" x="121" y="398"/><use xlink:href="#fly" x="572" y="224"/><use xlink:href="#fly" x="209" y="197"/><use xlink:href="#fly" x="651" y="455"/><use xlink:href="#fly" x="177" y="496"/><use xlink:href="#fly" x="583" y="508"/></g>
+</svg>

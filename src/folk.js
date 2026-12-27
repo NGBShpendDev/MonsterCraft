@@ -76,7 +76,7 @@ export async function createFolk(G){
   const by={stall:people.filter(h=>h.role==='vendor'&&h.town==='city'),guard:people.filter(h=>h.role==='guard'),walk:people.filter(h=>h.role==='walk'&&h.town==='city')}
   const first=(l,x,z)=>l.sort((a,b)=>hypot(a.home.x-x,a.home.z-z)-hypot(b.home.x-x,b.home.z-z));first(by.stall,0,24);first(by.guard,0,110);first(by.walk,0,30)
   const rooms=G.rooms=interiors(G,people,names)
-  function recast(){const w=G.world||{},guests=w.folk||[],only=w.folkOnly&&guests.length,faces=[...crowd.home]
+  function recast(){const w=G.world||{},onDuty=new Set(w.garrison?.crew.map(h=>h.mb)),guests=(w.folk||[]).filter(f=>!onDuty.has(f.id)),only=w.folkOnly&&guests.length,faces=[...crowd.home]
     const rng=random(w.faces||173)
     for(let i=faces.length-1;i>0;i--){
       const j=floor(rng()*(i+1))
@@ -88,7 +88,7 @@ export async function createFolk(G){
       const id=1+floor(rng()*LAST)
       if(!faces.includes(id))faces.push(id)
     }
-    const all=only?guests.map(g=>g.id):faces,free={stall:[...by.stall],guard:[...by.guard],walk:[...by.walk]};for(const h of people){h.mb=all[h.uid%all.length];h.guest=null;h.name=h.born}
+    const all=only?guests.map(g=>g.id):faces.filter(id=>!onDuty.has(id)),free={stall:[...by.stall],guard:[...by.guard],walk:[...by.walk]};for(const h of people){h.mb=all[h.uid%all.length];h.guest=null;h.name=h.born}
     for(const g of guests){const h=free[g.job]?.shift()||free.walk.shift();if(!h)continue;h.mb=g.id;h.guest=g;h.name=g.name||h.born}
     rooms.cast(all)
     crowd.want([...guests.map(g=>g.id),...all])

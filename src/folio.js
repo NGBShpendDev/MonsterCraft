@@ -3,7 +3,7 @@ import {stations} from './town.js'
 import {items,boards,shops,vests,jobsFor,price} from './items.js'
 import {settlements,dens,temple} from './layout.js'
 import {species} from './beasts.js'
-import {styles} from '../ape/styles.js'
+import {createLodge} from './lodge.js'
 import {createChartView} from './folio-map.js'
 import {createIndex} from './folio-index.js'
 
@@ -20,41 +20,7 @@ export function createFolio(G,{menu,pic,glyph,esc,sel,arg,plan,jobText,jobPanel,
   const findJob=id=>G.save.jobs.find(j=>j.id===id)
   const atBoard=()=>settlements.find(t=>t.id===arg())||settlements[0]
   const boardSpot=t=>({...(t.id==='sovereign'?{...temple,z:temple.z+30}:dens.find(d=>d.id===t.spot)),name:species[t.id].name})
-  function hunts(){
-    const s=G.save,seals=boards.slice(0,-1).filter(b=>s.trophies.includes(b.id)).length
-    const target=boards.find(b=>b.id===(sel.quarry||s.hunt))||boards.find(b=>!s.trophies.includes(b.id))||boards[0]
-    const locked=b=>b.id==='sovereign'&&seals<8
-    const z=species[target.id],closed=locked(target),spot=boardSpot(target)
-    const taken=s.trophies.includes(target.id),tracked=s.hunt===target.id
-    const roster=boards.map(b=>{
-      const done=s.trophies.includes(b.id)
-      return `<button class="quarry" data-do="quarry" data-v="${b.id}" aria-pressed="${b===target}">
-        ${locked(b)?glyph('lock'):pic('trophy-'+b.id)}
-        <span><b>${locked(b)?'Sealed Temple':species[b.id].name}</b>
-        <small>${locked(b)?seals+' of 8 seals':s.hunt===b.id?'Tracking':done?'Trophy claimed':'Tier '+b.tier+' · '+b.coins+' coins'}</small></span>
-        ${s.hunt===b.id?glyph('hunt'):done?glyph('crown'):''}</button>`
-    }).join('')
-    const panel=closed?`<div class="sealed">${glyph('lock')}<h2>Sealed Temple</h2><p>Take the other eight trophies to open the temple.</p>${meter(seals,8)}<small>${seals} / 8 seals</small></div>`:
-      `<div class="hunt-name">${flag('Tier '+target.tier+(tracked?' · Tracking':taken?' · Trophy claimed':''))}<h2>${z.name}</h2><p>${target.text}</p></div>
-       <div class="specimen"><canvas data-live="${target.id}:0" data-motion="${sel.pose||'idle'}" aria-label="${z.name} · drag to rotate"></canvas></div>
-       <div class="hunt-info">
-         <div class="pose-controls">${[['idle','Rest'],['move','Move'],['attack','Strike']].map(([k,v])=>`<button data-do="huntPose" data-v="${k}" aria-pressed="${k===(sel.pose||'idle')}">${v}</button>`).join('')}</div>
-         <div class="tally">${status('Bounty',target.coins+' coins')}${status('Distance',Math.round(Math.hypot(spot.x-G.p.x,spot.z-G.p.z))+' m')}${status(z.weak?'Weakness':'Tier',z.weak?styles[z.weak]?.name||z.weak:target.tier)}</div>
-         <div class="hunt-actions"><button data-do="hunt" data-v="${target.id}" class="big">${glyph('hunt')}${tracked?'Stop tracking':'Track hunt'}</button>
-         <button data-do="huntMap" data-v="${target.id}">${glyph('map')}Mark on map</button></div>
-       </div>`
-    return `<div class="hunters">
-      <section class="quarry-list list" data-scroll="quarries"><div class="quarry-head">${heading('Great hunts',s.trophies.length+' / '+boards.length+' trophies',glyph('hunt'))}${meter(s.trophies.length,boards.length)}</div>${roster}</section>
-      <section class="hunt-show scene" data-scroll="quarry-${target.id}">${panel}</section>
-      <aside class="assignments list" data-scroll="contracts">${heading('Jobs',s.jobs.length+' / 4 active',glyph('study'))}${G.dispatch.tracker(true)}
-      ${s.jobs.map(jobPanel).join('')||`<div class="no-jobs"><p>Find work at a notice board in town. Finish the job and return to the same board to collect.</p>
-      <button data-do="nearestBoard">${glyph('map')}Find nearest board</button></div>`}
-      <button data-do="page" data-v="journal">Field journal <kbd>Shift + M</kbd></button>
-      <div class="seals">${flag('Temple seals · '+seals+' / 8')}
-        <div>${boards.slice(0,8).map(b=>`<span title="${species[b.id].name}" class="${s.trophies.includes(b.id)?'earned':''}"></span>`).join('')}</div>
-        <small>${seals===8?'The temple is open.':'Claim all eight trophies to enter the Sealed Temple.'}</small>
-      </div></aside></div>`
-  }
+  const lodge=createLodge(G,{menu,pic,glyph,esc,sel,jobPanel,boardSpot,meter,search:index.search})
   function board(){
     const s=G.save,t=atBoard(),here=s.jobs.filter(j=>j.town===t.id)
     const available=jobsFor(t.id,G.world.day).filter(j=>!s.done.includes(j.id)&&!here.some(q=>q.id===j.id))
@@ -142,8 +108,7 @@ export function createFolio(G,{menu,pic,glyph,esc,sel,arg,plan,jobText,jobPanel,
     }).join('')).join('')
   }
   const acts={
-    quarry(id){sel.quarry=id;sel.pose='idle'},
-    huntPose(p){sel.pose=p},
+    ...lodge.acts,
     huntMap(id){const b=boards.find(o=>o.id===id);if(b)locate(boardSpot(b))},
     nearestBoard(){
       const dist=q=>Math.hypot(q.x-G.p.x,q.z-G.p.z)
@@ -157,6 +122,6 @@ export function createFolio(G,{menu,pic,glyph,esc,sel,arg,plan,jobText,jobPanel,
     portion(n){sel.portion=+n},
     put(i){deposit(i,false)},take(i){deposit(i,true)}
   }
-  return {hunts,board,shop,store,highlight,assignments,effects,acts,chart,index,
-    mount(pg){index.mount(pg);if(pg==='map')chart.mount(sel.chart)}}
+  return {hunts:lodge.page,board,shop,store,highlight,assignments:()=>lodge.hud()+assignments(),effects,acts,chart,index,
+    mount(pg){if(pg==='hunts')lodge.mount();else index.mount(pg);if(pg==='map')chart.mount(sel.chart)}}
 }

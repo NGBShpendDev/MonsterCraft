@@ -11,7 +11,11 @@ export function createWorldState(G,data){
   G.treeById??=G.flora.ids
   G.untake=id=>setTaken(id,false)
   const show=(o,live)=>{
-    if(o.k==='siege')G.build.war.show(o)
+    if(o.k==='muster'){
+      if(o.task==='assign'||o.task==='release')G.folk?.recast()
+      if(o.task==='deliver')G.chestLook?.(o.id)
+      if(!G.net.auth)G.ui.townChanged?.()
+    }else if(o.k==='siege')G.build.war.show(o)
     else if(o.k==='plan')for(const part of planParts(o))G.build.place(part)
     else if(o.k==='relocate'||o.k==='gate'){
       const b=w.builds.find(b=>b.id===o.id)
@@ -22,7 +26,7 @@ export function createWorldState(G,data){
     else if(o.k==='fell'){const t=G.treeById.get(o.id);if(t&&!t.gone){if(live)G.topple(t,o.a||0);else G.flora.fell(t)}}
     else if(o.k==='take'){setTaken(o.id,true);G.flora.refresh()}
     else if(o.k==='chest')G.chestLook?.(o.id);else if(o.k==='folk'||o.k==='folkonly'){G.folk?.recast();G.ui.townChanged?.()}else if(o.k==='pvp')G.hud.toast(o.on?'Players can now fight each other':'Players can no longer fight each other')}
-  Object.defineProperties(w,{op:{value(o){if(!checkOp(o)||o.k==='siege'&&!G.net.auth||applyOp(w,o)===false)return false;show(o,true);G.net.send('op',o);if(o.k!=='siege')G.persist(true);return true},enumerable:false},receive:{value(o){if(!checkOp(o)||applyOp(w,o)===false)return;show(o,true)},enumerable:false}})
+  Object.defineProperties(w,{op:{value(o){if(!checkOp(o)||(o.k==='siege'||o.k==='muster')&&!G.net.auth||applyOp(w,o)===false)return false;show(o,true);G.net.send('op',o);if(o.k!=='siege')G.persist(true);return true},enumerable:false},receive:{value(o){if(!checkOp(o)||applyOp(w,o)===false)return;show(o,true)},enumerable:false}})
   synchronize(G,w,[])
   return w
 }

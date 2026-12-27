@@ -4,6 +4,7 @@ import * as T from 'three'
 import {height,nearby} from './world.js'
 import {cameraBlocked,distanceTo} from '../ape/parkour.js'
 import {parts,zone} from './construction.js'
+import {createGarrison} from './garrison.js'
 import {warMap} from './war-map.js'
 import {sound} from '../ape/foley.js'
 const {sin,cos,atan2,min,max,hypot,abs,ceil,PI}=Math
@@ -113,7 +114,20 @@ export function createCastleWars(G,B){
     }
     local.timer=105;local.phase='fight';publish()
   }
+  const garrison=createGarrison(G,B,{raiders,repair(){
+    if(!local||local.phase!=='fight')return
+    let weakest,ratio=1
+    for(const [id,hp] of damage){
+      const b=B.list.get(id)
+      if(b&&hp/durability[b.k]<ratio){weakest=b;ratio=hp/durability[b.k]}
+    }
+    if(!weakest)return
+    damage.set(weakest.id,min(durability[weakest.k],damage.get(weakest.id)+12))
+    publish()
+    return weakest
+  }})
   function tick(dt){
+    garrison.tick(dt,state)
     if(state)map.draw(flag())
     if(G.net.auth&&state&&!local){
       // A successor may take over before the first monster snapshot arrives.
@@ -212,6 +226,7 @@ export function createCastleWars(G,B){
     return false
   }
   function reset(){
+    garrison.reset()
     if(state)show({id:state.id,phase:'ended'})
     if(G.net.auth)for(const m of raiders())G.beastsys.drop(m)
   }

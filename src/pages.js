@@ -1,4 +1,5 @@
 // The growth and beast menus: hunter rank, masteries, companions, field guide.
+import {castleBook} from './garrison-book.js'
 import {createMenagerie} from './menagerie.js'
 import {trees,trackIds,milestones,titleAt,need,RANKS,MASTERY} from './growth.js'
 import {items} from './items.js'
@@ -30,12 +31,13 @@ export function createPages(G,{esc,glyph,pic,sel,bar}){
   const den=createMenagerie(G,{esc,glyph,pic,sel,art,heartRow,ring})
   // ---- townsfolk: a deterministic look for every resident number
   const jobs={stall:['Keeps a stall','pack'],walk:['Walks the streets','map'],guard:['Guards a gate','shield']},moved=()=>G.world.folk||[],shown=()=>sel.mb||moved()[0]?.id||G.folk.crowd.kinds[0]?.id||8506
-  function town(){const id=shown(),l=moved(),me=l.find(f=>f.id===id),job=sel.job||me?.job||'stall',near=G.folk.find(id),nm=sel.mbname??me?.name??'',full=!me&&l.length>=24,crowd=G.folk.crowd.kinds.map(k=>k.id).filter(i=>!l.some(f=>f.id===i))
+  const guard=castleBook(G,{sel,art,pic,glyph,esc})
+  function town(){if(sel.keep)return guard.screen();const id=shown(),l=moved(),me=l.find(f=>f.id===id),job=sel.job||me?.job||'stall',near=G.folk.find(id),nm=sel.mbname??me?.name??'',full=!me&&l.length>=24,crowd=G.folk.crowd.kinds.map(k=>k.id).filter(i=>!l.some(f=>f.id===i))
     const mate=f=>`<button class="mate ${f.id===id?'on':''}" data-do="mblook" data-v="${f.id}">${art.mug('mb-'+f.id)}<span><b>${esc(f.name||'Resident '+f.id)}</b><small>${f.name?'Resident '+f.id+' · ':''}${jobs[f.job][0]}</small></span></button>`
     return `<div class="stable town" style="--c:#7fd0c4"><div class="list roster"><h4>Moved in <small>${l.length} of 24</small></h4>${l.map(mate).join('')||'<p class="dim">Pick a face below and give them a job in Lanternrest.</p>'}<h4>Around the mire <small>${crowd.length}</small></h4><div class="faces">${crowd.map(i=>`<button class="${i===id?'on':''}" data-do="mblook" data-v="${i}" title="Resident ${i}" aria-label="Resident ${i}">${art.mug('mb-'+i)}</button>`).join('')}</div></div>
       <section class="show"><canvas data-live="mb-${id}:0"></canvas><div class="nameplate"><h2>${esc(me?.name||(me?'Resident '+id:near?.name)||'Reedfolk')}</h2><p>Resident #${id}</p></div>
         <div class="acts"><button data-do="mbstep" data-v="-1" aria-label="Previous Resident">‹</button><input id="mbnum" inputmode="numeric" maxlength="6" value="${id}" aria-label="Resident number, 1 to ${LAST}"><button data-do="mbstep" data-v="1" aria-label="Next Resident">›</button><button class="big" data-do="mbgo">Look up</button><button data-do="mbroll">Surprise me</button></div></section>
-      <section class="detail wide card list"><h3>${me?'Lives in Lanternrest':'Invite them'}</h3><p class="dim">Resident number from 1 to ${LAST.toLocaleString('en-US')}. Choose a name and a job for your new neighbour.</p>
+      <section class="detail wide card list">${guard.entry(id)}<h3>${me?'Lives in Lanternrest':'Invite them'}</h3><p class="dim">Resident number from 1 to ${LAST.toLocaleString('en-US')}. Choose a name and a job for your new neighbour.</p>
         <label class="field">Name <input id="mbname" maxlength="14" value="${esc(nm)}" placeholder="${esc(near?.name||'Optional')}"></label>
         <div class="jobs3">${Object.entries(jobs).map(([k,[t,g]])=>`<button data-do="mbjob" data-v="${k}" class="${job===k?'on':''}">${glyph(g)}${t}</button>`).join('')}</div>
         <button class="big wide" data-do="mbin" data-v="${id}" ${full?'disabled':''}>${full?'The town is full':me?'Save changes':'Move in'}</button>
@@ -44,7 +46,7 @@ export function createPages(G,{esc,glyph,pic,sel,bar}){
         ${!G.net.code&&!G.world.folkOnly?'<button data-do="mbshuffle">Shuffle townspeople</button>':''}</section></div>`}
   const look=n=>{if(!isResident(n)){G.hud.toast(`Resident numbers run from 1 to ${LAST.toLocaleString('en-US')}`);return}if(n!==shown()){sel.job=sel.mbname=null}sel.mb=n}
   const pages={town,skills(){const v=sel.grow??=talents.first();return `<div class="growth">${rail(v)}${v==='road'?road():talents.map(v)}</div>`},beasts:den.page}
-  const acts={
+  const acts={...guard.acts,
     node(v){sel.node=+v},
     train(v){const k=sel.school;if(G.combat.train(k,+v)){sel.burst=v;talents.complete();G.hud.school();sound('relic')}},
     mbshuffle(){
@@ -53,10 +55,10 @@ export function createPages(G,{esc,glyph,pic,sel,bar}){
       G.hud.toast('New faces in town. Your invited neighbours kept their jobs.')
     },
     mblook(v){look(+v)},mbstep(v){look((shown()-1+ +v+LAST)%LAST+1)},mbgo(){const val=document.querySelector('#mbnum').value.trim().replace(/^#/,'').replace(',','');look(/^\d+$/.test(val)?+val:0)},mbroll(){look(1+floor(Math.random()*LAST))},mbjob(v){sel.job=v},
-    mbin(v){const id=+v,me=moved().find(f=>f.id===id),name=(sel.mbname??me?.name??'').replace(/[^\p{L}\p{N} '_-]/gu,'').trim().slice(0,14);G.world.op({k:'folk',id,job:sel.job||me?.job||'stall',name});sel.mb=id;sel.job=sel.mbname=null;art.cheer();G.hud.toast(me?'Saved':`${name||'Resident '+id} moved into Lanternrest`)},
+    mbin(v){const id=+v;if(G.world.garrison?.crew.some(h=>h.mb===id))return G.hud.toast('Release from castle duty first');const me=moved().find(f=>f.id===id),name=(sel.mbname??me?.name??'').replace(/[^\p{L}\p{N} '_-]/gu,'').trim().slice(0,14);G.world.op({k:'folk',id,job:sel.job||me?.job||'stall',name});sel.mb=id;sel.job=sel.mbname=null;art.cheer();G.hud.toast(me?'Saved':`${name||'Resident '+id} moved into Lanternrest`)},
     mbout(v){const id=+v;G.world.op({k:'folk',id,job:''});sel.mb=id;sel.job=sel.mbname=null},mbfind(v){const h=G.folk.find(+v);if(h){G.marker={x:h.x,z:h.z,name:h.name};G.persist();G.ui.open('map',h.town==='city'?'city':null)}},
     skillGoal(){talents.toggle()},grow(v){sel.grow=v;sel.node=sel.perk=null;sel.showMoves=false;sel.sure=false;if(schools.includes(v))sel.school=v},perkpick(v){sel.perk=v},perk(v){sel.perk=v;if(G.growth.learn(v)){sel.burst=v;talents.complete()}},respec(){if(!sel.sure){sel.sure=true;return}sel.sure=false;G.growth.reset()},
     ...den.acts
   }
-  return {pages,acts,art,den,reward}
+  return {pages,acts,art,den,guard,reward}
 }

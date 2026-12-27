@@ -54,7 +54,10 @@ In menus use Cross to select, Circle to go back, L1 and R1 to switch tabs and R3
 ## Finding things in the menus
 
 - Press **/** to search in Craft, the stable, the field guide, Town, shops, chests or the controls list. In Craft, use **All recipes** to search across categories. Press **Enter** and use the arrow keys to browse matches.
-- In **Hunts** (**L**), select a trophy to inspect its beast, then track it or put a marker on the map. Choose **Pin to HUD** on a job to focus on that contract. Unpin to see the other jobs again.
+- In **Hunts** (**L**), press **/** to search by beast, den or weakness. Sort by tier, distance or bounty and star favourites. Track one hunt, then pick another and use **+ Route** for up to three stops. When the tracked beast falls the next hunt starts. **Track instead** replaces the route. Choose a temple seal to see its guardian.
+- **Intel** shows weaknesses, attacks and breakable parts. **Kit** opens supply recipes. **Loot** shows carving chances and trophy recipes. Use **Jobs → Pin to HUD** to focus on a contract, then unpin to see the other jobs again.
+- Open **Town → Castle team** (**P**) or use **Castle team** in Hunts. Pick a resident by face or number and recruit up to six per world. Choose individual jobs or use **Work**, **Battle** or **Balanced** to reassign everyone. Castle duty takes priority over a town job until release.
+- Build a War standard with **B**, or use a Marsh keep. Select the post in Castle team. Foresters, miners and fletchers contribute timber, stone and arrows. Choose **Deliver supplies** once per world day to fill the closest chest within 24 metres of the post. Press **E** at the post to start monster waves. Archers shoot, wardens slow raiders and masons mend walls. Only the host can give orders, and the roster locks during a battle.
 - On either map (**M**), scroll to zoom and drag to pan. Click to place a marker. Select the percentage to reset the view. With the map focused, use the arrow keys, plus, minus or zero.
 - Shop quantities apply to the unit price and show the total before buying or selling. Chest transfers default to a full stack. Choose **1**, **5** or **10** to split a stack instead.
 
@@ -167,6 +170,8 @@ node tools/test-watch.mjs
 node tools/test-armory.mjs
 node tools/test-workbench.mjs
 node tools/test-menagerie.mjs
+node tools/test-lodge.mjs
+node tools/test-garrison.mjs
 node --test tools/test-land.mjs
 ```
 
