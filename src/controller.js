@@ -57,6 +57,8 @@ export function connectController(G,I,press,lift){
       document.querySelector('#view').dispatchEvent(new KeyboardEvent('keydown',{code,key:code.at(-1),bubbles:true,cancelable:true,shiftKey:code.startsWith('Key')}))
       return
     }
+    if(name==='home'){G.ui.open('construction','Homes');return}
+    if(name==='helpers'){if(G.helpers&&!G.autoplay?.active)G.ui.open('helpers');return}
     if(name==='scout'){G.fieldwork?.scout();return}
     if(['photo','river','garden','travelers','skyway','vaults','journal','skiff'].includes(name)){G.ui.open(name);return}
     if(name==='previous'||name==='next'){I.wheel+=name==='next'?1:-1;return}

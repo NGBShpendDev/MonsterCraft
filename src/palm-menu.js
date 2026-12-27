@@ -1,12 +1,12 @@
 // Preserve the controller's canonical action list, including optional systems
 // supplied by the lobby, garden, party and siege modules.
 const tabs=[
-  ['field','Field','leaf',['bag','craft','skills','map','hunts','journal','build','town','scout']],
-  ['crew','Companions','paw',['travelers','beasts','tame','ride','whistle','kit6','kit7','kit8']],
+  ['field','Field','leaf',['bag','craft','skills','map','hunts','journal','build','home','town','scout']],
+  ['crew','Companions','paw',['travelers','helpers','beasts','tame','ride','whistle','kit6','kit7','kit8']],
   ['world','World','peak',['river','garden','skiff','skyway','vaults','camp','siege']],
   ['more','More','gear',['photo','chat','ping','help','menu']]
 ]
-const art={bag:'pack',build:'hammer',craft:'craft',map:'map',hunts:'hunt',town:'home',beasts:'paw',ride:'wing',travelers:'folk',
+const art={bag:'pack',build:'hammer',home:'home',helpers:'leaf',craft:'craft',map:'map',hunts:'hunt',town:'home',beasts:'paw',ride:'wing',travelers:'folk',
   kit6:'blade',kit7:'bow',kit8:'shield',journal:'study',scout:'waypost',tame:'heart',whistle:'bell',river:'water',garden:'leaf',skiff:'wave',
   skyway:'wing',vaults:'lock',camp:'wall',siege:'crown',photo:'sun',chat:'folk',ping:'waypost',help:'study',menu:'gear'}
 const enc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
