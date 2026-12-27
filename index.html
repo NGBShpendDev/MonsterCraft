@@ -39,5 +39,62 @@
 <link rel="stylesheet" href="src/crew-link.css">
 <link rel="stylesheet" href="src/touch.css">
 <link rel="stylesheet" href="src/rank-touch.css">
+<style>
+#load-retry{margin:12px auto 0;padding:11px 22px;min-height:44px;color:#101b34;background:#ace4ff;border:1px solid #e8f9ff;border-radius:7px;font:650 14px inter,system-ui;cursor:pointer}
+#load-retry[hidden],#load.done #load-retry{display:none}
+#load-retry:focus-visible{outline:3px solid #ffd487;outline-offset:4px}
+</style>
 </head>
-<body><canvas id="view" tabindex="0" aria-label="Mirewild game view"></canvas><div id="ui"></div><div id="load"><div><h1>Mirewild</h1><div class="bar"><i></i></div><p>Loading</p></div></div><script type="module" src="src/main.js"></script></body></html>
+<body><canvas id="view" tabindex="0" aria-label="Mirewild game view"></canvas><div id="ui"></div><div id="load"><div><h1>Mirewild</h1><div class="bar"><i></i></div><p role="status">Loading</p><button id="load-retry" type="button" hidden>Reload game</button></div></div>
+<script>
+  // Keep recovery available even if the module or one of its imports fails.
+  (()=>{
+    const panel=document.getElementById('load'),note=panel.querySelector('p')
+    const button=document.getElementById('load-retry')
+    let retry,slow,attempts=0
+    function offer(){button.hidden=false}
+    function start(){
+      button.hidden=true
+      button.onclick=()=>location.reload()
+      clearTimeout(slow)
+      slow=setTimeout(offer,30000)
+    }
+    function download(){
+      clearTimeout(retry)
+      start()
+      note.textContent='Loading'
+      const first=document.getElementById('game-entry')
+      const fresh=document.createElement('script')
+      // WebKit can reuse a failed module fetch across a page reload.
+      fresh.type='module'
+      fresh.id=first.id
+      fresh.src=first.src.split('?')[0]+'?retry='+Date.now()
+      attempts++
+      first.replaceWith(fresh)
+    }
+    function failed(event){
+      if(event.target?.id!=='game-entry')return
+      clearTimeout(slow)
+      offer()
+      button.onclick=download
+      note.textContent='Download interrupted. Check your connection.'
+      if(!attempts&&navigator.onLine){
+        note.textContent='Download interrupted. Retrying…'
+        retry=setTimeout(download,1500)
+      }
+    }
+    const observer=new MutationObserver(()=>{
+      const done=panel.classList.contains('done')
+      if(!done&&window.ready!=='error')return
+      button.hidden=done
+      clearTimeout(slow)
+      clearTimeout(retry)
+      observer.disconnect()
+      removeEventListener('error',failed,true)
+    })
+    start()
+    observer.observe(panel,{subtree:true,childList:true,attributes:true,attributeFilter:['class']})
+    addEventListener('error',failed,true)
+  })()
+</script>
+<script id="game-entry" type="module" src="src/main.js"></script></body></html>
