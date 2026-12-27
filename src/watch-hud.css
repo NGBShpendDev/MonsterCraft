@@ -1,0 +1,361 @@
+/* Field display. All measurements here are in CSS pixels over the gameplay canvas. */
+#hud {
+  --frame:linear-gradient(120deg,#102724f5,#051615f0);
+  --brass:linear-gradient(100deg,#bf9458,#ffe5a9 42%,#c49350 82%,#f4da8a);
+  --rail:clamp(182px,21vw,294px);
+  --rim:#d9bb7d91;
+  --margin:clamp(16px,2vw,36px);
+  --map:clamp(126px,min(21vh,15vw),191px);
+  --marker:#85e5cd
+}
+#hud::before{background:linear-gradient(0deg,#010d0eb8,transparent 24%,transparent 77%,#020f11a8)}
+#hud #trail-radar, #hud:has(#party:not(:empty)) #trail-radar {
+  width:var(--map);height:var(--map);left:var(--margin);top:var(--margin);
+  background:#051b19;outline:2px solid #051412ea;border:1px solid #eacc8d;
+  box-shadow:0 0 0 4px #d6bd745c,0 4px 18px #020b0ca6;pointer-events:none;
+  filter:saturate(1.18) brightness(1.09)
+}
+#ui #hud:not([data-room]) #trail-radar:not([hidden]){display:block}
+#ui #hud[data-room] #trail-radar{display:none}
+#hud #party:not(:empty){top:var(--margin);left:var(--margin);border-color:var(--trim);background:var(--frame);border-radius:3px}
+#hud:has(#trail-radar:not([hidden])) #party:not(:empty){top:calc(var(--map) + var(--margin) + 14px)}
+#hud #compass{
+  top:8px;height:49px;width:clamp(288px,45vw,626px);overflow:hidden;
+  background:linear-gradient(90deg,transparent,#04161488 23%,#031110b5 50%,#04161488 77%,transparent);
+  border-bottom:1px solid #efcf89ad;mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)
+}
+#compass .tape{position:absolute;inset:0}
+#compass .tape span{font:600 15px cinzel;color:var(--ink);text-shadow:0 1px 4px #000;bottom:9px;line-height:1}
+#compass .tape .min{font-size:11px;letter-spacing:1px;color:#fff3d7d9}
+#compass .landmarks span{display:grid;place-content:center;bottom:auto;top:2px;color:var(--gold);font:600 10px inter}
+#compass .landmarks .glyph{width:16px;height:16px;stroke-width:2;filter:drop-shadow(0 1px 2px #000)}
+#compass .landmarks .mk,#compass .landmarks .pr{color:#90e6ff}
+#compass .landmarks .trail{color:#a0f5c3}
+#compass .landmarks .pr{max-width:68px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#compass .landmarks .hn{color:#ffa186}
+.graduations{position:absolute;bottom:0;left:0;width:100%;height:9px;display:flex;align-items:end}
+.graduations i{flex:0 0 3.794194%;height:3px;border-left:1px solid #e8dab08f}
+.graduations i:first-child{margin-left:-18.29549%}
+.graduations i.long{height:7px;border-color:#f2d294}
+#compass .azimuth{
+  position:absolute;left:50%;bottom:5px;transform:translateX(-50%);z-index:2;
+  font:700 12px inter;letter-spacing:.45px;color:var(--gold);
+  background:#071b19;padding:4px 10px;clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 50%,calc(100% - 6px) 100%,6px 100%,0 50%);
+  border-block:1px solid var(--rim)
+}
+#compass .needle{position:absolute;left:50%;bottom:-4px;width:8px;height:8px;transform:translateX(-50%) rotate(45deg);background:var(--gold)}
+#compass .azimuth:after{content:attr(data-angle);margin-left:5px}
+#hud #when{
+  top:60px;display:flex;align-items:center;gap:9px;white-space:nowrap;background:linear-gradient(90deg,transparent,#041311c9 17% 83%,transparent);
+  padding:2px 34px;font:600 11px/1.3 inter;letter-spacing:.3px;color:#fff2d9
+}
+#when strong{font:600 13px cinzel;letter-spacing:.7px}
+#when span{border-left:1px solid var(--rim);padding-left:9px}
+#when svg{width:21px;height:21px;color:#ffda86}
+#when svg>*:not(circle){display:none}
+#when[data-sky=day] .day,#when[data-sky=rain] .rain,#when[data-sky=night] .night{display:block}
+#when[data-sky=rain] svg,#when[data-sky=night] svg{color:#ace3ff}
+#hud:has(#boss.on,#siege:not([hidden]),#sky-route:not([hidden])) #when,#hud[data-room] #when{display:none}
+
+/* A single stack keeps bearings and objectives together as they come and go. */
+.watch-log{position:absolute;top:var(--margin);right:var(--margin);width:var(--rail);display:grid;gap:9px}
+#hud .watch-log :is(#bearings,#track){position:static;gap:5px;width:100%;max-width:100%}
+#hud .watch-log :is(#bearings,#track):empty{display:none}
+#hud #bearings>div{
+  gap:10px;max-width:100%;padding:6px 12px 6px 9px;border-radius:2px;
+  background:linear-gradient(100deg,#071c1be6 50%,#071816bb);border:0;border-right:2px solid currentColor;
+  box-shadow:0 2px 7px #02110f40;font:600 13px inter
+}
+#hud #bearings i{width:13px;height:15px;flex:none}
+#hud #bearings span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#hud .watch-log #track>div{
+  position:relative;background:var(--frame);border:1px solid var(--trim);border-left:2px solid var(--rim);
+  border-radius:2px;padding:9px 12px;text-align:left;line-height:1.38
+}
+#hud .watch-log #track>div:is(.done,.supply){border-left-color:var(--jade)}
+#hud .watch-log #track .focused{border-color:var(--rim);border-left-color:var(--gold)}
+#hud #track .tipbox:before{display:flex;align-items:center;gap:7px;letter-spacing:1.5px}
+#hud #track .tipbox{font-size:13px;color:#eff5e9}
+#hud .watch-log #track.has-orders .tipbox,#ui.hide-tips #hud #track .tipbox,
+#hud:not(.inspecting) #track .watch-fold,#hud.inspecting .more-goals{display:none}
+.more-goals{justify-self:end;font:600 11px inter;color:var(--gold);background:var(--glass);padding:4px 8px}
+
+/* Character crest, XP and notched gauges */
+#hud #vitals{width:clamp(230px,21vw,330px);left:var(--margin);bottom:var(--margin);gap:3px}
+#hud #vitals::before{display:none}
+#hud #vitals .who{isolation:isolate;margin-bottom:8px;gap:11px}
+#hud #vitals .who:before{
+  content:'';position:absolute;z-index:-1;inset:-10px -12px -84px -13px;
+  background:linear-gradient(105deg,#051513eb 0%,#0d2622d6 67%,#0b211eb8 81%,#05141333);
+  border-left:1px solid var(--trim);mask:linear-gradient(90deg,#000 75%,transparent);
+  clip-path:polygon(0 9px,9px 0,100% 0,100% 100%,9px 100%,0 calc(100% - 9px))
+}
+#hud #vitals .who:after{content:'';position:absolute;left:52px;right:0;bottom:-4px;height:1px;background:linear-gradient(90deg,var(--rim),transparent)}
+#hud #vitals .medal{width:44px;height:44px;background:radial-gradient(#184038,#081e1b 68%);box-shadow:0 0 0 2px #071311,0 0 0 3px var(--rim)}
+#hud #vitals .medal:before{
+  content:'';position:absolute;inset:2px;transform:rotate(45deg);
+  background:var(--brass);clip-path:polygon(0 0,24% 0,0 24%,0 76%,24% 100%,0 100%,0 0,100% 0,100% 24%,76% 0,100% 0,100% 100%,76% 100%,100% 76%,100% 100%,100% 0)
+}
+#hud #vitals .medal b{font-size:20px}
+#hud #vitals .nm{font:700 18px cinzel;line-height:1.15}
+#hud #vitals .rank{font:550 11px inter;letter-spacing:.35px}
+.rank-xp{margin-left:auto;white-space:nowrap;color:#f7d797;font:600 11px inter;align-self:flex-start;padding-top:5px}
+#hud .who:has(.goal-brief:not([hidden])) .rank-xp{display:none}
+#hud .who>span:nth-child(2){min-width:0}
+#hud #vitals .nm,#hud #vitals .rank{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hud #vitals .meter{gap:9px;min-height:15px}
+#hud #vitals .meter>div{
+  isolation:isolate;height:8px;position:relative;border-radius:0;
+  box-shadow:0 0 0 1px #041410,0 0 0 2px #a9b9a157;background:#091514
+}
+#hud #vitals .health>div{height:12px}
+#hud #vitals .hunger>div{height:5px}
+#hud #vitals .meter>div:after{
+  content:'';position:absolute;inset:0;z-index:3;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#07111078 calc(25% - 1px) 25%)
+}
+#hud #vitals .meter i{position:relative;display:block;height:100%;overflow:visible}
+#hud #vitals .meter i:before{content:'';position:absolute;inset:0 0 auto;height:1px;background:#fff6}
+#hud #vitals .meter .readout{font:650 11px inter;letter-spacing:.15px}
+#hud #vitals.low .hp{box-shadow:0 0 0 1px #ffac8a,0 0 12px #ff6444}
+#hud #vitals .glyph{width:16px;height:16px}
+#hud #buffs:empty{display:none}
+#hud #buffs{margin-bottom:10px}
+#hud #mates:not(:empty){display:flex;gap:7px;flex-wrap:wrap;margin-bottom:9px}
+#hud #mates .mateh{flex:1 1 90px;gap:6px;min-width:0;padding:5px;background:var(--frame);border-left:2px solid var(--rim)}
+#hud #mates .mateh>span{min-width:0;flex:1}
+#hud #mates .mateh b{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#hud #mates .mug{width:30px;height:30px;flex:none}
+#hud #mates p{width:100%}
+
+/* Technique strip. Keep the middle free for counters, flying and construction. */
+#hud #skills{bottom:calc(var(--margin) + 7px);--box:54px;gap:8px}
+#hud #skills:before{letter-spacing:1.7px;font-weight:700;bottom:calc(100% + 7px);
+  border-image:linear-gradient(90deg,transparent,var(--rim) 20%,var(--rim) 80%,transparent) 1;
+  border-width:0 0 1px;border-style:solid;padding:2px 52px 4px}
+#hud:has(#combat-chain:not([hidden]),#flight:not([hidden])) #skills:before{display:none}
+#hud #skills:after{
+  content:'';position:absolute;inset:-4px -18px -5px;background:linear-gradient(90deg,transparent,#051310ed 12% 88%,transparent);
+  border-block:1px solid var(--trim);z-index:-1;mask:linear-gradient(90deg,transparent,#000 15% 85%,transparent)
+}
+#hud #skills :is(.sk:not(.ult),.school),#hud #quick>div{
+  width:var(--box);height:var(--box);border:1px solid var(--rim);border-radius:2px;
+  background:radial-gradient(ellipse at 50% 5%,color-mix(in srgb,var(--c,#f2d184) 22%,#0a1e1c),#051514 86%);
+  box-shadow:inset 0 0 0 2px #091816,inset 0 0 0 3px #e6cb872b,0 0 0 2px #020e0eb5,0 3px 9px #0008
+}
+#hud #skills .school{width:71px;margin-right:7px;background:var(--frame);color:var(--gold)}
+#hud #skills .school .glyph{width:23px;height:23px;margin-top:-4px}
+#hud #skills .school span{font:700 10px cinzel;letter-spacing:.75px;margin-top:-15px;color:#ffe8b3}
+#hud #skills .sk .glyph{stroke-width:1.6;width:27px;height:27px;margin-top:-4px;color:color-mix(in srgb,var(--c) 78%,#fff)}
+#hud #skills .sk.ult{margin-left:7px;background:radial-gradient(closest-side,#163630 0%,#0a1b1b 78%,#040f10 80% 85%,transparent 87%),conic-gradient(var(--c) var(--charge,0%),#5b6455 var(--charge,0%))}
+#hud #skills .sk.ult .glyph{width:31px;height:31px}
+#hud #skills .sk.ult.ready{background:radial-gradient(closest-side,#715425,#18211b 82%,var(--c) 86%,#ffedad)}
+#hud #skills .sk.ready:after{color:var(--gold)}
+#hud #skills .sk.cooling i,#hud #skills .sk.cooling i:before{border-radius:2px}
+#hud #skills kbd,#hud #quick kbd{bottom:-9px;background:#061817;border-color:#c5ac72bd;border-radius:2px;color:#fff0ce;font:650 11px/1 inter;min-width:24px}
+#hud #skills .sk small{display:none}
+#hud.move-names:not(:has(#tame:not([hidden]),#flight:not([hidden]),#counter:not([hidden]),#combat-chain:not([hidden]))) #skills .sk small{
+  display:block;opacity:1;bottom:calc(100% + 6px);width:calc(100% + 6px);white-space:normal;text-align:center;
+  font:600 10px/1.1 inter;color:var(--ink);background:#061815d6;padding:3px 1px;overflow-wrap:anywhere
+}
+#hud.move-names #skills:before{display:none}
+#hud #quick{bottom:calc(var(--margin) + 10px);right:var(--margin);gap:9px;--box:50px}
+#hud #quick .pic{border-radius:1px}
+#hud #quick b{font:700 13px inter;top:-4px;right:-3px;border:1px solid #99875f8a;background:#051512ed;color:#fff0cb}
+#hud #quick .purse{font-weight:650;letter-spacing:.45px;bottom:calc(100% + 13px);border-right:1px solid var(--rim);padding:4px 9px 4px 34px;white-space:nowrap}
+#hud #quick [data-stock=urgent]{border-color:#ffad82;box-shadow:0 0 14px #ff833761}
+#hud #quick :is([data-stock=low],[data-stock=empty],[data-stock=urgent]) b{color:#ffc5a2;border-color:#f38660}
+#hud #quick [data-stock=empty] b{background:#441912}
+
+/* Interactions use real work and fishing progress. */
+#hud #prompt:not(:empty):not([data-mode=build]){
+  border-radius:2px;border:1px solid var(--trim);background:var(--frame);box-shadow:0 4px 14px #0005;
+  align-items:center;display:flex;gap:11px;padding:7px 19px 7px 10px;overflow:visible
+}
+#hud #prompt kbd{
+  position:relative;flex:none;display:grid;place-items:center;isolation:isolate;padding:0;
+  color:#ffebbb;width:30px;height:30px;margin:0 2px;border:1px solid var(--rim);border-radius:50%;
+  background:#0b1b17;font:700 14px inter
+}
+#hud #prompt kbd:before{
+  content:'';position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(var(--gold) var(--held,0%),transparent 0);
+  mask:radial-gradient(circle,#0000 58%,black 60%)
+}
+#hud #prompt[data-mode=repeat]:after,#hud #prompt[data-mode=assist]:after{
+  content:'HOLD';font:700 10px inter;letter-spacing:1.2px;color:var(--gold);border-left:1px solid var(--rim);padding-left:11px
+}
+#hud #prompt[data-mode=repeat]:after{content:'HOLD TO REPEAT'}
+#hud #prompt:not(:empty).bite{border-color:var(--jade);color:#adffdf}
+#hud #prompt i{height:2px}
+#hud #feed{bottom:calc(var(--margin) + 112px);gap:5px;right:var(--margin)}
+#hud #feed .pickup{display:grid;grid-template-columns:34px 1fr auto;min-width:186px;gap:10px;padding:6px 11px 6px 7px;
+  font:600 13px inter;background:var(--frame);border:1px solid var(--trim);border-right:2px solid var(--marker);border-radius:2px}
+.pickup small{display:block;color:var(--dim);font-size:10px;margin-top:2px}
+#hud #feed b{font:700 16px cinzel;color:var(--jade)}
+#hud #feed .pic{width:34px;height:34px}
+#hud #banner b{color:#ffe9b3;letter-spacing:2px;text-shadow:0 2px 15px #000,0 1px 2px #000}
+#hud #banner.bad b{color:var(--bad)}
+#hud #banner span:not(:empty){display:inline-block;font:600 14px inter;letter-spacing:.45px;max-width:68vw;
+  padding:7px 55px;margin-top:6px;background:linear-gradient(90deg,transparent,#061617d6 18% 82%,transparent)}
+.watch-options{margin:11px 0;padding:13px 15px;background:#071716b0;border:1px solid var(--edge);border-left:2px solid var(--gold)}
+#menu .watch-options b{font:600 15px cinzel;color:var(--gold)}
+#menu .watch-options small{display:block;line-height:1.55;margin:5px 0 8px;color:var(--dim)}
+#menu .watch-options select{max-width:62%}
+#menu .watch-options label{gap:7px}
+.watch-sheet{
+  position:absolute;top:47%;left:50%;transform:translate(-50%,-50%);display:grid;
+  grid-template-columns:1fr 1fr;align-items:center;gap:12px;width:min(632px,54vw);
+  pointer-events:none;color:#fffbef
+}
+.watch-sheet section{
+  min-width:0;border:1px solid var(--rim);padding:15px;background:linear-gradient(135deg,#15312dfa,#051615fa);
+  box-shadow:0 4px 20px #02130f6b,inset 0 0 0 3px #091715,inset 0 0 0 4px #e7bc7026
+}
+.watch-sheet>div{display:grid;gap:12px;min-width:0}
+.watch-sheet h3{display:flex;gap:10px;align-items:center;color:var(--gold);font:600 17px cinzel;margin:0 0 5px}
+.watch-sheet .entry{display:flex;gap:8px;align-items:center;padding-block:8px;border-top:1px solid var(--line);font:600 13px inter}
+.watch-sheet .entry small{margin-left:auto;font:600 11px inter;text-align:right;color:var(--jade)}
+.watch-sheet p{color:var(--dim);font-size:12px;margin:0}
+.watch-sheet kbd{min-width:26px;text-align:center}
+.watch-sheet .pic{width:27px;height:27px;flex:none}
+#hud.inspecting :is(#prompt,#hint,#feed,#banner,#cross,#reveal){visibility:hidden}
+#hud.inspecting .meter>div:before{
+  content:'';position:absolute;z-index:2;inset:0 auto 0 0;width:var(--gain);left:var(--now);
+  background:repeating-linear-gradient(120deg,#d3ffe0ab 0px 3px,#6fffce88 3px 6px)
+}
+#hud.inspecting .meter em{opacity:.2}
+#hud.scouting :is(#vitals,#skills,#quick,#track,#when){opacity:.23}
+#hud.scouting :is(#vitals:has(#buffs:not(:empty),.goal-brief:not([hidden]),.gone),#quick:has([data-stock=urgent])){opacity:1}
+#ui.crisp #hud{--frame:#041412;--rim:#efcd83}
+#ui.crisp #hud #vitals .who:before{background:#031410;mask:none}
+#ui.crisp #hud #bearings>div,#ui.crisp #hud #when,#ui.crisp #hud #compass{background:#041412f5}
+@media(prefers-reduced-motion:no-preference){
+  #ui:not(.calm) #hud :is(#vitals,#skills,#quick,#track,#when){transition:opacity .42s ease-out}
+  #ui:not(.calm) #hud .watch-sheet:not([hidden]) section,
+  #ui:not(.calm) #hud #prompt:not(:empty) kbd{animation:watch-in .16s ease-out}
+  #ui:not(.calm) #hud #quick [data-stock=urgent] kbd{animation:watch-stock 1.6s ease-in-out alternate infinite}
+  #ui:not(.calm) #hud #track .focused .thread-meter i{transition:width .4s}
+}
+@keyframes watch-in{from{opacity:0;transform:translateY(5px)}}
+@keyframes watch-stock{to{box-shadow:0 0 11px #f6754b;color:#ff9a66}}
+@keyframes watch-still{0%,85%{opacity:1}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){
+  #hud #banner.on,#hud #feed .pickup,#toast.on{animation-name:watch-still;animation-timing-function:linear}
+  #hud #vitals .food.low i{animation:none}
+}
+#ui.calm #hud #banner.on,#ui.calm #hud #feed .pickup,#ui.calm #toast.on{animation-name:watch-still;animation-timing-function:linear}
+#ui.calm #hud #vitals .food.low i{animation:none}
+
+@media(min-width:1100px) and (max-height:760px){
+  #hud{--margin:19px;--map:136px}
+}
+@media(max-width:1180px),(max-height:720px){
+  #hud{--margin:16px;--map:124px}
+  #hud #skills{--box:50px;gap:6px;bottom:25px}
+  #hud #quick{--box:44px;gap:6px;bottom:29px}
+  #hud #vitals{width:217px}
+  #hud .rank-xp{font-size:10px}
+  #hud #vitals .meter{gap:6px}
+  #hud #feed .pickup:nth-last-child(n+4){display:none}
+  #hud #party:not(:empty){gap:5px;padding:7px 9px}
+  #hud .watch-sheet{gap:5px;width:55vw}
+  .watch-sheet section{padding:11px}
+  .watch-sheet .entry{font-size:11px;gap:6px;padding-block:6px}
+  .watch-sheet .entry small{font-size:10px}
+  .watch-sheet h3{font-size:15px}
+  #hud #bearings>div{font-size:12px}
+}
+@media(max-width:1000px){
+  #hud #skills{left:51%;transform:translateX(-50%) scale(.7)}
+  #hud #quick{--box:40px}
+  #hud #vitals{width:191px}
+  #hud #vitals .nm{font-size:15px}
+  #hud #vitals .rank-xp{display:none}
+  #hud #when{padding-inline:13px}
+  #hud #compass{width:43vw}
+}
+@media(max-width:860px),(max-height:640px){
+  #hud{--map:108px;--rail:175px;--margin:14px}
+  #hud #party:not(:empty){width:172px}
+  #hud .watch-log{gap:4px}
+  #hud #feed{bottom:116px}
+  #hud #feed .pickup{min-width:154px;font-size:11px;gap:6px}
+  #hud #feed .pickup:nth-last-child(n+3){display:none}
+  #hud #vitals .meter{gap:6px;min-height:13px}
+  #hud #vitals .meter .glyph{width:13px;height:13px}
+  #hud #vitals .who:before{bottom:-73px}
+  #hud #vitals .medal{width:34px;height:34px}
+  #hud #vitals .medal b{font-size:16px}
+  #hud #when strong{font-size:11px}
+  #hud #prompt[data-mode=repeat]:after{display:none}
+  #hud #prompt:not(:empty):not([data-mode=build]){max-width:51vw;font-size:12px}
+  .watch-sheet .entry{padding-block:4px}
+  .watch-sheet h3{font-size:13px}
+  #hud #chat{width:180px}
+}
+@media(max-width:760px){
+  #hud #vitals{bottom:102px;width:184px}
+  #hud #skills{left:50%;transform:translateX(-50%) scale(.73)}
+  #hud #quick{bottom:106px;--box:36px}
+  #hud #feed{bottom:205px}
+  #hud #when{font-size:10px}
+  #hud #when strong{display:none}
+  #hud #prompt:not(:empty):not([data-mode=build]){bottom:210px}
+  #hud #hint:not(:empty){bottom:264px}
+  #hud .watch-sheet{width:min(88vw,495px)}
+  #hud.inspecting :is(#vitals,#party,#chat,#trail-radar:not([hidden]),#quick,.watch-log){opacity:0}
+  #hud #track .tipbox{display:none}
+  #hud:has(#buildbar:not([hidden])) #vitals{bottom:215px}
+}
+@media(max-width:600px){
+  #hud{--rail:min(43vw,174px);--map:95px}
+  #hud #compass{width:calc(100vw - 126px);left:auto;right:6px;transform:none}
+  #hud #when{left:65%;max-width:67vw;gap:5px}
+  #hud .watch-log{top:99px}
+  #hud #bearings>div{font-size:11px;gap:6px;padding:5px 7px}
+  #hud #vitals{width:166px}
+  #hud #vitals .meter{gap:5px}
+  #hud #vitals .meter .readout{font-size:9px;min-width:47px}
+  #hud #prompt:not(:empty):not([data-mode=build]){bottom:243px;max-width:92vw}
+  #hud #skills{transform:translateX(-50%) scale(.67)}
+  #hud #quick{--box:33px;gap:5px}
+  #hud #party:not(:empty){width:min(43vw,168px)}
+  #hud #party .room-status small{display:none}
+  #hud #feed{bottom:300px}
+  #hud #hint:not(:empty){bottom:293px}
+  #hud .watch-sheet{grid-template-columns:1fr;width:min(84vw,324px);top:46%;gap:6px}
+  .watch-sheet>div{gap:6px}
+  .watch-sheet section{padding:10px 14px}
+  .watch-sheet .pic{width:21px;height:21px}
+}
+@media(max-width:375px){
+  #hud #skills{transform:translateX(-50%) scale(.6)}
+  #hud #vitals{width:154px}
+  #hud #quick{--box:30px}
+}
+@media(max-height:520px){
+  #hud .watch-sheet>div section+section{display:none}
+  #hud #party .room-status small,#hud #feed .pickup:nth-last-child(n+2){display:none}
+  #hud #compass{top:2px}
+  #hud #when{top:52px}
+  #hud:not(.inspecting) #track .tipbox{display:none}
+}
+
+#hud #skills:before{
+  min-width:324px;padding-inline:106px;text-align:center;
+  background:url(./watch-hud-wing.svg) left center/103px auto no-repeat,
+    url(./watch-hud-wing.svg#right) right center/103px auto no-repeat,linear-gradient(90deg,transparent,#031510d9 28% 72%,transparent)
+}
+#hud #skills:not(:has(.rm)) .school:after{
+  content:'';position:absolute;inset:4px;opacity:.85;pointer-events:none;
+  background:linear-gradient(135deg,#ffe39e 0 4px,transparent 4px),
+    linear-gradient(-135deg,#ffe39e 0 4px,transparent 4px)
+}
+#hud #skills .sk:not(.ult) .glyph{
+  border:1px solid color-mix(in srgb,var(--c) 26%,transparent);
+  width:38px;height:38px;padding:5px;border-radius:50%;
+  background:radial-gradient(#03171588,transparent 65%);stroke-width:1.8
+}
+#hud #skills .sk:not(.ult){border-top-color:color-mix(in srgb,var(--c) 75%,#e5c584)}
+#hud #skills .sk.cooling .glyph{opacity:.7}
+#hud #skills .sk.ult.ready .glyph{filter:drop-shadow(0 0 6px #ffd987)}

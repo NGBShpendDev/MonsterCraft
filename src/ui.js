@@ -8,6 +8,7 @@ import {menuHeader,menuKeys,createReadouts,displayOptions} from './interface.js'
 import {createLobby} from './lobby.js'
 import {items,gear,sets,slots,weapons,ammo,tools,recipes,pieces,boards,shops,wares,jobsFor} from './items.js'
 import {styles} from '../ape/styles.js'
+import {createWatch,watchOptions} from './watch-hud.js'
 import {createFolio} from './folio.js'
 import {createPolish} from './polish.js'
 import {species,tints} from './beasts.js'
@@ -18,7 +19,7 @@ import {atlas,drawAtlas,span} from './chart.js'
 import {wards,stamps} from './wards.js'
 import {createPages,ring,heartRow} from './pages.js'
 import {settlements,dens,temple,size,start,roads,biomes,biomeAt} from './layout.js'
-import {chests,stations} from './town.js'
+import {stations} from './town.js'
 import {sound,toggleAudio,audioEnabled} from '../ape/foley.js'
 import {iconOrder,wearIcons} from './icon-order.js'
 const {min,max,round,floor,hypot,sin,cos,PI,abs}=Math
@@ -52,8 +53,7 @@ export function createUI(G){
     toast(t){const e=$('#toast');e.textContent=t;e.classList.remove('on');void e.offsetWidth;e.classList.add('on')},
     banner(a,b='',bad){const e=$('#banner');e.children[0].textContent=a;e.children[1].textContent=b;e.className='';void e.offsetWidth;e.className='on'+(bad?' bad':'')},
     school(){bar()},gear(){who()},quiver(){readouts.quickbar()},purse(){readouts.quickbar()},build(){buildbar()},party(){party()},
-    got(id,n){const f=$('#feed'),old=[...f.children].find(c=>c.dataset.id===id&&!c.dataset.old);if(old){old.dataset.n=+old.dataset.n+n;old.querySelector('b').textContent='+'+old.dataset.n;old.style.animation='none';void old.offsetWidth;old.style.animation='';return}
-      const e=el(`<div data-id="${id}" data-n="${n}">${pic(id)}<b>+${n}</b> ${esc(items[id]?.name||id)}</div>`);f.append(e);e.addEventListener('animationend',()=>e.remove());if(f.children.length>6)f.firstChild.remove()},
+    got(id,n){watch.loot(id,n)},
     hurt(n,from){const v=$('#vig');v.classList.remove('hit');void v.offsetWidth;v.classList.add('hit')},
     dead(by){if(U.modal)U.close();I().free();$('#dead').hidden=false;$('#dead').innerHTML=`<div><h1>You fell</h1><p>${by?'Brought down by '+esc(by)+'.':''} ${G.net.others()?'An ally can revive you for free. ':''}Returning home drops ${floor(G.save.coins*.1)} coins. Return to this spot to recover them before your next loss.</p><button class="big" data-do="respawn">Return home</button></div>`},alive(){$('#dead').hidden=true},
     place(a,b){H.banner(a,b)},slain(s){H.banner(s.name,'Slain. Carve what you can.');sound('promotion')},
@@ -248,11 +248,11 @@ export function createUI(G){
       <h4>Graphics and camera</h4>${G.net.code?'':'<button data-do="page" data-v="photo">Photo mode · Shift + P</button>'}<label>Graphics <select data-set="quality">${['Low','Medium','High','Ultra'].map((n,i)=>`<option value="${i}" ${(+s.quality||0)===i&&s.quality!=null||s.quality==null&&i===2?'selected':''}>${n}</option>`).join('')}</select></label>
       <label>Hold 60 frames a second <input type="checkbox" data-set="pace" ${on('pace')?'checked':''}></label>
       <label>Look speed <input type="range" min="0.3" max="2.5" step="0.1" value="${s.look||1}" data-set="look"></label><label>Invert look <input type="checkbox" data-set="invert" ${on('invert',false)?'checked':''}></label>
-      <h4>Audio</h4><label>Sound <input type="checkbox" data-set="audio" ${audioEnabled()?'checked':''}></label><label>Music <input type="checkbox" data-set="music" ${on('music')?'checked':''}></label>${displayOptions(on)}<label>Damage numbers <input type="checkbox" data-set="numbers" ${on('numbers')?'checked':''}></label><label>Calmer effects and camera <input type="checkbox" data-set="calm" ${on('calm',false)?'checked':''}></label><label>Show frame rate <input type="checkbox" data-set="fps" ${on('fps',false)?'checked':''}></label>
+      <h4>Audio</h4><label>Sound <input type="checkbox" data-set="audio" ${audioEnabled()?'checked':''}></label><label>Music <input type="checkbox" data-set="music" ${on('music')?'checked':''}></label>${displayOptions(on)}${watchOptions(s)}<label>Damage numbers <input type="checkbox" data-set="numbers" ${on('numbers')?'checked':''}></label><label>Calmer effects and camera <input type="checkbox" data-set="calm" ${on('calm',false)?'checked':''}></label><label>Show frame rate <input type="checkbox" data-set="fps" ${on('fps',false)?'checked':''}></label>
       ${!G.net.online?'<div class="pause-actions"><button class="big" data-do="close">Resume</button><button data-do="quit">Save and leave to title</button></div>'+dockLink:''}</section><section class="detail wide">${controls()}</section></div>`},
     help(){return `<section class="detail wide help">${controls()}</section>`},
     ending(){const s=G.save;return `<section class="end"><h1>The temple is quiet</h1><p>The Umbral Sovereign is gone and the mire belongs to whoever keeps it. ${esc(s.name)} took ${s.trophies.length} trophies, swung at timber ${s.stats.chops||0} times, set ${s.stats.built||0} pieces and fell ${s.stats.deaths||0} times in ${G.world.day} days.</p><p>Every den fills again in time. The market is still open.</p><button class="big" data-do="close">Keep playing</button></section>`}}
-  const controls=()=>`<h3>Controls</h3><div class="keys">${[['6 / 7 / 8','Equip a kit saved in Pack'],['Shift + P','Solo photo mode'],['Shift + F','River log, fishing and diving'],['Q in water','Scan for treasure'],['Shift + M','Field journal, fast travel, runs and minimap'],['W A S D','Move'],['Shift','Sprint'],['Space','Jump. Hold near a trunk or ledge to climb'],['Q','Dodge. A perfect dodge or guard gives your next basic melee hit +35% base damage'],['F','Swing on a vine, or glide while falling'],['C','Dive, slide or sit'],['E','Use or talk. Hold to gather, carve or revive. At water, cast and tap again on a bite'],['Click','Strike. With a bow, hold to draw and let go to shoot'],['Right click','Guard, or aim with a bow'],['1 to 4','Weapon moves'],['Z','Finisher when charged'],['X','Guard. Time it for a perfect guard. With a bow, change arrows'],['G','Swap weapon, bow and magic'],['Tab','Lock on'],['R','Use quick potion'],['V','Eat quick food'],['/','Search the Pack'],['Arrows','Move through items in the Pack'],['B','Build and dig'],['Tab in build mode','Open the builder’s book'],['R / X','Turn piece / toggle furniture grid'],['2 then E','Move furniture, including full chests'],['E at a standard','Start Castle Wars as host'],['T','Throw bait, or command your beast'],['Y','Call your beast or send it home'],['U','Mount or dismount on the ground'],['Space / F / C','Stormwing climbs with Space, coasts with F and dives with C'],['E','Calm a baited beast. Release at the bell, then wait for green.'],['I J K O L M P','Pack, craft, skills, beasts, hunts, map, town'],['H','Controls'],['Esc','Settings and save'],...(!G.net.online?[]:[['Enter','Chat'],['N','Ping a spot for friends']])].map(([a,b])=>`<kbd>${a}</kbd><span>${b}</span>`).join('')}</div>`
+  const controls=()=>`<h3>Controls</h3><div class="keys">${[['Backquote','Hold for field overview'],['6 / 7 / 8','Equip a kit saved in Pack'],['Shift + P','Solo photo mode'],['Shift + F','River log, fishing and diving'],['Q in water','Scan for treasure'],['Shift + M','Field journal, fast travel, runs and minimap'],['W A S D','Move'],['Shift','Sprint'],['Space','Jump. Hold near a trunk or ledge to climb'],['Q','Dodge. A perfect dodge or guard gives your next basic melee hit +35% base damage'],['F','Swing on a vine, or glide while falling'],['C','Dive, slide or sit'],['E','Use or talk. Hold to gather, carve or revive. At water, cast and tap again on a bite'],['Click','Strike. With a bow, hold to draw and let go to shoot'],['Right click','Guard, or aim with a bow'],['1 to 4','Weapon moves'],['Z','Finisher when charged'],['X','Guard. Time it for a perfect guard. With a bow, change arrows'],['G','Swap weapon, bow and magic'],['Tab','Lock on'],['R','Use quick potion'],['V','Eat quick food'],['/','Search the Pack'],['Arrows','Move through items in the Pack'],['B','Build and dig'],['Tab in build mode','Open the builder’s book'],['R / X','Turn piece / toggle furniture grid'],['2 then E','Move furniture, including full chests'],['E at a standard','Start Castle Wars as host'],['T','Throw bait, or command your beast'],['Y','Call your beast or send it home'],['U','Mount or dismount on the ground'],['Space / F / C','Stormwing climbs with Space, coasts with F and dives with C'],['E','Calm a baited beast. Release at the bell, then wait for green.'],['I J K O L M P','Pack, craft, skills, beasts, hunts, map, town'],['H','Controls'],['Esc','Settings and save'],...(!G.net.online?[]:[['Enter','Chat'],['N','Ping a spot for friends']])].map(([a,b])=>`<kbd>${a}</kbd><span>${b}</span>`).join('')}</div>`
   const pages=createPages(G,{esc,glyph,pic,sel:selection});Object.assign(P,pages.pages)
   const menuControls='button:enabled:not([tabindex="-1"]),summary,a[href],input:enabled,select:enabled,textarea:enabled,[tabindex="0"]'
   // Tab cycles inside a menu even if the canvas still owns focus.
@@ -370,9 +370,9 @@ export function createUI(G){
       draw()}})
   root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='mbnum'){e.preventDefault();D.mbgo();draw();menu.querySelector('#mbnum')?.select()}})
   root.addEventListener('change',e=>{if(e.target.id==='mbname'){sel.mbname=e.target.value;return}if(e.target.id==='mbnum')return;if('armour' in e.target.dataset){G.showArmour(e.target.checked);return}if('mbonly' in e.target.dataset){G.world.op({k:'folkonly',on:e.target.checked});return}if(e.target.dataset.pet){const q=G.pets.find(e.target.dataset.pet);if(q){G.pets.rename(q,e.target.value);draw()}return}
-    const k=e.target.dataset.set;if(!k)return;const v=e.target.type==='checkbox'?e.target.checked:+e.target.value;if(k==='audio'){if(audioEnabled()!==v)toggleAudio();return}if(k==='pvp'){if(G.net.auth)G.world.op({k:'pvp',on:v});return}G.save.settings[k]=v;readouts.apply();if(!['meterValues','guidance','contrast','compact'].includes(k))G.settings();G.persist()})
+    const k=e.target.dataset.set;if(!k)return;const v=e.target.type==='checkbox'?e.target.checked:+e.target.value;if(k==='audio'){if(audioEnabled()!==v)toggleAudio();return}if(k==='pvp'){if(G.net.auth)G.world.op({k:'pvp',on:v});return}G.save.settings[k]=v;readouts.apply();if(!['meterValues','guidance','contrast','compact','watchMode','watchZoom','watchNorth','radar'].includes(k))G.settings();G.persist()})
   let drag=null;root.addEventListener('pointerdown',e=>{if(e.target.dataset?.live){drag=e.clientX;e.target.setPointerCapture(e.pointerId)}});root.addEventListener('pointermove',e=>{if(drag!=null){pages.art.turn((e.clientX-drag)*.011);drag=e.clientX}});root.addEventListener('pointerup',()=>drag=null)
-  U.ready=()=>{readouts.apply();who();bar();party();$('#title').hidden=true;hud.hidden=false;U.modal=false}
+  U.ready=()=>{watch.reset();readouts.apply();who();bar();party();$('#title').hidden=true;hud.hidden=false;U.modal=false}
   // ---- chat box
   const box=$('#chat input');box.onkeydown=e=>{e.stopPropagation();if((e.key==='Enter'||e.key==='Escape')&&!e.isComposing){I().clear();if(e.key==='Enter'&&box.value.trim())G.net.online?G.net.send('chat',{text:box.value.trim()}):H.chat(G.save.name,box.value.trim());box.value='';box.hidden=true;box.blur();G.input.grab()}}
   box.onblur=()=>{box.hidden=true}
@@ -405,10 +405,11 @@ export function createUI(G){
     if(e.code==='Escape'&&U.modal&&G.playing&&!e.repeat){e.stopPropagation();e.preventDefault();U.close()}else if(U.modal&&U.page&&G.playing&&!document.activeElement?.matches('input:not([type=checkbox]):not([type=range]),select,textarea')){const t=e.code==='KeyH'?['help']:tabs.find(t=>'Key'+t[2]===e.code);if(t){e.stopPropagation();if(U.page===t[0])U.close();else D.page(t[0])}}},true)
   // ---- each frame
   const set=(e,k,v)=>{if(e[k]!==v){e[k]=v}},style=(e,k,v)=>{if(e['_'+k]!==v){e['_'+k]=v;e.style[k]=v}}
-  let ghostHp=100,bossGhost=1,slow=0,lastClock='',frames=0,ft=0
+  let ghostHp=100,bossGhost=1,slow=0,frames=0,ft=0
   const nav=el('<div id="bearings"></div>'),alert=el('<div id="dangerCue"><b></b><i></i></div>'),hint=el('<div id="counter"></div>')
   const floatCue=el('<div id="floatCue"></div>')
   hud.append(nav,alert,hint,floatCue)
+  const watch=createWatch(G,{hud,nav,pings,pic,glyph,esc})
   function directions(){
     const list=targets()
     if(nav.children.length!==list.length)nav.innerHTML=list.map(()=>'<div><i></i><span></span></div>').join('')
@@ -433,7 +434,7 @@ export function createUI(G){
     hint.hidden=left<=0||G.combat.ranged||G.player.dead||G.build.active||!!G.player.mount
     if(!hint.hidden)set(hint,'textContent','Counter · Click · '+left.toFixed(1)+' s')
   }
-  const q=s=>$(s),hpI=q('#vitals .hp i'),hpG=q('#vitals .hp em'),hpT=q('#vitals .hp span'),mpI=q('#vitals .mp i'),stI=q('#vitals .st i'),fdI=q('#vitals .food i'),pr=q('#prompt'),lockE=q('#lock'),bossE=q('#boss'),tape=q('#compass .tape')
+  const q=s=>$(s),hpI=q('#vitals .hp i'),hpG=q('#vitals .hp em'),hpT=q('#vitals .hp span'),mpI=q('#vitals .mp i'),stI=q('#vitals .st i'),fdI=q('#vitals .food i'),pr=q('#prompt'),lockE=q('#lock'),bossE=q('#boss')
   const w2s=v=>{V.copy(v).project(G.camera);return V.z<1&&abs(V.x)<1.1&&abs(V.y)<1.1?[(V.x*.5+.5)*innerWidth,(.5-V.y*.5)*innerHeight]:null}
   const projectTag=(x,y,z)=>w2s(V.set(x,y,z))
   U.tick=(dt,I)=>{
@@ -451,7 +452,6 @@ export function createUI(G){
     const k=S.health/S.maxHealth*100;ghostHp=k>ghostHp?k:max(k,ghostHp-dt*28);style(hpI,'width',k.toFixed(1)+'%');style(hpG,'width',ghostHp.toFixed(1)+'%');set(hpT,'textContent',Math.ceil(S.health)+' / '+S.maxHealth);style(mpI,'width',(S.mana/S.maxMana*100).toFixed(1)+'%');style(stI,'width',(S.stamina/S.maxStamina*100).toFixed(1)+'%');style(fdI,'width',S.hunger.toFixed(0)+'%');$('#vitals').classList.toggle('low',k<28);$('#vitals .food').classList.toggle('low',S.hunger<20)
     slow-=dt;if(slow<=0){slow=.25;readouts.quickbar();if(U.page==='map'&&G.net.online)paintMap();for(const e of $('#party').children){const p=G.net.peers.get(+e.dataset.p);if(p){e.querySelector('i').style.width=(p.hp||0)+'%';e.classList.toggle('down',p.dead)}}
       const effects=folio.effects();if($('#buffs')._effects!==effects){$('#buffs')._effects=effects;$('#buffs').innerHTML=effects}
-      const c=G.world.clock*24,h=floor(c),t=`Day ${G.world.day} · ${h%12||12}:${String(floor((c%1)*6)*10).padStart(2,'0')} ${h<12?'am':'pm'}`;if(t!==lastClock){lastClock=t;$('#when').textContent=t}
       const tip=tipNow(),tracking=G.build.goal()+G.dispatch.tracker()+G.trails.tracker()+keeper.trail()+pinnedGoal()+folio.assignments()+(!G.danger&&tip?`<div class="tipbox">${tip}</div>`:'')
       if($('#track')._h!==tracking){$('#track')._h=tracking;$('#track').innerHTML=tracking}
       if(shown!==(G.player.mount?'mount':G.save.school+G.save.weapon))bar();mates();const hn=!U.modal&&!G.player.dead&&!G.build.active?G.pets.hint():'';const he=$('#hint');if(he._h!==hn){he._h=hn;he.innerHTML=hn}}
@@ -463,25 +463,20 @@ export function createUI(G){
       const timer=i===5&&ch<100?floor(ch)+'%':left>.1?String(Math.ceil(left)):''
       if(e.dataset.timer!==timer){polish.timer(e,timer);e.dataset.timer=timer}})}
     // prompt, crosshair, lock
-    const p=G.survival.prompt,b=G.build.active;const pt=b?G.build.hint:p&&!U.modal&&!G.tame.m?p.label:'';if(pr._t!==pt){pr._t=pt;pr.innerHTML=pt?(b?esc(pt):`<kbd>${I.pad?'X':'E'}</kbd>${esc(pt)}<i></i>`):''}const wk=G.player.work;pr.classList.toggle('bite',!!p?.bite)
+    const p=G.survival.prompt,b=G.build.active;const pt=b?G.build.hint:p&&!U.modal&&!G.tame.m?p.label:'';if(pr._t!==pt||pr._pad!==I.pad){pr._t=pt;pr._pad=I.pad;pr.innerHTML=pt?(b?esc(pt):`<kbd>${I.pad?'X':'E'}</kbd>${esc(pt)}<i></i>`):''}const wk=G.player.work;pr.classList.toggle('bite',!!p?.bite)
     const bob=p?.float&&!U.modal&&w2s(p.float)
     floatCue.hidden=!bob
     if(bob){
       floatCue.classList.toggle('bite',p.bite)
       style(floatCue,'transform',`translate(${bob[0]}px,${bob[1]}px)`)
     }
-    if(pr.lastElementChild?.tagName==='I')pr.lastElementChild.style.width=100*(p?.meter??(wk?min(1,wk.phase*2):0))+'%'
+    watch.interaction(p,p?.meter??(wk?min(1,wk.phase*2):0),b)
     $('#cross').classList.toggle('on',(b||G.combat.ranged)&&!U.modal);{const c=$('#cross'),w=G.combat.drawing?G.combat.draw:0,v=(w*100).toFixed(0);if(c._w!==v){c._w=v;c.style.setProperty('--draw',v/100);c.classList.toggle('full',w>=1)}}
     const L=G.combat.lock,ls=L&&w2s(new T.Vector3(L.pos.x,L.pos.y+L.h*.55,L.pos.z));lockE.hidden=!ls;if(ls)lockE.style.transform=`translate(${ls[0]}px,${ls[1]}px)`
     // boss bar
     let bs=null;for(const m of G.beasts)if(m.boss&&!m.dead&&m.state!=='idle'&&hypot(m.pos.x-G.p.x,m.pos.z-G.p.z)<75)bs=m;if(!bs&&L&&!L.pvp&&L.s)bs=L;bossE.classList.toggle('on',!!bs);if(bs){const f=max(0,bs.hp/bs.max);bossGhost=f>bossGhost||bossE._m!==bs?f:max(f,bossGhost-dt*.25);bossE._m=bs;set(bossE.children[0],'textContent',bs.s.name);set(bossE.children[1],'textContent',bs.boss?bs.s.title:bs.lvl>1?'Hardened':'');const [a,c]=bossE.children[2].children;a.style.width=f*100+'%';c.style.width=bossGhost*100+'%';bossE.classList.toggle('rage',!!bs.enraged);const ph=bs.partHp?Object.keys(bs.partHp).map(k=>`<span class="${bs.broken.includes(k)?'x':''}">${k}</span>`).join(''):'';if(bossE.children[3]._h!==ph){bossE.children[3]._h=ph;bossE.children[3].innerHTML=ph}}
     directions();warnings()
-    // compass
-    const yaw=G.player.yaw,mk=(x,z,c,t)=>{let a=Math.atan2(x-G.p.x,-(z-G.p.z))-yaw;a=Math.atan2(sin(a),cos(a));return abs(a)<1.15?`<span class="${c}" style="left:${50+a/1.15*50}%">${t}</span>`:''},far=(a,b,c,t)=>mk(a,b,c,t)
-    let h=''
-    const trail=G.pets.trail(),tracked=trail?.near?.pos||trail?.roost
-    if(tracked)h+=mk(tracked.x,tracked.z,'trail',glyph('paw'))
-    for(const [i,t] of ['N','NE','E','SE','S','SW','W','NW'].entries()){const a=i*PI/4;h+=mk(G.p.x+sin(a)*1e4,G.p.z-cos(a)*1e4,t.length>1?'min':'dir',t)}for(const s of settlements)if(hypot(s.x-G.p.x,s.z-G.p.z)<520||s.id==='city')h+=mk(s.x,s.z,'pl',glyph('home'));const hs=G.huntSpot();if(hs)h+=mk(hs.x,hs.z,'hn',glyph('hunt'));if(G.marker)h+=mk(G.marker.x,G.marker.z,'mk','▼');if(G.growth.rank('sense'))for(const c of chests)if(!G.world.chests[c.id]&&hypot(c.x-G.p.x,c.z-G.p.z)<90)h+=mk(c.x,c.z,'pl',glyph('star'));for(const q of G.net.peers.values())h+=mk(q.pos.x,q.pos.z,'pr',esc(q.name));for(let i=pings.length-1;i>=0;i--){if(pings[i].t<G.t)pings.splice(i,1);else h+=mk(pings[i].x,pings[i].z,'mk','◆')}if(tape._h!==h){tape._h=h;tape.innerHTML=h}
+    watch.update(dt,I)
     if(G.save.settings.fps){ft+=dt;frames++;if(ft>.5){$('#fps').textContent=round(frames/ft)+' fps · '+round(G.gfx.size[2]*100)+'%';ft=frames=0}}$('#fps').hidden=!G.save.settings.fps}
   // ---- first steps, one at a time
   const steps=[['arm',()=>G.save.arms.length>1,'Press J to craft your first weapon. You have enough for a sword, spear, club or bow.'],['reeds',()=>G.count('fibre')>=3||G.save.tool,'Walk up to reeds or grass and hold E to gather fibre.'],['wood',()=>(G.save.stats.chops||0)>2,'Stand beside a tree and hold E to chop it.'],['tool',()=>G.save.tool>0,'Break a rock for stone, then press J and choose Tools to make Flint Tools.'],['fight',()=>(G.save.stats.kills||0)>0,()=>G.save.hand==='bow'?'Hold click to draw, let go to shoot. G swaps weapons. Something in the reeds is hungry.':'Click to strike, Q to dodge, right click to guard. Something in the reeds is hungry.'],['build',()=>(G.save.stats.built||0)>0,'Press B to build. Start with a campfire or a foundation.'],['cook',()=>(G.save.stats.crafted||0)>1,'Cook at a campfire with E, or make salves with J.'],['city',()=>G.save.seen.includes('city'),'Follow the road north to Lanternrest, the market city.'],['tame',()=>G.save.pets.length>0,'Make bait with J, wear a beast down, then press T to throw it and hold E to calm it.'],['hunt',()=>G.save.hunt||G.save.trophies.length,'Press L and track your first great hunt.']]

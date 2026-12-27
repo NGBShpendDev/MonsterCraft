@@ -26,6 +26,12 @@ Characters save in each player's own browser. Menu, Settings has graphics qualit
 - Watch the weapon and the target for the moment of contact. A thrown spear returns to your hand, arrows can lodge in moving creatures, and teammates see your hits and guards.
 - Press **I** to equip weapons and toggle visible armour. Open **K** to train your skills or change your finisher. Press **H** for all controls.
 
+## Reading the HUD
+
+- Hold **Backquote** (the key below Esc on a US keyboard) to see move costs, cooldowns, quick supplies and your five most recent finds. The striped sections of your meters preview how much your selected potion or food can restore. Time keeps moving.
+- The number over the compass is your heading in degrees. Triangles on the minimap edge point to distant targets. Choose **Esc → Interface → Field HUD** to change the map radius, turn the map with your character, hide the map, show move names or fade the lower HUD while exploring.
+- The fade lifts when a threat approaches, a resource runs low, or you use an action. The overview also brings your gauges back. The ring around **E** shows how close your current action is to completion.
+
 ## Finding things in the menus
 
 - Press **/** to search in Craft, the stable, the field guide, Town, shops, chests or the controls list. In Craft, search the current category by ingredient or recipe. Select a recipe for the materials you have and the amount you need.
@@ -132,6 +138,7 @@ node tools/test-trails.mjs
 node tools/test-interface.mjs
 node tools/test-skills-ui.mjs
 node tools/test-folio.mjs
+node tools/test-watch.mjs
 node --test tools/test-land.mjs
 ```
 

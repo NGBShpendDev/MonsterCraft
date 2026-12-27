@@ -118,6 +118,12 @@ export function createReadouts(G,root,glyph,pic){
       const cost=(id==='magic'&&i<5?manaCost(G.combat.skills,i):move.cost)*costFactor
       const warning=id==='bow'&&i<5&&available<(move.ammo||1)?'Arrows':G.stats[res]<cost?res==='mana'?'Mana':'Stamina':''
       if(e.dataset.short!==warning)e.dataset.short=warning
+      if(i<5){
+        const spent=cost?Math.round(cost*10)/10+' '+res:''
+        const arrows=id==='bow'&&move.ammo?move.ammo+(move.ammo===1?' arrow':' arrows'):''
+        const expense=arrows&&spent?arrows+' · '+spent:arrows||spent
+        if(e.dataset.expense!==expense)e.dataset.expense=expense
+      }
       if(i===5){
         const percent=Math.floor(G.combat.charge[id])+'%'
         if(percent!==e._charge){e._charge=percent;e.style.setProperty('--charge',percent)}
