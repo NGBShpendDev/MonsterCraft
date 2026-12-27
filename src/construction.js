@@ -7,8 +7,8 @@ import {expand} from './blueprints.js'
 import {distanceTo} from '../ape/parkour.js'
 const {abs,min,max,round,hypot,sin,cos,PI}=Math
 export const parts=new Map(pieces.map(p=>[p.id,p]))
-export const edgeKind=new Set(['wall','window','leaded','door','half','stonewall','fence','spikes','gable','pediment','parapet','gate'])
-export const tall=new Set(['wall','window','leaded','door','stonewall','gate'])
+export const edgeKind=new Set(['wall','window','leaded','oriel','door','half','stonewall','fence','spikes','gable','pediment','parapet','gate'])
+export const tall=new Set(['wall','window','leaded','oriel','door','stonewall','gate'])
 export const deck=p=>p.k==='floor'||p.k==='foundation'
 const mat=k=>k==='runner'||k==='sunrug'
 export const zone=(x,z)=>abs(x)>half-2||abs(z)>half-2?'Beyond the mire':
@@ -26,12 +26,19 @@ export function overlaps(a,b){
 }
 export function placement(G,B){
   const solids=[],local=[]
-  function planSpot(plan,hit,r){
+  const foundations=new WeakMap()
+  function planSpot(plan,hit,r,scout=false){
     const x=round(hit.x/1.5)*1.5,z=round(hit.z/1.5)*1.5
-    const tiles=expand(plan,{x,z,y:0,r,id:'ghost'}).filter(deck)
+    let footprint=foundations.get(plan)
+    if(!footprint){
+      footprint={tiles:plan.tiles.filter(t=>(deck(t)&&!t.y)||t.k==='portico')}
+      foundations.set(plan,footprint)
+    }
+    const tiles=expand(footprint,{x,z,y:0,r,id:'ghost'})
     let low=Infinity,high=-Infinity,why
     const actors=G.players()
     for(const t of tiles){
+      if(scout&&(why||low<-.25||high-low>1.45))return null
       for(const dx of [-1.48,0,1.48])for(const dz of [-1.48,0,1.48]){
         const h=height(t.x+dx,t.z+dz)
         low=min(low,h);high=max(high,h)
@@ -44,22 +51,33 @@ export function placement(G,B){
       for(const p of B.nearby(t.x,t.z,3,local))if(abs(t.x-p.x)<(deck(p)?2.96:1.66)&&abs(t.z-p.z)<(deck(p)?2.96:1.66))why||='Clear the footprint first'
     }
     if(low<-.25||high-low>1.45)why||='Find flatter, drier ground'
-    if(hypot(x-G.p.x,z-G.p.z)>11)why||='Move closer'
+    if(!scout&&hypot(x-G.p.x,z-G.p.z)>(plan.reach||11))why||='Move closer'
     return {x,z,y:max(high,0)+.22,r,ok:!why,why}
   }
   function freeSpot(p,hit,rot){
     const step=v=>B.grid?round(v*4)/4:v
     const x=step(hit.x),z=step(hit.z),a=rot*PI/4-(B.grid?0:G.player.yaw)
     let y=height(x,z),why
-    B.nearby(x,z,4,local)
+    B.nearby(x,z,7,local)
     for(const q of local)if(deck(q)&&abs(x-q.x)<=1.5&&abs(z-q.z)<=1.5&&q.y<=hit.y+.6&&q.y>y)y=q.y
     const spot={k:p.id,x,y,z,r:0,a},rect=bounds(spot,B.made)
     if(hypot(x-G.p.x,z-G.p.z)>9||abs(y-G.p.y)>8)why='Move closer'
     else if(y<-.25)why='Place above the water'
     else if(!mat(p.id)&&distanceTo(rect,G.p.x,G.p.z)<.3&&abs(y-G.p.y)<1.6)why='Step clear of the furniture'
     for(const q of local){
-      if(why||q===B.moving||abs(q.y-y)>1.6||abs(x-q.x)>4||abs(z-q.z)>4)continue
-      if((parts.get(q.k).free||edgeKind.has(q.k)||q.k==='stairs')&&mat(q.k)===mat(p.id)&&overlaps(rect,bounds(q,B.made)))why='Already occupied'
+      if(why||q===B.moving||abs(q.y-y)>1.6)continue
+      if((parts.get(q.k).free||edgeKind.has(q.k)||q.k==='stairs'||q.k==='portico')&&mat(q.k)===mat(p.id)&&overlaps(rect,bounds(q,B.made)))why='Already occupied'
+    }
+    if(!why&&p.id==='boxing'){
+      for(const u of [-1,0,1])for(const v of [-1,0,1]){
+        const X=x+2.37*(u*rect.c+v*rect.s),Z=z+2.37*(v*rect.c-u*rect.s)
+        why||=zone(X,Z)
+        if(height(X,Z)>y+.23||y===height(x,z)&&height(X,Z)<y-.35)why||='Use level ground or a 6 × 6 m floor'
+      }
+      for(const s of nearby(x,z,5,solids)){
+        if(!s.built&&distanceTo(s,x,z)<2.55)why||='Clear the ring area first'
+      }
+      if(G.players().some(a=>abs(y-a.pos.y)<1.8&&distanceTo(rect,a.pos.x,a.pos.z)<.3))why||='Step clear of the ring'
     }
     if(!why&&y>height(x,z)+.1){
       for(const u of [-1,1])for(const v of [-1,1]){
@@ -69,5 +87,26 @@ export function placement(G,B){
     }
     return {...spot,ok:!why,why}
   }
-  return {planSpot,freeSpot}
+  // Scan outwards in strips. Yield between strips on slower phones. This only
+  // marks a site, and placement revalidates the full footprint before paying.
+  async function scoutPlot(plan,valid){
+    const x=round(G.p.x/1.5)*1.5,z=round(G.p.z/1.5)*1.5
+    let last=performance.now()
+    for(let i=1;i<=40;i++){
+      for(let j=-i;j<i;j++)for(const [a,b] of [[i,j],[-j,i],[-i,-j],[j,-i]]){
+        if(performance.now()-last>5){
+          await new Promise(requestAnimationFrame)
+          if(!valid())return
+          last=performance.now()
+        }
+        const target={x:x+3*a,z:z+3*b}
+        if(zone(target.x,target.z)||height(target.x,target.z)<-.25)continue
+        const d=hypot(target.x-x,target.z-z)
+        if(d<plan.standoff-1||d>120)continue
+        const site=planSpot(plan,target,0,true)
+        if(site?.ok)return site
+      }
+    }
+  }
+  return {planSpot,freeSpot,scoutPlot}
 }

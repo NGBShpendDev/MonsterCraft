@@ -1,6 +1,9 @@
 import {pieces,items} from './items.js'
-const shelves={Plans:'Plans',Base:'Foundations',Walls:'Walls',Roofs:'Roofs',Living:'Home',Decor:'Décor',Castle:'Castle',Star:'Favourites'}
+import {homeCard} from './home-life.js'
+const shelves={Homes:'Houses',Games:'Games',Plans:'Plans',Base:'Foundations',Walls:'Walls',Roofs:'Roofs',Living:'Furnishings',Decor:'Décor',Castle:'Castle',Star:'Favourites'}
 const paths={
+  Homes:'M1 12L12 3l11 9M5 10v11h14V10M10 21v-7h4v7',
+  Games:'M3 9c1-4 4-4 9-3 5-1 8-1 9 3l1 8q-1 4-4 1l-3-3H9l-3 3q-3 3-4-1zM6 10h5M8.5 8v5M15 11h1m1-2h1',
   Plans:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16',
   Base:'M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5',
   Walls:'M2 5h20v14H2zM2 10h20M2 15h20M8 5v5m8 0v5m-8 0v4',
@@ -14,7 +17,7 @@ const paths={
   Pin:'M9 3h10l-2 3v5l3 4H5l3-4V6zM12 15v7'
 }
 const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[k]}"/></svg>`
-const shelf=(key,stars)=>p=>key==='Star'?stars.includes(p.id):p.cat===key
+const shelf=(key,stars)=>p=>key==='Star'?stars.includes(p.id):key==='Homes'?p.cat===key||['cottage','feast','workshop'].includes(p.id):p.cat===key
 const canMake=(G,p)=>Math.min(...Object.entries(G.build.cost(p)).map(([k,n])=>Math.floor(G.count(k)/n)))
 const favourites=G=>Array.isArray(G.save.buildStars)?G.save.buildStars:[]
 export function book(G,category,pic,descriptions){
@@ -24,7 +27,7 @@ export function book(G,category,pic,descriptions){
   const pool=()=>pieces.filter(p=>{
     const match=query? (p.name+' '+(p.desc||descriptions[p.id])+' '+shelves[p.cat]).toLowerCase().includes(query):shelf(key,stars)(p)
     return match&&(!only||canMake(G,p))
-  })
+  }).sort((a,b)=>key==='Homes'?Number(b.cat==='Homes')-Number(a.cat==='Homes'):0)
   const stock=p=>canMake(G,p)>0
   const card=p=>{
     const i=pieces.indexOf(p)
@@ -59,12 +62,13 @@ export function book(G,category,pic,descriptions){
       q('.selection-title').textContent=query?'Search results':shelves[key]
       q('.match-count').textContent=pool().length+' designs'
       if(!p){info.innerHTML='<p class="rest-note">Select a design to inspect its model and materials.</p>';return}
-      const cut=p.tiles?.some(t=>['roof','ridge'].includes(t.k))
+      const cut=p.tiles?.some(t=>['roof','ridge','patina','cupola'].includes(t.k))
       info.innerHTML=`<div class="model-stage"><div class="maquette"></div>
         <small class="model-caption">${p.tiles?p.tiles.length+' pieces':shelves[p.cat]}</small>
         <div class="spin">${cut?'<button data-cut>Inside</button>':''}<button data-turn aria-label="Rotate model">${icon('Turn')}</button></div>
         <small class="drag">Drag to turn</small></div>
         <div class="bill" data-scroll="bill"><h2>${p.name}</h2><p>${p.desc||descriptions[p.id]}</p>
+        ${p.cat==='Homes'?'<button data-plot>Find open ground nearby</button>':''}
         <div class="quantity"><b>Materials</b><button data-less aria-label="One fewer">−</button><output></output><button data-more aria-label="One more">+</button></div>
         <div class="resources"></div></div>
         <div class="draft-actions"><button data-pin></button><button class="lay" data-do="bpick" data-v="${pieces.indexOf(p)}">Place ${p.tiles?'plan':'piece'} →</button></div>`
@@ -88,6 +92,20 @@ export function book(G,category,pic,descriptions){
       const b=e.target.closest('button');if(!b)return
       const d=b.dataset
       if('sieges' in d)return G.siege.open()
+      if('plot' in d){
+        if(G.rooms.active){b.textContent='Go outside to search';return}
+        const plan=selected
+        b.disabled=true;b.textContent='Checking the terrain…'
+        B.scoutPlot(plan,()=>b.isConnected).then(site=>{
+          if(!b.isConnected)return
+          b.disabled=false
+          if(!site){b.textContent='No open plot within 120 m';return}
+          G.marker={x:site.x,z:site.z,id:'plot-'+plan.id,name:plan.name+' plot'}
+          G.persist()
+          b.textContent='Plot marked · '+Math.round(Math.hypot(G.p.x-site.x,G.p.z-site.z))+' m away'
+        })
+        return
+      }
       if(d.inspect!==undefined){
         selected=pieces[+d.inspect];qty=1
         for(const el of grid.children){
@@ -114,10 +132,10 @@ export function book(G,category,pic,descriptions){
   }
   queueMicrotask(mount)
   return `<div class="workbook">
-    <nav class="shelves" aria-label="Building categories"><b>Builder’s book</b><button data-sieges title="Siege table · Shift + B">${icon('Castle')}Sieges · PvP</button>${Object.entries(shelves).map(([k,title])=>
-      `<button data-do="bcat" data-v="${k}" class="${k===key?'current':''}">${icon(k)}${title}</button>`).join('')}</nav>
+    <nav class="shelves" aria-label="Building categories"><b>Builder’s book</b>${Object.entries(shelves).map(([k,title])=>
+      `<button data-do="bcat" data-v="${k}" class="${k===key?'current':''}">${icon(k)}${title}</button>`).join('')}<button data-sieges title="Siege table · Shift + B">${icon('Castle')}Sieges · PvP</button></nav>
     <section class="catalogue"><div class="search-line"><label>${icon('Search')}<input type="search" placeholder="Search all designs" aria-label="Search all designs" maxlength="56"></label><button data-ready aria-pressed="false">Buildable</button></div>
-      <div class="shelf-title"><h2 class="selection-title"></h2><small class="match-count"></small></div>
+      ${key==='Homes'?homeCard(G):''}<div class="shelf-title"><h2 class="selection-title"></h2><small class="match-count"></small></div>
       <div class="samples" data-scroll="shelf-${key}">${list()}</div>
     </section><section class="model-card"></section></div>`
 }

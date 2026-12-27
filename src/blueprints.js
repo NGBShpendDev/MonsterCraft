@@ -1,5 +1,6 @@
 // Plans are sent by name and anchor. The server and all players expand the
 // same versioned pattern into ordinary pieces that can be edited afterwards.
+import {games,homePlans,homeTrim} from './home-plans.js'
 import {fortPlans} from './siege-plans.js'
 import {guild,guildPlans} from './guild.js'
 export const extras=[
@@ -37,12 +38,12 @@ court.push(tile('parapet',-4.5,-3,3,2.8),tile('parapet',4.5,-3,1,2.8),
   tile('stairs',-3),tile('standard'),tile('ballista',2.39,-3.1,2,2.8),tile('torch',-1.86,3.9),tile('torch',1.86,3.9))
 extras.push({id:'pediment',name:'Low gable',cat:'Roofs',cost:{wood:1},desc:'Closes the triangular end of a single ridge roof.'})
 for(const [x,z,r] of [[4.5,4.5,0],[-4.5,4.5,3],[4.5,-4.5,1],[-4.5,-4.5,2]])court.push(tile('bastion',x,z,r))
-extras.push(...guild)
+extras.push(...guild,...games,...homeTrim)
 export const plans=[
   {id:'cottage',name:'Reed cottage',cat:'Plans',tiles:cottage,desc:'3 × 3 m · A furnished cabin with a bed, lamp, rug and window.'},
   {id:'workshop',name:'Craft shed',cat:'Plans',tiles:workshop,desc:'6 × 3 m · An open workshop with a bench, chest and herb planter.'},
   {id:'court',name:'Marsh keep',cat:'Plans',tiles:court,desc:'9 × 9 m · Four towers, a gate, a ballista and a war standard. Bring arrows.'},
-  ...guildPlans(tile),...fortPlans(tile)
+  ...guildPlans(tile),...fortPlans(tile),...homePlans(tile)
 ]
 export function expand(plan,{x,y,z,r,id}){
   const c=[1,0,-1,0][r],s=[0,1,0,-1][r],fix=n=>+n.toFixed(2)

@@ -105,7 +105,7 @@ export function createUI(G){
   const lobby=createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly})
   function party(){lobby.updateParty()}
   // ---- menus
-  const tabs=[['bag','Pack','I','pack'],['craft','Craft','J','craft'],['skills','Skills','K','skills'],['beasts','Beasts','O','paw'],['travelers','Party','9','party'],['hunts','Hunts','L','hunt'],['map','Map','M','map'],['town','Town','P','folk'],['settings','Settings','Esc','gear']]
+  const tabs=[['bag','Pack','I','pack'],['craft','Craft','J','craft'],['construction','Home','⇧I','home'],['skills','Skills','K','skills'],['beasts','Beasts','O','paw'],['travelers','Party','9','party'],['hunts','Hunts','L','hunt'],['map','Map','M','map'],['town','Town','P','folk'],['settings','Settings','Esc','gear']]
   let arg=null,sel={}
   const polish=createPolish(G,{menu,root,glyph,pic,esc})
   menuKeys(menu)
@@ -119,7 +119,7 @@ export function createUI(G){
   const fieldTools=G.field=createFieldTools(G,menu,pic,glyph)
   const pack=createPack(G,{esc,glyph,pic,ring,menu,draw,plan,craft:showRecipe})
   U.open=(page,a)=>{if(G.player?.dead&&page!=='settings')return;if(page==='beasts'&&species[a])sel={btab:'guide',kind_:a};if(page==='craft')sel={};if(page==='map')sel.chart=a==='city';U.page=page;arg=a??null;U.modal=true;I().free();I().clear();menu.hidden=false;hud.classList.add('dim');draw();sound('take')}
-  U.close=()=>{G.siege?.dismiss();fieldTools.leave();polish.close();pack.reset();U.modal=false;U.page=null;menu.hidden=true;menu._open=false;who();talk.hidden=true;hud.classList.remove('dim');if(G.talking){G.talking=null;if(G.folk)G.folk.talking=null}I().clear();slow=0;if(G.playing&&!G.player.dead){document.querySelector('#view').focus({preventScroll:true});I().grab()}}
+  U.close=()=>{G.home?.dismiss();G.siege?.dismiss();fieldTools.leave();polish.close();pack.reset();U.modal=false;U.page=null;menu.hidden=true;menu._open=false;who();talk.hidden=true;hud.classList.remove('dim');if(G.talking){G.talking=null;if(G.folk)G.folk.talking=null}I().clear();slow=0;if(G.playing&&!G.player.dead){document.querySelector('#view').focus({preventScroll:true});I().grab()}}
   const jobText=j=>j.type==='tame'?(j.what==='any'?'Tame any beast':`Tame a ${species[j.what].name}`):j.type==='kill'?`Clear ${j.n} ${species[j.what].name}s`:`Gather ${j.n} × ${items[j.what].name}`
   const selection=new Proxy({},{get:(_,k)=>sel[k],set:(_,k,v)=>(sel[k]=v,true)})
   const folio=createFolio(G,{menu,pic,glyph,esc,sel:selection,arg:()=>arg,plan,jobText,jobPanel,markAt})
@@ -173,7 +173,7 @@ export function createUI(G){
     travelers:()=>G.party.page(pic,glyph),
     garden:()=>G.garden.page(),
     kits:fieldTools.kits,photo:fieldTools.photo,river(){return G.river.page()},
-    construction(){return buildMenu(G,arg,pic)},
+    construction(){return buildMenu(G,arg||'Homes',pic)},
     bag:pack.page,
     craft(){return bench.page(arg)},
     journal(){return G.trails.page()},
@@ -191,7 +191,7 @@ export function createUI(G){
       ${!G.net.online?'<div class="pause-actions"><button data-do="page" data-v="helpers">Meebit helpers · Shift + N</button><button class="big" data-do="close">Resume</button><button data-do="quit">Save and leave to title</button></div>'+dockLink:''}</section><section class="detail wide">${controls()}</section></div>`},
     help(){return `<section class="detail wide help">${controls()}</section>`},
     ending(){const s=G.save;return `<section class="end"><h1>The temple is quiet</h1><p>The Umbral Sovereign is gone and the mire belongs to whoever keeps it. ${esc(s.name)} took ${s.trophies.length} trophies, swung at timber ${s.stats.chops||0} times, set ${s.stats.built||0} pieces and fell ${s.stats.deaths||0} times in ${G.world.day} days.</p><p>Every den fills again in time. The market is still open.</p><button class="big" data-do="close">Keep playing</button></section>`}}
-  const controls=()=>`${I().touch?touchGuide:''}${I().pad?guide:''}<h3>Controls</h3><div class="keys">${[['Backquote','Hold for field overview'],['9 / 0','Meeb party / Rally or resume'],['− / =','Focus target / Hold position'],['6 / 7 / 8','Equip a kit saved in Pack'],['Shift + P','Solo photo mode'],['Shift + H','Honeybell Garden and hive'],['Shift + F','River log, fishing and diving'],['Q in water','Scan for treasure'],['Shift + M','Field journal, fast travel, runs and minimap'],['W A S D','Move'],['Shift','Sprint'],['Space','Jump. Hold near a trunk or ledge to climb'],['Q','Dodge. A perfect dodge or guard gives your next basic melee hit +35% base damage'],['F','Swing on a vine, or glide while falling'],['C','Hold to crouch as a Meebit or knuckle-walk as an ape. Slide at speed or dive in water'],['E','Use or talk. Hold to gather, carve or revive. At water, cast and tap again on a bite'],['Click','Strike. With a bow, hold to draw and let go to shoot'],['Right click','Guard, or aim with a bow'],['1 to 4','Weapon moves'],['Z','Finisher when charged'],['X','Guard. Time it for a perfect guard. With a bow, change arrows'],['G','Swap weapon, bow and magic'],['Tab','Lock on'],['R','Use quick potion'],['V','Eat quick food'],['/','Search the Pack'],['Arrows','Move through items in the Pack'],['B','Build and dig'],['Shift + B','Sieges'],['Tab in build mode','Open the builder’s book'],['R / X','Turn piece / toggle furniture grid'],['2 then E','Move furniture, including full chests'],['E at a standard','Start Castle Wars as host'],['T','Throw bait, or command your beast'],['Y','Call your beast or send it home'],['U','Mount or dismount on the ground'],['Space / F / C','Stormwing climbs with Space, coasts with F and dives with C'],['E','Calm a baited beast. Release at the bell, then wait for green.'],['I J K O L M P','Pack, craft, skills, beasts, hunts, map, town'],['H','Controls'],['Esc','Settings and save'],...(!G.net.online?[]:[['Enter','Chat'],['N','Ping a spot for friends']])].map(([a,b])=>`<kbd>${a}</kbd><span>${b}</span>`).join('')}</div>`
+  const controls=()=>`${I().touch?touchGuide:''}${I().pad?guide:''}<h3>Controls</h3><div class="keys">${[['Shift + I / Home','Home designs, building and games'],['Backquote','Hold for field overview'],['9 / 0','Meeb party / Rally or resume'],['− / =','Focus target / Hold position'],['6 / 7 / 8','Equip a kit saved in Pack'],['Shift + P','Solo photo mode'],['Shift + H','Honeybell Garden and hive'],['Shift + F','River log, fishing and diving'],['Q in water','Scan for treasure'],['Shift + M','Field journal, fast travel, runs and minimap'],['W A S D','Move'],['Shift','Sprint'],['Space','Jump. Hold near a trunk or ledge to climb'],['Q','Dodge. A perfect dodge or guard gives your next basic melee hit +35% base damage'],['F','Swing on a vine, or glide while falling'],['C','Hold to crouch as a Meebit or knuckle-walk as an ape. Slide at speed or dive in water'],['E','Use or talk. Hold to gather, carve or revive. At water, cast and tap again on a bite'],['Click','Strike. With a bow, hold to draw and let go to shoot'],['Right click','Guard, or aim with a bow'],['1 to 4','Weapon moves'],['Z','Finisher when charged'],['X','Guard. Time it for a perfect guard. With a bow, change arrows'],['G','Swap weapon, bow and magic'],['Tab','Lock on'],['R','Use quick potion'],['V','Eat quick food'],['/','Search the Pack'],['Arrows','Move through items in the Pack'],['B','Build and dig'],['Shift + B','Sieges'],['Tab in build mode','Open the builder’s book'],['R / X','Turn piece / toggle furniture grid'],['2 then E','Move furniture, including full chests'],['E at a standard','Start Castle Wars as host'],['T','Throw bait, or command your beast'],['Y','Call your beast or send it home'],['U','Mount or dismount on the ground'],['Space / F / C','Stormwing climbs with Space, coasts with F and dives with C'],['E','Calm a baited beast. Release at the bell, then wait for green.'],['I J K O L M P','Pack, craft, skills, beasts, hunts, map, town'],['H','Controls'],['Esc','Settings and save'],...(!G.net.online?[]:[['Enter','Chat'],['N','Ping a spot for friends']])].map(([a,b])=>`<kbd>${a}</kbd><span>${b}</span>`).join('')}</div>`
   P.actions=()=>actions(G,I().touch?touchGuide:guide)
   const pages=createPages(G,{esc,glyph,pic,sel:selection});Object.assign(P,pages.pages)
   const helpers=helperMenu(G,pages.art,esc,pic,glyph)
@@ -280,7 +280,19 @@ export function createUI(G){
   const D={
     padAction(name){if(name==='chat'&&I().touch){U.close();U.chatOpen();return}G.input.padAction(name)},
     ...fieldTools.acts,...folio.acts,...helpers.acts,
-    bcat(v){arg=v},bpick(v){G.build.choose(+v);U.close()},
+    bcat(v){arg=v},
+    wayhome(){
+      const b=G.build.list.get(G.save.spawn?.bed)
+      if(!b)return
+      markAt({x:b.x,z:b.z,name:'Home',id:b.id});U.close();H.toast('Home marked on your compass')
+    },
+    bpick(v){
+      if(G.rooms.active||G.player.mount||G.player.dead){
+        H.toast('Build outside, on foot and away from a siege');return
+      }
+      if(!G.build.active)G.build.toggle(true)
+      G.build.choose(+v);U.close()
+    },
     lodgeCraft(id){showRecipe(gear[id]?'armour':weapons[id]?(weapons[id].school==='bow'?'bows':'arms'):id==='arrow'?'bows':'basics',id)},
     lodgeGuide(k){sel={btab:'guide',kind_:k};U.open('beasts',k)},
     keeperRecipe(id){showRecipe('basics',id)},
@@ -346,7 +358,7 @@ export function createUI(G){
       if(G.playing&&!U.modal&&box.hidden&&!I().locked&&!G.net.reconnecting&&!G.player.dead&&!G.build.active)U.open('settings')
     },80)
   }
-  addEventListener('keydown',e=>{if($('#reconnect').open||e.target.id==='title'||$('#title').contains(e.target))return;if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;if(G.playing&&!G.talking&&!G.player.dead&&box.hidden&&!e.target.matches('input,select,textarea')&&e.shiftKey&&e.code==='KeyN'&&G.helpers&&!G.autoplay?.active){
+  addEventListener('keydown',e=>{if(G.home?.active||$('#reconnect').open||e.target.id==='title'||$('#title').contains(e.target))return;if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;if(G.playing&&!G.talking&&!G.player.dead&&box.hidden&&!e.target.matches('input,select,textarea')&&e.shiftKey&&e.code==='KeyN'&&G.helpers&&!G.autoplay?.active){
       e.preventDefault();e.stopImmediatePropagation()
       if(U.page==='helpers')U.close();else U.open('helpers')
       return
@@ -361,6 +373,11 @@ export function createUI(G){
         e.preventDefault();e.stopImmediatePropagation()
         const cmd=e.key==='-'||e.code==='Minus'?'focus':e.code==='Equal'||e.code==='NumpadAdd'?'hold':G.party.order==='rally'?'follow':'rally'
         H.toast(G.party.command(cmd))
+        return
+      }
+      if(e.code==='Home'||e.shiftKey&&e.code==='KeyI'){
+        e.preventDefault();e.stopImmediatePropagation()
+        if(U.page==='construction')U.close();else U.open('construction','Homes')
         return
       }
       if(e.shiftKey&&e.code==='KeyH'){
@@ -421,7 +438,7 @@ export function createUI(G){
   const w2s=v=>{V.copy(v).project(G.camera);return V.z<1&&abs(V.x)<1.1&&abs(V.y)<1.1?[(V.x*.5+.5)*innerWidth,(.5-V.y*.5)*innerHeight]:null}
   const projectTag=(x,y,z)=>w2s(V.set(x,y,z))
   U.tick=(dt,I)=>{
-    if(G.siege?.active)return
+    if(G.home?.active||G.siege?.active)return
     if(G.net.online)lobby.placeTags(projectTag)
     for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.t+=dt;if(f.t>1){f.e.remove();floats.splice(i,1);continue}const s=w2s(f.at);if(!s){f.e.style.opacity=0;continue}f.e.style.opacity=min(1,(1-f.t)*3);f.e.style.transform=`translate(${s[0]+f.dx*f.t}px,${s[1]-60*Math.sqrt(f.t)}px) scale(${1.35-.35*min(1,f.t*7)})`}
     if(!G.playing)return
@@ -469,6 +486,7 @@ export function createUI(G){
     if(G.practice&&G.practice!=='stormwing'&&G.practice!=='taming')return 'Flight practice · No saves. Press U to ride your companion.'
     if(G.practice==='stormwing')return 'Flight practice · No saves. U to ride Kestrel. Hold Space to climb.'
     if(G.practice==='taming')return G.save.pets.length?'Practice complete · Press O to care for your new companion. Progress here is temporary.':'Taming practice · No saves. Aim at the golden stag and press T before approaching.'
+    if(G.practice==='house')return 'Press E beside the ring or carnival game. Use the bed to set home. Shift + I opens the builder’s book. Practice only · No saves.'
     if(G.build?.list.has('demo-nightfire'))return G.build.war.active?'Red dots are raiders. Sound the drum with E near the east wall, or fire the ballista upstairs.':'Nightwatch practice · No saves. Use E at the gate, then E at the burning beacon. B then Tab opens the builder’s book.'
     if(G.build?.list.has('practice-0'))return G.build.war.active?'Use the ballista on the upper deck. Repair damaged walls with E.':'Practice world · No saves. E opens the gate and starts the siege at the standard. B then Tab opens the builder’s book.';if(G.save.hand==='bow'&&!ammo.some(k=>G.count(k)))return 'Out of arrows. Press J and choose Bows and arrows. Eight cost 1 timber and 1 fibre.';for(const [k,done,t] of steps){if(G.save.tips[k])continue;if(done()){G.save.tips[k]=1;continue}return typeof t==='function'?t():t}return ''}
   return U
