@@ -51,7 +51,14 @@ try{
   await expect(()=>q('#ui.moonrise')!=null,'default night palette')
   await key('o')
   await face('first')
-  await p.locator('.bell-drill summary').click()
+  await p.evaluate(()=>{
+    // Same event turn as opening, before the browser's async toggle event.
+    q('.bell-drill summary').click()
+    q('.bell-key').dispatchEvent(new KeyboardEvent('keydown',{code:'Space',bubbles:true}))
+  })
+  await p.waitForSelector('.bell-key[data-phase=hold]',{timeout:3000})
+  await p.evaluate(()=>q('.bell-key').dispatchEvent(new KeyboardEvent('keyup',{code:'Space',bubbles:true})))
+  await p.waitForSelector('.bell-key[data-phase=ready]',{timeout:4000})
   const bell=p.locator('.bell-key')
   await bell.focus()
   await p.keyboard.down('Space')
