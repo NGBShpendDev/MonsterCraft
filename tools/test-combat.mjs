@@ -36,7 +36,7 @@ try{
       const noop=()=>{},overlay=new T.Scene(),hud=new Proxy({},{get:()=>noop})
       const enemy={kind:'gator',id:1,pos:new T.Vector3(0,0,-2),vel:new T.Vector3(),r:.6,h:2,s:{},push:new T.Vector3(),hp:1e8,threat:new Map()}
       const G=window.G={t:1,scene:new T.Scene(),overlay,camera:new T.PerspectiveCamera(),stats:{},save:fresh(),persist:noop,
-        hud,ui:{},world:{},fx:effects(overlay),aura:{},water:{ripple:noop},flora:{near:()=>[]},pets:{pack:()=>[],leave:noop},
+        hud,ui:{},garden:{resume:noop},siege:{reset:noop},world:{},fx:effects(overlay),aura:{},water:{ripple:noop},flora:{ids:new Map(),near:()=>[]},pets:{pack:()=>[],leave:noop},
         input:createInput(document.querySelector('canvas')),beastsys:{byId:new Map([[1,enemy]]),pack:()=>[],unpack:noop},foes:()=>[enemy],enemy}
       if(catalog)await (await import('./ape/arms.js')).loadArms({catalog:true})
       G.hero=await createHero(load);G.scene.add(G.hero.root)
