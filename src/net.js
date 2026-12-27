@@ -25,7 +25,7 @@ export function createNet(G){
     look(){N.send('look',{look:mine()})},
     send(t,m={}){
       if(!N.online||ws?.readyState!==WebSocket.OPEN)return
-      if(ws.bufferedAmount>65536&&['me','mon','pets'].includes(t))return
+      if(ws.bufferedAmount>65536&&['me','mon','pets','travelers'].includes(t))return
       ws.send(JSON.stringify(t==='op'?{t,o:m}:{...m,t}))
     },
     leave(){
@@ -43,7 +43,7 @@ export function createNet(G){
     G.hud.party()
     const h=await createHero(load);if(peers.get(pid)!==q)return;q.hero=h;h.root.visible=false;G.scene.add(h.root);dress(q)}
   function dress(q){const l=q.look||{},g={};for(const k of ['helmet','chest','gloves','boots','ring','amulet'])if(/^(reed|pyre|rime|bloom|eclipse)-[a-z]+$/.test(l.gear?.[k]||''))g[k]=l.gear[k];const w=weapons[l.weapon]&&weapons[l.weapon].school!=='bow'?l.weapon:'fists',b=weapons[l.bow]?.school==='bow'?l.bow:'';try{q.hero?.equip({meebit:l.meebit,hand:l.hand==='bow'&&b?'bow':l.hand==='magic'?'magic':'melee',weapon:w,school:weapons[w].school,bow:b,gear:g,armour:!!l.armour,vest:vests[l.vest]?l.vest:'classic'})}catch(e){console.warn('look',e.message)}}
-  function drop(pid,quiet=false){const q=peers.get(pid);if(!q)return;q.trace?.dispose();q.gear?.dispose();q.hero?.select(0);q.hero&&G.scene.remove(q.hero.root);G.pets.leave(q);peers.delete(pid);asleep.delete(pid);if(!quiet)G.hud.toast(q.name+' left');G.hud.party()}
+  function drop(pid,quiet=false){const q=peers.get(pid);if(!q)return;q.trace?.dispose();q.gear?.dispose();q.hero?.select(0);q.hero&&G.scene.remove(q.hero.root);G.pets.leave(q);G.party?.leave(q);peers.delete(pid);asleep.delete(pid);if(!quiet)G.hud.toast(q.name+' left');G.hud.party()}
   function setHost(pid,owner=pid){
     N.owner=owner
     const was=N.auth
@@ -60,6 +60,7 @@ export function createNet(G){
       q.hp=d[4];q.dead=!!d[5];q.seen=G.t},
     mon(m){G.beastsys.unpack(m.l);G.combat.elements.unpack(m.effects)},atk(m){const b=G.beastsys.byId.get(m.m);if(b){b.pos.x=lerp(b.pos.x,m.x,.7);b.pos.z=lerp(b.pos.z,m.z,.7);G.beastsys.begin(b,m.i,m.tx,m.tz,m.y)}},
     ev(m){const b=G.beastsys.byId.get(m.m);if(!b)return;if(m.k==='tamed')return G.pets.tamed(b,m.by);if(m.k==='death')G.beastsys.die(b,m.by);else{if(m.k==='rage'){b.enraged=true}if(m.k==='break'){b.broken.push(m.p);b.partHp[m.p]=0;b.down=G.t+3.2}if(m.k==='topple')b.down=G.t+2.4;G.event(m.k,b,m.p)}},
+    travelers(m,q){G.party?.receive(q,m.l)},
     pets(m,q){G.pets.unpack(q,m.l)},
     hit(m){if(!N.auth)return;if(m.tame)return G.pets.host({...m,by:m.from});G.combat.applyHit({...m,by:m.from})},clock(m){Object.assign(G.world,{clock:m.clock,day:m.day,rainAim:m.rainAim})},
     op(m){G.world.receive(m.o)},pvp(m,q){G.hurt(m.n,'pvp',{from:q.pos,kb:4+6*(m.kb||0),elem:{fire:'fire',ice:'ice'}[m.e],by:q.name})},
@@ -95,6 +96,7 @@ export function createNet(G){
     if(m.t==='siegeTable')return G.siege.receive(m)
     if(m.t==='authority'&&m.from==null){setHost(m.host,m.owner);G.hud.party();return}
     if(m.t==='garden')return G.garden.receive(m)
+    if(m.t==='forage')return G.party?.forage(m)
     const q=peers.get(m.from)
     if(q||['peer','left','mon','atk','ev','clock','op','hit','chat','sleep'].includes(m.t)){
       if(Object.hasOwn(on,m.t))on[m.t](m,q)
@@ -165,6 +167,7 @@ export function createNet(G){
   N.start=()=>{
     N.live=true
     G.garden.resume()
+    G.party?.reset()
     sendT=monT=clockT=petT=petN=0
     for(const q of N.waiting||[])add(q,true)
     for(const m of N.queue||[])dispatch(m)

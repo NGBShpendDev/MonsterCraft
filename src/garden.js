@@ -74,7 +74,7 @@ export function createGarden(G){
     else if(m.fx){art.effect(m.fx);view.note='A teammate tended the garden.'}
     if(open())G.ui.draw()
   }
-  function act(op,v,markAt){
+  function act(op,v,markAt,i=view.i){
     const k=Number(v),g=advanceGarden(G.world)
     view.note=''
     if(op==='bed'&&beds[k]){view.i=k;view.tab='beds';return}
@@ -84,7 +84,6 @@ export function createGarden(G){
     }
     if(!allowed()||view.pending)return
     if(op==='deliver'){fulfill(k);return}
-    const i=view.i
     if(!eligible(g,op,i,k))return
     const cmd={op,i,k,rev:g.rev,ticket:++ticket}
     if(!G.net.code)return settle(tend(G.world,cmd),g)
@@ -118,7 +117,11 @@ export function createGarden(G){
     G.player.reset(gardenSite.x,gardenSite.z+3.14,0)
     G.ui.open('garden')
   }
-  return {act,page,offer,resume,receive,tick,practice,
+  function assist(op,i,k){
+    if(open()||view.pending||!allowed()||!['sow','water','pick'].includes(op))return
+    act(op,k,null,i)
+  }
+  return {act,page,offer,resume,receive,tick,practice,assist,
     frame(){if(G.playing)art.frame(G.world.garden,open()&&nearby(),view.tab==='beds'?view.i:-1)},
     restore:art.restore}
 }

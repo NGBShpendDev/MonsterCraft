@@ -1,6 +1,7 @@
 import {phone,defaultQuality} from './phone-profile.js'
 import * as T from 'three'
 import {skies} from './sky.js'
+import {createParty} from './party.js'
 import {createGarden} from './garden.js'
 import {createRiver} from './river-log.js'
 import {createTrails} from './trails.js'
@@ -97,7 +98,7 @@ async function boot(){
   step(72,'Waking the beasts');createBuild(G,s);G.beastsys=createBeasts(G);G.foes=()=>{const l=G.beasts.filter(m=>!m.dead);if(G.world?.pvp&&!settlementAt(G.p.x,G.p.z,0))for(const p of G.net.peers.values())if(!p.dead&&!settlementAt(p.pos.x,p.pos.z,0))l.push(p);return l}
   G.actors=()=>{const l=[];for(const m of G.beasts)if(!m.dead)l.push({pos:m.pos,solid:m.solid??m.r*.8,h:m.h});for(const p of G.net.peers.values())if(!p.dead)l.push(p);for(const e of G.pets.out)if(!e.fallen&&!e.mounted&&e.order==='stay')l.push({pos:e.pos,solid:e.r*.45,h:e.h});for(const n of G.folk.named)l.push({pos:n.pos,solid:.45,h:n.h});for(const n of G.folk.people)if(!n.asleep&&(n.d??0)<12&&Math.abs(n.x-G.p.x)<4&&Math.abs(n.z-G.p.z)<4)l.push({pos:n,solid:.32,h:1.75});return l}
   createGrowth(G);createPets(G);G.survival=createSurvival(G);await createCombat(G);G.trails=createTrails(G);G.river=createRiver(G);G.garden=createGarden(G)
-  step(86,'Calling the crowd');G.folk=await createFolk(G);G.ambience=createAmbience(G)
+  step(86,'Calling the crowd');G.folk=await createFolk(G);G.party=createParty(G);G.ambience=createAmbience(G)
   G.regionalWeather=regionalWeather(G)
   G.wildlife=await createWildlife(G).catch(err=>{console.warn('Wildlife unavailable',err)})
   G.settings();step(100,'Ready')
@@ -139,7 +140,7 @@ G.play=async({fresh:again,code,create,pvp}={})=>{
     else if(['power','guard','mind','stam','cry'].includes(key))G.buffs[key]=G.t+time
     if(key==='web'||key==='chill')G.player.slow=G.t+time
   }
-  G.folk.recast();G.pets.sync();G.persist();G.hud.gear();return true}
+  G.folk.recast();G.pets.sync();G.party.sync();G.persist();G.hud.gear();return true}
 // ---- one step of the game
 let freeze=0,dangerT=0
 const paused=()=>G.playing&&!G.net.code&&!G.net.online&&G.ui.modal
@@ -165,7 +166,7 @@ G.tick=dt=>{
   if(live&&!G.player.mount)G.build.tick(dt,I);if(live&&!G.build.active){if(G.player.mount)G.pets.rideInput(I);else G.combat.input(I)}
   let d=dt;if(freeze>0){freeze-=dt;d=dt*.06}
   if(G.rooms.active)G.rooms.tick(dt,I);else G.player.tick(d,G.t)
-  G.combat.tick(d);G.beastsys.tick(d);G.pets.tick(d,I);G.fx.tick(d);freeze=max(freeze,G.combat.freeze());G.survival.tick(dt,I);G.trails.tick(dt);G.river.tick(dt,I);G.garden.tick(dt);G.net.tick(dt)
+  G.combat.tick(d);G.beastsys.tick(d);G.pets.tick(d,I);G.party.tick(d);G.fx.tick(d);freeze=max(freeze,G.combat.freeze());G.survival.tick(dt,I);G.trails.tick(dt);G.river.tick(dt,I);G.garden.tick(dt);G.net.tick(dt)
   dangerT-=dt;if(dangerT<=0){dangerT=.4;let k=0;for(const m of G.beasts)if(!m.dead&&(m.state==='chase'||m.act)&&hypot(m.pos.x-G.p.x,m.pos.z-G.p.z)<34)k=max(k,m.boss?2:1);G.danger=k}
   if(G.build.active!==G._ba){G._ba=G.build.active;G.hud.build()}
   if(dirty&&G.t>saveAt){saveAt=G.t+4;G.saveNow()}else if(G.t>saveAt+25){saveAt=G.t;G.saveNow()}

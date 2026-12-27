@@ -161,7 +161,9 @@ export function createSurvival(G){
       if(f.t>3.4)f.r.position.y-=dt*.8;if(f.t>5.5){G.scene.remove(f.r);f.r.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});fallen.splice(i,1)}}}
   function chopTree(t,swing){t.hp=(t.hp??ceil(3+(wood[t.kind]||6)/4))-speedy()*(swing&&weapons[save().weapon]?.chop||1);t.hitAt=G.t;sound('step');sound('impact');G.fx.emit(V(t.x+(p.x-t.x)*.3,p.y+1.1,t.z+(p.z-t.z)*.3),0xc9a06a,1.1,10);G.stat('chops');if(t.hp<=0){const n=amount((wood[t.kind]||6)*.8);G.harvest('wood',n);if(random()<.4)G.give('resin',1,true);if(random()<.25)G.give(random()<.6?'fruit':'egg',1,true);G.xp(4,'survivor');t.hp=undefined;G.fellTree(t,Math.atan2(t.x-p.x,t.z-p.z));work=null;P.work=null}}
   G.chop=(p_,dir,reach,form)=>{const l=G.flora.near(p.x+dir.x*1.4,p.z+dir.z*1.4,1.7).filter(t=>t.r<2.4);if(l[0]&&!settlementAt(l[0].x,l[0].z,4))chopTree(l[0],true)}
-  function pickPlant(o){const kind=pick_[o.kind],w=weights(o.x,o.z);G.world.op({k:'take',id:o.id,x:round(o.x),z:round(o.z)});let n=amount(o.kind==='rock'?3*o.s:o.kind==='log'?4:1.6);G.harvest(kind,n);if(o.kind==='rock'){if(random()<.18+.5*w[3])G.give('ore',amount(1),true);if(random()<.05+.10*w[3]+(speedy()>2?.08:0))G.harvest('crystal',1,true)}if(o.kind==='flower'&&random()<.3)G.harvest('herb',1,true);if((o.kind==='tuft'||o.kind==='reed')&&random()<.10)G.give('egg',1,true);if(chance(.12*K('forager'))){const r=['crystal','ember','egg','petal','resin','gloom'][floor(random()*6)];G.harvest(r,1,true)}G.xp(1,'survivor');G.stat('gathered',n)}
+  function pickPlant(o,perfect=false,claimed=false){
+    if(!claimed&&G.net.code&&G.party)return G.party.claim(o,true,perfect)
+    const kind=pick_[o.kind],w=weights(o.x,o.z);if(!claimed&&(Object.hasOwn(G.world.take,o.id)||!G.world.op({k:'take',id:o.id,x:round(o.x),z:round(o.z)})))return;let n=amount(o.kind==='rock'?3*o.s:o.kind==='log'?4:1.6);G.harvest(kind,n);if(o.kind==='rock'){if(random()<.18+.5*w[3])G.give('ore',amount(1),true);if(random()<.05+.10*w[3]+(speedy()>2?.08:0))G.harvest('crystal',1,true)}if(o.kind==='flower'&&random()<.3)G.harvest('herb',1,true);if((o.kind==='tuft'||o.kind==='reed')&&random()<.10)G.give('egg',1,true);if(chance(.12*K('forager'))){const r=['crystal','ember','egg','petal','resin','gloom'][floor(random()*6)];G.harvest(r,1,true)}G.xp(1,'survivor');G.stat('gathered',n)}
   let fishing=null
   // Keep a single line, float and cork for all casts. Attach to the animated grip.
   const cord=new T.Line(new T.BufferGeometry().setFromPoints(Array.from({length:17},()=>V())),
@@ -235,6 +237,7 @@ export function createSurvival(G){
     if(G.rooms.active)return G.rooms.prompt()
     const entry=!P.mount&&G.rooms.entry(p);if(entry)return entry
     const c=[],add=(d,w,o)=>{if(d<2.6+w)c.push({s:d-w,...o})}
+    const aid=G.party?.offer();if(aid)return aid
     const bed=G.garden?.offer();if(bed)c.push({s:-.95,...bed})
     const bt=G.pets.offer();if(bt)return bt;const gr=G.pets.greet();if(gr)c.push(gr)
     const dm=G.net.peers?[...G.net.peers.values()].find(q=>q.dead&&hypot(q.pos.x-p.x,q.pos.z-p.z)<3):null;if(dm)return {label:'Help '+dm.name+' up',hold:1.6,assist:true,x:dm.pos.x,z:dm.pos.z,type:'foraging',valid:()=>G.net.peers.has(dm.id)&&dm.dead&&hypot(dm.pos.x-p.x,dm.pos.z-p.z)<3,run:()=>{G.net.send('help',{to:dm.id})}}
@@ -283,7 +286,7 @@ export function createSurvival(G){
   S.hunger=clamp(save().hunger??90,0,100)
   S.stamina=clamp(save().stamina??S.maxStamina,0,S.maxStamina)
   S.mana=clamp(save().mana??S.maxMana,0,S.maxMana)
-  return {get prompt(){return prompt},look,drop,
+  return {get prompt(){return prompt},look,drop,collect:pickPlant,
     tick(dt,I){
       const live=!P.dead&&!G.ui.modal&&!G.talking&&!G.build.active,w=G.world
       G.build.update?.(dt)

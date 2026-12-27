@@ -35,11 +35,11 @@ export function castleBook(G,{sel,art,pic,glyph,esc}){
   function screen(){
     last=shiftKey()
     const world=w(),crew=team(),site=home(world),id=selected(),h=member(id),locked=frozen()
-    const role=sel.keepRole||h?.role||'archer',job=duties[role],busy=employed(world,id)
+    const role=sel.keepRole||h?.role||'archer',job=duties[role],traveling=G.party?.active.includes(id),busy=traveling||employed(world,id)
     const blocked=locked||busy||(!h&&crew.length>=capacity)
     const name=sel.keepName??h?.name??named(id)
     const candidates=new Set([...(world.folk||[]).map(f=>f.id),...kit().kinds.map(k=>k.id)])
-    const ids=[...candidates].filter(v=>!member(v))
+    const ids=[...candidates].filter(v=>!member(v)&&!G.party?.active.includes(v))
     const pages=Math.max(1,Math.ceil(ids.length/pageSize)),at=sel.recruits=Math.min(sel.recruits||0,pages-1)
     const slot=(v)=>`<button data-do="keepPick" data-v="${v}" title="${esc(named(v)||label()+' '+v)}" aria-pressed="${v===id}">${art.mug('mb-'+v)}<small>${v}</small></button>`
     const posts=world.builds.filter(post).sort((a,b)=>gap(G.p,a)-gap(G.p,b))
@@ -68,7 +68,7 @@ export function castleBook(G,{sel,art,pic,glyph,esc}){
         <div class="keep-buttons">${sel.keepFire===id?`<button data-do="keepCancel">Keep</button><button data-do="keepDismiss" data-v="${id}">Confirm release</button>`:
           `${h?`<button data-do="keepDismiss" data-v="${id}" ${locked?'disabled':''}>Release</button>`:''}
           <button class="lodge-gold" data-do="keepHire" data-v="${id}" data-locked="${!!blocked}" ${blocked||kit().kit&&kit().state(id)!=='ready'?'disabled':''}>
-          ${readOnly||(busy?'On a shop shift':blocked?'Roster full':h?'Save assignment':'Recruit '+job.title)}</button>`}</div>
+          ${readOnly||(traveling?'In your party':busy?'On a shop shift':blocked?'Roster full':h?'Save assignment':'Recruit '+job.title)}</button>`}</div>
         <small class="keep-state" role="status">${esc(sel.report||'')}</small>
       </section>
       <section class="lodge-right" data-scroll="castle">
@@ -118,6 +118,7 @@ export function castleBook(G,{sel,art,pic,glyph,esc}){
       else sel.report='Choose a number from 1 to '+LAST.toLocaleString('en-US')},
     keepRole(v){sel.keepRole=v;sel.keepFire=sel.report=null},
     keepHire(id){
+      if(G.party?.active.includes(+id))return
       const h=member(+id),name=clean(sel.keepName??h?.name??named(+id))
       if(kit().kit&&kit().state(+id)!=='ready')return
       order('assign',{mb:+id,role:sel.keepRole||h?.role||'archer',name},h?'Assignment updated':home(w())?'Recruit deployed':'Recruited · choose a post')
