@@ -1,3 +1,4 @@
+import {phone,defaultQuality} from './phone-profile.js'
 import * as T from 'three'
 import {skies} from './sky.js'
 import {createGarden} from './garden.js'
@@ -34,6 +35,8 @@ const G=window.G={t:0,night:0,rain:0,gloom:0,danger:0,graceUntil:0,talking:null,
 // ---- saves. Characters live in this browser. Solo worlds do too.
 const store={get(k){try{return JSON.parse(localStorage.getItem('mirewild.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('mirewild.'+k,JSON.stringify(v))}catch(e){G.hud?.toast('Could not save. The browser storage is full.')}}}
 G.save={...fresh(),...(q.has('clean')?{}:upgrade(store.get('ape')||{v:3}))}
+// Regional weather, wildlife and the renderer use the same starting budget.
+if(phone)G.save.settings.quality??=defaultQuality
 const validCode=c=>typeof c==='string'&&/^[A-Z0-9]{4,8}$/.test(c)
 const alphabet='ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 G.saves={
@@ -77,7 +80,6 @@ G.leave=()=>{
   url.searchParams.delete('join');url.searchParams.delete('solo')
   if(url.href===location.href)location.reload();else location.replace(url)
 }
-import {phone,defaultQuality} from './phone-profile.js'
 G.stats={health:100,stamina:100,maxStamina:100,hunger:90,maxHealth:100,mana:100,maxMana:100}
 G.gfx=createGraphics(document.querySelector('#view'));G.scene=G.gfx.scene;G.camera=G.gfx.camera;G.overlay=G.gfx.overlay
 const bar=document.querySelector('#load i'),note=document.querySelector('#load p'),step=(n,t)=>{if(bar){bar.style.width=n+'%';note.textContent=t}}

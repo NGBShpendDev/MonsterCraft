@@ -1,8 +1,9 @@
 // Physical pixel and shadow budgets stay independent of the current input.
 // A phone with a Bluetooth controller still needs the smaller render targets.
 export function handheld(nav,view){
-  return !!(nav?.maxTouchPoints && (view?.matchMedia?.('(pointer:coarse)').matches ||
-    Math.min(view?.screen?.width,view?.screen?.height)<=600))
+  // A touch-first WebKit viewport can report zero physical contacts.
+  return !!view?.matchMedia?.('(pointer:coarse)').matches ||
+    !!nav?.maxTouchPoints && Math.min(view?.screen?.width,view?.screen?.height)<=600
 }
 export const phone=handheld(globalThis.navigator,globalThis.window)
 export const defaultQuality=phone?1:2
@@ -15,7 +16,7 @@ export function stickMotion(x,y,radius,running,auto=true){
   const length=Math.hypot(x,y),r=length/radius
   if(r<.12)return {x:0,z:0,sprint:false}
   const gain=Math.min(1,(r-.12)/.72)/length
-  return {x:x*gain,z:-y*gain,sprint:auto&&r>=(running?.88:1.09)}
+  return {x:x*gain,z:-y*gain,sprint:auto&&r>=(running ? .88 : 1.09)}
 }
 
 export function fitFrame(w,h,dpr,limit,scale){
