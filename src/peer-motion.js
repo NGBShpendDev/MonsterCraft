@@ -41,7 +41,7 @@ export function peerMotion(){
     const left=frames[0],right=frames[1]||left,a=left.d,d=right.d
     const span=max(.001,right.t-left.t),u=clamp((cursor-left.t)/span,0,1)
     const base=u<.5?a:d
-    pose.length=base.length;pose.plunging=!!base.plunging
+    pose.length=base.length;pose.plunging=!!base.plunging;pose.crew=base.crew
     for(let i=0;i<base.length;i++)pose[i]=base[i]
     for(let i=0;i<3;i++)pose[i]=a[i]+u*(d[i]-a[i])
     pose[3]=a[3]+angle(d[3]-a[3])*u
@@ -60,7 +60,7 @@ export function peerMotion(){
         pose.coastX=x*f;pose.coastZ=z*f
       }
       pose[6]*=fade
-      if(!fade)pose[10]=pose[22]=0
+      if(!fade){pose[10]=pose[22]=0;pose.crew=undefined}
     }
     return pose
   }

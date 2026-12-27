@@ -1,5 +1,6 @@
 // Living in the mire: gathering, carving, fishing, food, crafting, trade,
 // jobs, chests, weather and the turn of the days.
+import {rescueOffer} from './rescue.js'
 import {belt,equipmentStats,potionIssue,healAmount} from './loadout.js'
 import * as T from 'three'
 import {advance,eligible} from './hunt-route.js'
@@ -68,7 +69,7 @@ export function createSurvival(G){
     if(S.health<=0&&K('second')&&!(P.secondAt>G.t)){P.secondAt=G.t+180;S.health=round(S.maxHealth*.3);P.iframes=1.4;for(const k in ail)ail[k]=0;sound('relic');G.fx.seal(V(p.x,p.y+.1,p.z),0xffd98a,4);G.hud.banner('Second wind','Not yet')}
     if(S.health<=0)die(o.by||(o.beast?.s?.name)||{fall:'a long fall',hunger:'hunger',poison:'poison'}[why]||why)}
   function die(by){G.rooms?.leave();G.trails.fall();G.pets.dismount();S.health=0;P.dead=true;P.sit=false;G.combat.cancel();G.combat.lock=null;sound('gate');G.stat('deaths');G.hud.dead(by);G.net.send('down',{by})}
-  G.revive=(here)=>{const s=save(),q=s.spawn||start;P.dead=false;S.health=S.maxHealth*(here?.5:1);S.hunger=max(45,S.hunger);S.stamina=S.maxStamina;for(const k in ail)ail[k]=0;P.slow=0;G.trails.revive(here);if(!here){P.reset(q.x,q.z,q.yaw||0,q.y)}G.graceUntil=G.t+4;G.hud.alive();G.net.send('up',{})}
+  G.revive=(here)=>{const s=save(),q=s.spawn||start;P.dead=false;P.riseUntil=here?G.t+.72:0;S.health=S.maxHealth*(here?.5:1);S.hunger=max(45,S.hunger);S.stamina=S.maxStamina;for(const k in ail)ail[k]=0;P.slow=0;G.trails.revive(here);if(!here){P.reset(q.x,q.z,q.yaw||0,q.y)}G.graceUntil=G.t+4;G.hud.alive();G.net.send('up',{})}
   G.respawn=()=>{if(P.dead)G.revive(false)}
   // ---- food and drink
   G.eat=id=>{const it=items[id];if(!it||!G.count(id)||P.dead)return false;if(!(it.food||it.heal||it.mana||it.stamina||it.cure))return false
@@ -122,7 +123,7 @@ export function createSurvival(G){
   const speedy=()=>tools[save().tool].yield,amount=(n)=>max(1,round(n*speedy()*(1+.25*K('hands')+.01*Mx('survivor'))*(.8+random()*.4)))
   function begin(o){
     if(P.busy()||G.combat.action)return
-    work=o;prompt=o;P.work={x:o.x,z:o.z,phase:0,type:o.type,still:false,assist:!!o.assist}
+    work=o;prompt=o;P.work={x:o.x,z:o.z,phase:0,type:o.type,still:false,assist:!!o.assist,rescue:o.rescue}
   }
   function finishWork(){
     if(work&&P.work&&!P.work.tame)P.work=null
@@ -135,7 +136,7 @@ export function createSurvival(G){
     const pose=P.work
     // The impact lands halfway through a stroke. Recovery may be cut short.
     const duration=work.assist?work.hold:work.hold*(work.type==='chop'?.65:1)/(1+.15*save().tool)
-    pose.phase+=dt/(2*duration)
+    pose.phase+=dt*(work.rescue?work.rate():1)/(2*duration)
     prompt=work
     if(!work.done&&pose.phase>=.5){
       work.done=true
@@ -235,12 +236,12 @@ export function createSurvival(G){
   const label=o=>o&&o.label
   function look(){
     if(G.rooms.active)return G.rooms.prompt()
+    const friend=rescueOffer(G);if(friend)return friend
     const entry=!P.mount&&G.rooms.entry(p);if(entry)return entry
     const c=[],add=(d,w,o)=>{if(d<2.6+w)c.push({s:d-w,...o})}
     const aid=G.party?.offer();if(aid)return aid
     const bed=G.garden?.offer();if(bed)c.push({s:-.95,...bed})
     const bt=G.pets.offer();if(bt)return bt;const gr=G.pets.greet();if(gr)c.push(gr)
-    const dm=G.net.peers?[...G.net.peers.values()].find(q=>q.dead&&hypot(q.pos.x-p.x,q.pos.z-p.z)<3):null;if(dm)return {label:'Help '+dm.name+' up',hold:1.6,assist:true,x:dm.pos.x,z:dm.pos.z,type:'foraging',valid:()=>G.net.peers.has(dm.id)&&dm.dead&&hypot(dm.pos.x-p.x,dm.pos.z-p.z)<3,run:()=>{G.net.send('help',{to:dm.id})}}
     for(const m of G.beasts)if(m.dead&&m.carves>0&&m.deadT>.8)add(hypot(m.pos.x-p.x,m.pos.z-p.z)-m.r,m.boss?4:1.4,{label:'Carve '+m.s.name+' · '+m.carves+' left',repeat:'carve',valid:()=>!m.gone&&m.carves>0,hold:m.boss?1.1:.7,type:'craft',x:m.pos.x,z:m.pos.z,run:()=>{m.carves--;drop(m);if(m.boss&&!m.trophy){m.trophy=1;G.give('trophy-'+m.kind,1)}else if(m.boss&&random()<.5)G.give('trophy-'+m.kind,1,true);if(!m.carves){m.carved=true;if(!m.boss)m.deadT=max(m.deadT,2)}}})
     const n=G.folk?.nearest(p,2.7);if(n&&abs((n.y??p.y)-p.y)<1.9)c.push({s:-.8,label:(n.role==='vendor'&&n.onDuty!==false?'Trade with ':'Talk to ')+n.name,run:()=>G.ui.talk(n)})
     const repair=G.build.house&&G.build.war.repair()

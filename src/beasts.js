@@ -1,6 +1,7 @@
 // Monsters. One client thinks for them; every client plays the attacks and
 // decides for itself whether its own ape was hit.
 import * as T from 'three'
+import {wildTarget,followWild} from './wild-stream.js'
 import {skySpecies,skies} from './sky.js'
 import {skyModel} from './sky-rig.js'
 import {wingTips,beastEffects} from './beast-fx.js'
@@ -242,10 +243,10 @@ export function createBeasts(G){
       else if(a.shape==='blink'){boom({elem:'gloom'},m.pos.x,m.pos.z,2);if(G.net.auth){const q=k.seed;m.pos.x=clamp(k.tx+sin(q)*12,-half*.95,half*.95);m.pos.z=clamp(k.tz+cos(q)*12,-half*.95,half*.95)}}}
     if(k.t>=end){m.act=null;m.lift=0;m.state='chase';m.st=0;m.wait=(m.boss?.35:.6)+random()*(m.enraged?.3:.8)}}
   function choose(m,d){const o=[];m.s.moves.forEach((a,i)=>{if(a.heal||(m.cds[a.id]||0)>G.t||a.rage&&!m.enraged)return;if(d-m.r*.4>=a.range[0]&&d-m.r*.4<=a.range[1])o.push([i,a.cd?2.2:1])});if(!o.length)return -1;let r=random()*o.reduce((s,x)=>s+x[1],0);for(const [i,w] of o)if((r-=w)<=0)return i;return o[0][0]}
-  function think(m,dt){ // authority only
+  function think(m,dt,targets){ // authority only
     const s=m.s;m.st+=dt;if(m.frozen>G.t||m.stunned>G.t||m.down>G.t)return
     if(m.spot==='siege'&&G.build?.war?.advance(m,dt,begin))return
-    let best=null,bd=1e9;const calm=m.state==='idle',prey=calm?G.players():[...G.players(),...(G.pets?.targets()||[]),...(G.party?.targets()||[])];for(const p of prey){if(p.dead)continue;const d=calm?hypot(p.pos.x-m.pos.x,p.pos.z-m.pos.z)*(1+(p.hush||0)):hypot(p.pos.x-m.pos.x,p.pos.z-m.pos.z)-min(26,(m.threat.get(p.id)||0)*.02)-(p.pull||0);if(d<bd){bd=d;best=p}}
+    let best=null,bd=1e9;const calm=m.state==='idle',prey=calm?targets.players:(targets.all??=[...targets.players,...(G.pets?.targets()||[]),...(G.party?.targets()||[])]);for(const p of prey){if(p.dead)continue;const d=calm?hypot(p.pos.x-m.pos.x,p.pos.z-m.pos.z)*(1+(p.hush||0)):hypot(p.pos.x-m.pos.x,p.pos.z-m.pos.z)-min(26,(m.threat.get(p.id)||0)*.02)-(p.pull||0);if(d<bd){bd=d;best=p}}
     const hd=hypot(m.pos.x-m.home.x,m.pos.z-m.home.z),town=best&&settlementAt(best.pos.x,best.pos.z,4)&&!m.boss,sight=m.boss?30:G.night>.5?24:18
     const go=(x,z,v,k=4)=>{const yaw=atan2(x-m.pos.x,z-m.pos.z);m.yaw+=clamp(wrapA(yaw-m.yaw),-dt*k,dt*k);const f=max(0,cos(wrapA(yaw-m.yaw)));m.speed=v*f*(m.slow>G.t?.5:1);m.pos.x+=sin(m.yaw)*m.speed*dt;m.pos.z+=cos(m.yaw)*m.speed*dt}
     m.speed=0
@@ -253,7 +254,7 @@ export function createBeasts(G){
       else if(q>.1)m.yaw+=clamp(wrapA(atan2(l.x-m.pos.x,l.z-m.pos.z)-m.yaw),-dt*2,dt*2)
       if(m.st>24){m.tamer=0;m.state='idle';m.st=0}return}
     if(m.state==='calm'){
-      const keeper=G.players().find(p=>p.id===m.tamer)
+      const keeper=targets.players.find(p=>p.id===m.tamer)
       if(keeper)m.yaw+=clamp(wrapA(atan2(keeper.pos.x-m.pos.x,keeper.pos.z-m.pos.z)-m.yaw),-dt*1.55,dt*1.55)
       if(G.t-(m.calmAt||0)>5){m.tamer=0;m.wary=G.t+3;m.state=s.flee?'flee':'chase';m.st=0}return}
     if(m.state==='idle'){if(best&&bd<sight&&!town&&!(s.flee&&m.hp===m.max&&bd>9)){m.state=s.flee?'flee':'chase';m.st=0;m.wait=.5;if(m.boss){begin.roar=0;m.state='roar'}return}
@@ -299,12 +300,12 @@ export function createBeasts(G){
     if(m.dead){if(m.deadT>(m.boss?110:34))b.position.y-=(m.deadT-(m.boss?110:34))*.5}}
   function die(m,by){if(m.dead)return;m.dead=true;m.hp=0;m.deadT=0;m.act=null;m.lift=0;m.state='dead';m.solid=0;if(m.boss){const b=boss.get(m.spot);if(b){b.ready=G.t+480;b.m=null}fieldSound('roar',0,.7)}else sound('impact',1);G.event('death',m,by)}
   const roosts=Object.entries(skies).map(([kind,{x,z}])=>({kind,x,z,ready:0}))
-  function spawns(dt){
-    for(const b of boss.values()){if(b.m&&!b.m.gone)continue;if(b.ready>G.t)continue;const near=G.players().some(p=>hypot(p.pos.x-b.x,p.pos.z-b.z)<150);if(near&&(b.id!=='sovereign'||G.save.trophies?.length>=8))b.m=spawn(b.id,b.x,b.z,{spot:b.id,den:{x:b.x,z:b.z},lvl:1+(G.world?.day>12?1:0)})}
+  function spawns(dt,players){
+    for(const b of boss.values()){if(b.m&&!b.m.gone)continue;if(b.ready>G.t)continue;const near=players.some(p=>hypot(p.pos.x-b.x,p.pos.z-b.z)<150);if(near&&(b.id!=='sovereign'||G.save.trophies?.length>=8))b.m=spawn(b.id,b.x,b.z,{spot:b.id,den:{x:b.x,z:b.z},lvl:1+(G.world?.day>12?1:0)})}
     spawnT-=dt;if(spawnT>0)return;spawnT=1.3
     for(const r of roosts){
       const {kind,x,z}=r
-      if(!G.players().some(p=>hypot(p.pos.x-x,p.pos.z-z)<115))continue
+      if(!players.some(p=>hypot(p.pos.x-x,p.pos.z-z)<115))continue
       const spot='roost-'+kind,animal=list.find(m=>m.spot===spot)
       if(animal){r.ready=G.t+135;continue}
       if(G.t>=r.ready){
@@ -313,7 +314,7 @@ export function createBeasts(G){
         r.ready=G.t+135
       }
     }
-    for(const p of G.players()){const near=list.filter(m=>!m.boss&&!m.dead&&hypot(m.pos.x-p.pos.x,m.pos.z-p.pos.z)<110).length,cap=(G.night>.5?11:8);if(near>=cap)continue
+    for(const p of players){const near=list.filter(m=>!m.boss&&!m.dead&&hypot(m.pos.x-p.pos.x,m.pos.z-p.pos.z)<110).length,cap=(G.night>.5?11:8);if(near>=cap)continue
       const a=random()*6.28,r=46+random()*46,x=p.pos.x+sin(a)*r,z=p.pos.z+cos(a)*r,y=height(x,z);if(abs(x)>half*.92||abs(z)>half*.92||y<-1.2||settlementAt(x,z,26)||bossList.some(b=>hypot(b.x-x,b.z-z)<b.r+12)||hypot(x-26,z-262)<38||normalAt(x,z,n0).y<.8)continue
       const w=weights(x,z);let bi=0,t=random();for(let i=0;i<5;i++)if((t-=w[i])<=0){bi=i;break}let tab=wild[bi];if(G.night>.5&&random()<.35)tab=[['ghoul',3],['cultist',1],['imp',2]];if(y<-.2)tab=[['ray',1.35],['gator',3],['viper',2],['crab',1]];let q=random()*tab.reduce((s,k)=>s+k[1],0),kind=tab[0][0];for(const [k,c] of tab)if((q-=c)<=0){kind=k;break}
       const lvl=1+floor(hypot(x-26,z-262)/330)+(G.save.trophies?.length>4?1:0);const n=['imp','spiderling','ghoul'].includes(kind)?2:1;for(let i=0;i<n;i++)spawn(kind,x+i*2.2,z+i*1.4,{lvl,tint:random()<.045?1+floor(random()*3):0})}}
@@ -356,7 +357,10 @@ export function createBeasts(G){
   let clock=0
   const B={incoming,list,byId,spawn,drop,begin,mark,die,boss,missiles,boom,dress,undress,body,shoot,
     tick(dt){
-      if(G.net.auth&&(!G.autoplay?.active||G.autoplay.saved))spawns(dt)
+      // Build one list per authority step, including all visiting players.
+      // Only expand it to pets and companions when something gives chase.
+      const targets=G.net.auth?{players:G.players()}:null
+      if(targets&&(!G.autoplay?.active||G.autoplay.saved))spawns(dt,targets.players)
       for(let i=list.length-1;i>=0;i--){const m=list[i]
         if(m.dead){m.deadT+=dt;body(m,dt);if(m.deadT>(m.boss?116:40)||m.carved&&m.deadT>6&&!m.boss)drop(m);continue}
         if(m.burnUntil>G.t&&G.net.auth){m.burnT=(m.burnT||0)-dt;if(m.burnT<=0){m.burnT=.7;G.combat.damage(m,m.burnD||6,{dot:1,name:'',by:m.burner})}}
@@ -365,9 +369,9 @@ export function createBeasts(G){
           if(n)G.combat.damage(m,n,{dot:1,name:'Venom',by:m.poisoner})
         }
         if(m.dead)continue
-        if(m.act&&!(m.frozen>G.t||m.stunned>G.t||m.down>G.t))tickAct(m,dt);else if(m.act&&(m.stunned>G.t||m.down>G.t)){m.act=null;m.lift=0;m.state='chase'}else if(G.net.auth)think(m,dt)
-        if(!G.net.auth&&m.net){const n=m.net;n.t+=dt;const k=1-Math.exp(-dt*9);if(!m.act){m.pos.x+=(n.x-m.pos.x)*k;m.pos.z+=(n.z-m.pos.z)*k;m.yaw+=wrapA(n.yaw-m.yaw)*k}m.speed=n.v}
-        body(m,dt);if(G.net.auth&&!m.boss&&!G.players().some(p=>hypot(p.pos.x-m.pos.x,p.pos.z-m.pos.z)<165))drop(m);else if(G.net.auth&&m.boss&&!G.players().some(p=>hypot(p.pos.x-m.pos.x,p.pos.z-m.pos.z)<230)){const b=boss.get(m.spot);if(b)b.m=null;drop(m)}}
+        if(m.act&&!(m.frozen>G.t||m.stunned>G.t||m.down>G.t))tickAct(m,dt);else if(m.act&&(m.stunned>G.t||m.down>G.t)){m.act=null;m.lift=0;m.state='chase'}else if(G.net.auth)think(m,dt,targets)
+        if(!G.net.auth&&m.net)followWild(m,dt)
+        body(m,dt);if(G.net.auth&&!m.boss&&!targets.players.some(p=>hypot(p.pos.x-m.pos.x,p.pos.z-m.pos.z)<165))drop(m);else if(G.net.auth&&m.boss&&!targets.players.some(p=>hypot(p.pos.x-m.pos.x,p.pos.z-m.pos.z)<230)){const b=boss.get(m.spot);if(b)b.m=null;drop(m)}}
       flight(dt)
       for(const m of marks)if(m.visible){
         const u=m.userData
@@ -378,7 +382,7 @@ export function createBeasts(G){
       }
     },
     pack(){return list.filter(m=>!m.dead).map(m=>[m.id,m.kind,+m.pos.x.toFixed(2),+m.pos.z.toFixed(2),+m.yaw.toFixed(2),round(m.hp),m.max,m.state,+(m.speed||0).toFixed(1),m.enraged?1:0,m.lvl,m.spot||0,m.broken,m.tint])},
-    unpack(rows){
+    unpack(rows,stamp=G.t*1000){
       const seen=new Set()
       for(const [id,kind,x,z,yaw,hp,mx,state,v,rage,lvl,spot,broken,tint] of rows){
         if(!Object.hasOwn(species,kind))continue
@@ -388,9 +392,9 @@ export function createBeasts(G){
         if(!m)m=spawn(kind,x,z,{id,yaw,lvl,spot:spot||undefined,tint:tints[tint]?tint:0})
         if(m.dead)continue
         if(spot==='siege')m.summoned='siege'
-        m.net={x,z,yaw,v,t:0};m.hp=hp;m.max=mx
+        wildTarget(m,x,z,yaw,v,stamp);m.hp=hp;m.max=mx
         if(!m.act)m.state=state
-        m.enraged=!!rage;m.broken=broken||[]
+        m.enraged=!!rage;m.broken=broken?.slice()||[]
         // After a host leaves, the next authority inherits the den's existing
         // boss and its broken armour instead of spawning another at full HP.
         const den=boss.get(spot)
