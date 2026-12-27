@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {sound} from '../ape/foley.js'
 import {sockets} from './home-art.js'
-import {boxingRound,frogRound} from './home-rounds.js'
+import {boxingRound,bagRound,frogRound} from './home-rounds.js'
 import {boxingStage,frogStage,planetarium} from './home-stage.js'
 const bindings={KeyA:'left',KeyD:'right',ArrowLeft:'left',ArrowRight:'right',KeyJ:'jab',KeyK:'cross',Space:'guard',KeyQ:'slip'}
 const moves=[['left','A','Back'],['right','D','Step in'],['jab','J','Jab'],['cross','K','Cross'],['guard','Space','Guard'],['slip','Q','Slip']]
@@ -16,13 +16,17 @@ export function homeGames(G,models){
   const q=s=>modal.querySelector(s)
   const places=sockets.map(()=>new T.Vector3())
   let piece,stage,ring,arcade,round,t=0,ready=0,wasFlash=0,paused=false
-  let taps={},fight=false
-  const release=()=>{touches.clear();down.clear();taps={}}
+  let taps={},fight=false,drill=false,elapsed=0,queued=null
+  const release=()=>{touches.clear();down.clear();taps={};queued=null}
   const quit=()=>{if(piece)G.ui.close()}
   const active=k=>down.has(k)||[...touches.values()].includes(k)
   function press(k){
     if(!stage||!round||round.result)return
-    if(fight)taps[k]=true
+    if(fight){
+      taps[k]=true
+      // A press just before the bell or the end of recovery is intentional.
+      if(k==='jab'||k==='cross')queued={kind:k,expires:t+.14}
+    }
     else if(/^[0-4]$/.test(k))taps.tap=+k
   }
   addEventListener('keydown',e=>{
@@ -72,8 +76,11 @@ export function homeGames(G,models){
   }
   function start(){
     release()
-    round=fight?boxingRound():frogRound()
+    round=drill?bagRound():fight?boxingRound():frogRound()
+    elapsed=0
+    if(drill)label(q('.blue b'),0)
     ready=2.25;t=0;wasFlash=0
+    if(drill)q('nav').dataset.sequence=''
     q('aside').hidden=true
     q('footer').hidden=false
     q('output').textContent='Get ready'
@@ -86,19 +93,26 @@ export function homeGames(G,models){
   async function open(b){
     if(piece||G.ui.modal)return
     if(blocked(b))return G.hud.toast('Come back on foot when the fighting stops')
-    fight=b.k==='boxing'
+    drill=b.k==='heavybag'
+    fight=drill||b.k==='boxing'
+    // A player can interact before the placement animation has finished.
+    // Settle the deck and props before the solo world clock pauses.
+    G.build.joinery?.update(true)
     piece=b;paused=false
     G.ui.page=null;G.ui.modal=true
     G.input.free();G.input.clear();G.combat.cancel()
     document.body.classList.add('home-playing')
-    modal.innerHTML=`<header>${fight?hud('You','red'):'<section class="red"><strong>Frog frenzy</strong><b>0</b></section>'}
-      <time>${fight?'60':'30'}</time>
-      ${fight?hud('Blue corner','blue'):'<section class="blue"><strong>Personal best</strong><b>'+(+G.save.homeRecords?.frogs||0)+'</b></section>'}
+    modal.classList.remove('using-gamepad')
+    modal.classList.toggle('drill',drill)
+    modal.innerHTML=`<header>${drill?'<section class="red"><strong>Heavy bag</strong><b>0</b><progress aria-label="Stamina" max="100" value="100"></progress></section>':fight?hud('You · Red','red'):'<section class="red"><strong>Frog frenzy</strong><b>0</b></section>'}
+      <time>${fight&&!drill?'60':'30'}</time>
+      ${drill?'<section class="blue"><strong>Streak</strong><b>0</b></section>':fight?hud('Blue corner','blue'):'<section class="blue"><strong>Personal best</strong><b>'+(+G.save.homeRecords?.frogs||0)+'</b></section>'}
       <button data-quit autofocus>Leave <kbd>Esc</kbd></button></header>
+      ${drill?'<nav aria-label="Combination"></nav>':''}
       <output role="status">Getting ready…</output>
       <aside hidden><h2></h2><p></p><button data-retry>Play again <kbd>R</kbd></button><button data-quit>Return home</button></aside>
-      <footer><p>${fight?'Guard or slip the windup, then counter. Watch the gold stamina bar.':'Tap the matching frog as it rises. Gold is worth triple. Every four in a row increases the multiplier.'}</p>
-      <div>${(fight?moves:numbers).map(button).join('')}</div></footer>`
+      <footer><p>${drill?'Match the punches from left to right. A complete set earns four extra points.':fight?'Guard or slip the windup, then counter. Watch the gold stamina bar.':'Tap the matching frog as it rises. Gold is worth triple. Every four in a row increases the multiplier.'}</p>
+      <div>${(drill?moves.slice(2,4):fight?moves:numbers).map(button).join('')}</div></footer>`
     modal.showModal()
     start()
     try{
@@ -107,7 +121,7 @@ export function homeGames(G,models){
       if(fight){
         ring??=boxingStage(models,G);scene=await ring
         if(current!==round)return
-        await scene.select(G.hero.chosen)
+        await scene.select(G.hero.chosen,G.save.vest)
       }else scene=arcade??=frogStage(models)
       if(current!==round)return
       stage=scene;stage.root.position.set(b.x,b.y,b.z);stage.root.rotation.y=b.yaw
@@ -122,7 +136,10 @@ export function homeGames(G,models){
   }
   function finish(){
     const record=G.save.homeRecords??={}
-    if(fight){
+    if(drill){
+      record.bag=max(+record.bag||0,round.score)
+      q('aside p').textContent=round.sets+' sets · Best streak '+round.best+' · Personal best '+record.bag
+    }else if(fight){
       if(round.me.hp>round.cpu.hp)record.wins=(+record.wins||0)+1
       q('aside p').textContent=round.me.hits+' landed · '+round.cpu.hits+' taken · '+(record.wins||0)+' career wins'
     }else{
@@ -135,31 +152,85 @@ export function homeGames(G,models){
     q('aside').hidden=false;q('footer').hidden=true
   }
   const label=(el,value)=>{if(el.textContent!==String(value))el.textContent=value}
+  // The controller's normal dialog handler consumes gameplay buttons.
+  // Route the live round here and restore menu navigation at the scorecard.
+  function pad(x,held,hit){
+    if(!piece||!round||round.result)return false
+    if(hit(9)){quit();return true}
+    if(fight){
+      taps.axis=x
+      taps.guard=held(4)||held(6)
+      if(hit(2)||hit(7))press('jab')
+      if(hit(3)||hit(0))press('cross')
+      if(hit(1))press('slip')
+    }else{
+      const i=[2,0,1,4,5].findIndex(hit)
+      if(i>=0)press(String(i))
+    }
+    return true
+  }
+  let spring
   function tick(dt,I){
     stars.tick()
+    if(spring){
+      const {b,start}=spring,u=min(1,(G.t-start)/.46)
+      // Animate the visual instance only. Keep collisions and the launch
+      // height identical for visitors on the same floor.
+      if(G.build.list.get(b.id)===b&&u<1){
+        b.piece.m.elements[5]=1-.29*Math.sin(4*Math.PI*u)*(1-u)**2
+      }else{b.piece.m.elements[5]=1;spring=null}
+    }
     if(!piece)return
     if(blocked(piece)||I.hit('menu')||!G.playing)return quit()
-    if(!stage||paused||round.result)return
-    t+=dt;ready=max(0,ready-dt)
-    if(!ready){
-      const input={...taps,axis:+active('right')-active('left')||I.x,guard:active('guard')||I.down('guard')}
-      if(I.pad){
+    if(!stage||paused)return
+    if(round.result){
+      if(elapsed<1){
+        elapsed+=dt;t+=dt
+        round.flash=max(0,round.flash-dt)
         if(fight){
-          input.jab||=I.hit('light');input.cross||=I.hit('m1');input.slip||=I.hit('dodge')
-        }else{
-          const i=['use','jump','dodge','guard','light'].findIndex(k=>I.hit(k))
-          if(i>=0)input.tap=i
+          for(const f of [round.me,round.cpu])if(f){
+            if(f.move&&(f.move.t+=dt)>=f.move.life)f.move=null
+            f.recoil*=Math.exp(-18*dt);f.reaction*=Math.exp(-11*dt)
+            f.slip=max(0,f.slip-dt);f.cover*=Math.exp(-11*dt)
+          }
         }
       }
+      return
+    }
+    t+=dt;ready=max(0,ready-dt)
+    if(!ready){
+      const input={...taps,axis:+active('right')-active('left')||taps.axis||I.x,guard:taps.guard||active('guard')||I.down('guard')}
+      if(queued&&queued.expires>=t&&(!round.me.move||round.me.move.life-round.me.move.t<=dt))input[queued.kind]=true
       round.step(dt,input)
-      if(round.flash>wasFlash)sound(fight?'impact':'take')
+      if(queued&&(queued.expires<t||round.me.move?.t===0))queued=null
+      if(round.flash>wasFlash&&round.contact)sound(fight?'impact':'take')
       wasFlash=round.flash
     }
+    if(modal.classList.contains('using-gamepad')!==!!I.pad){
+      modal.classList.toggle('using-gamepad',!!I.pad)
+      const list=drill?moves.slice(2,4):fight?moves:numbers
+      const hints=drill?['□','△']:fight?['←','→','□','△','L1','○']:['□','×','○','L1','R1']
+      modal.querySelectorAll('footer kbd').forEach((el,i)=>label(el,I.pad?hints[i]:list[i][1]))
+      label(q('header kbd'),I.pad?'Options':'Esc')
+    }
     taps={}
-    for(const el of modal.querySelectorAll('[data-move]'))el.classList.toggle('on',active(el.dataset.move))
+    for(const el of modal.querySelectorAll('[data-move]')){
+      const k=el.dataset.move
+      el.classList.toggle('on',active(k)||round.me?.move?.kind===k||k==='guard'&&round.me?.guard||k==='slip'&&round.me?.slip>0)
+    }
     label(q('time'),ceil(round.left))
     let cue=''
-    if(fight){
+    if(drill){
+      label(q('.red b'),round.score);label(q('.blue b'),round.combo)
+      q('.red progress').value=round.me.energy
+      const nav=q('nav'),sequence=round.pattern.join(':')
+      if(nav.dataset.sequence!==sequence){
+        nav.dataset.sequence=sequence
+        nav.innerHTML=round.pattern.map(k=>'<span>'+k+'</span>').join('')
+      }
+      Array.from(nav.children).forEach((el,i)=>{el.className=i<round.mark?'done':i===round.mark?'next':''})
+      if(round.me.energy<(round.pattern[round.mark]==='cross'?24:12))cue='Catch your breath'
+    }else if(fight){
       for(const [selector,f] of [['.red',round.me],['.blue',round.cpu]]){
         const side=q(selector)
         label(side.querySelector('b'),f.hp)
@@ -171,22 +242,25 @@ export function homeGames(G,models){
       else if(round.me.energy<12)cue='Catch your breath'
       else if(round.cpu.x-round.me.x>1.46)cue='Step in'
     }else label(q('.red b'),round.score)
-    label(q('output'),ready?'Ready  ·  '+ceil(ready):cue||(round.flash?round.call:''))
+    label(q('output'),ready?'Ready  ·  '+ceil(ready):(round.flash?round.call:cue))
     if(round.result)finish()
   }
   const target=new T.Vector3(),savedPos=target.clone(),savedRot=new T.Quaternion()
-  let heroVisible,fov
+  let heroVisible,fov,hadCutaway
   function view(dt){
     if(!stage)return
     const c=G.camera
     savedPos.copy(c.position);savedRot.copy(c.quaternion);fov=c.fov
     heroVisible=G.hero.root.visible;G.hero.root.visible=false
-    stage.draw(paused?0:dt,t,round)
+    if(drill){hadCutaway=piece.piece.cutaway;piece.piece.cutaway=true}
+    stage.draw(paused?0:dt,t,round,elapsed)
     const r=stage.root
-    const x=fight?(round.me.x+round.cpu.x)*.5:0
-    r.localToWorld(c.position.set(x,fight?2.28:2.31,fight?2.02:1.49))
-    c.lookAt(r.localToWorld(target.set(x,fight?1.33:1.28,0)))
-    c.fov=min(113,max(fight?65:56,2*Math.atan((fight?.87:.74)/c.aspect)*180/Math.PI))
+    const x=drill?-.51:fight?(round.me.x+round.cpu.x)*.5:0
+    const zoom=fight&&!drill?max(0,round.cpu.x-round.me.x-1.65):0
+    const impulse=fight&&round.contact&&!G.save.settings.calm?max(0,round.flash-.24)*.19:0
+    r.localToWorld(c.position.set(x+(fight?-.19:0),drill?1.78:fight?2.07:2.31,fight?2.045-impulse:1.49))
+    c.lookAt(r.localToWorld(target.set(x,drill?1.035:fight?1.32:1.28,0)))
+    c.fov=min(136,max(fight?65:56,2*Math.atan((fight?.89+zoom*.26:.74)/c.aspect)*180/Math.PI))
     c.updateProjectionMatrix()
     if(!fight){
       c.updateMatrixWorld()
@@ -199,6 +273,7 @@ export function homeGames(G,models){
   function restore(){
     if(!stage)return
     const c=G.camera
+    if(drill)piece.piece.cutaway=hadCutaway
     G.hero.root.visible=heroVisible
     c.position.copy(savedPos);c.quaternion.copy(savedRot);c.fov=fov;c.updateProjectionMatrix();c.updateMatrixWorld()
   }
@@ -207,9 +282,14 @@ export function homeGames(G,models){
     if(b.k==='springcap')return ['Bounce mushroom · Launch',()=>{
       if(hypot(G.p.x-b.x,G.p.z-b.z)>.88)return G.hud.toast('Stand on the cap to bounce')
       if(G.player.falling||G.player.mount)return
+      if(!G.save.settings.calm){
+        if(spring)spring.b.piece.m.elements[5]=1
+        spring={b,start:G.t}
+      }
       G.player.launch(12.4);G.fx.emit(G.p,0xffcd57,1.5,24);sound('roll')
     }]
+    if(b.k==='heavybag')return ['Heavy bag · 30s combination drill',()=>open(b)]
     return [b.k==='boxing'?'Box · 60s sparring round':'Play Frog frenzy · 30s',()=>open(b)]
   }
-  return {offer,tick,view,restore,dismiss,get active(){return !!piece},get round(){return round}}
+  return {offer,pad,tick,view,restore,dismiss,get active(){return !!piece},get round(){return round}}
 }

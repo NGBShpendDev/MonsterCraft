@@ -13,6 +13,7 @@ export const games=[
   game('boxing','Boxing ring',{wood:12,fibre:10,hide:3,ore:2},'Step onto the canvas and press E. Spar for 60 seconds against a training partner. Fits a 6 × 6 m floor.',3.1),
   game('frogshow','Frog frenzy',{wood:5,clay:3,petal:2},'A mechanical carnival game. Press E to tap the rising frogs before they vanish. Catch gold for a bonus.'),
   game('springcap','Bounce mushroom',{wood:2,fibre:4,resin:1},'Stand on the cap and press E for a big bounce. Give it headroom in an open hall or garden.',1.1),
+  game('heavybag','Heavy bag',{wood:5,ore:3,hide:4,fibre:3},'A hanging leather bag. Press E to practise combinations. Leave the mat and the front of the stand clear.',2.25),
   game('starvault','Pocket galaxy',{ore:2,resin:2,crystal:1},'A brass planetarium. Press E to fill your room with a moving spiral of stars. Press again to put them away.')
 ]
 export function homePlans(t){
@@ -62,9 +63,19 @@ export function homePlans(t){
   for(const z of [-4.5,-1.5,1.5,4.5])manor.push(t('half',0,z,3,2.8))
   for(const z of [-3,0,3])manor.push(t('pillar',0,z))
   for(const z of [-5.33,5.33])for(const x of [-8.4,-.67])manor.push(t('torch',x,z))
+  // Leave a clear lane from the door to the sleeping alcove and a full
+  // camera bay on the audience side of both training stations.
+  const gym=hall(5,4,1,0)
+  gym.push(t('boxing',-4.17,-1),t('heavybag',3.3,-2.86),t('bed',6.13,-5.2),
+    t('screen',4.53,-4.91,1),t('chest',6.1,-3.69),t('lamp',6.87,-4.55),
+    t('bath',.84,-5.09),t('bench',-3.32,-5.3),t('torch',-6.97,-4.47),
+    t('torch',-.62,-4.47),t('frogshow',6.86,.02,3),t('starvault',-6.63,4.73),
+    t('hearth',6.89,3.32,3),t('table',4.21,3.51),t('sunrug',4.21,3.51),
+    t('sofa',-3.63,5.35,2),t('books',2.1,5.49,2),t('runner',0,4.42))
   return [
     plan('lanternhouse','Lantern house','9 × 6 m · A private sleeping nook, lit kitchen, workbench and storage. Use the bed to claim home.',cabin,13),
     plan('fightclub','Ringside lodge','12 × 9 m · A complete boxing gym, mechanical frogs, planetarium and furnished sleeping corner.',club,15),
-    plan('highmanor','Stargazer manor','18 × 12 m · Two storeys with a gallery suite, bath, workshop, dining room and double-height games hall.',manor,18)
+    plan('highmanor','Stargazer manor','18 × 12 m · Two storeys with a gallery suite, bath, workshop, dining room and double-height games hall.',manor,18),
+    plan('boxinghall','Copperbell gym','15 × 12 m · Spar in the ring, train on the heavy bag and recover in a private bath. Includes a kitchen, workbench and arcade.',gym,17)
   ]
 }

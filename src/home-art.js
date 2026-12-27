@@ -8,6 +8,7 @@ const rect=(w,d,top,x=0,z=0)=>({x,z,w,d,top})
 const solids={
   oriel:[rect(1.5,.12,2.8),{...rect(1.22,.19,2.48,0,.3),bottom:.69}],
   cupola:[{...rect(1.5,1.5,.96),gable:.86,eave:.1,bottom:-.1},{...rect(1.06,1.06,2.29),bottom:.33},{...rect(.43,.43,3.36),bottom:2.25}],
+  heavybag:[rect(.39,.37,1.81),rect(.16,.17,2.61,0,-.74),rect(1.22,.94,.078,-.39)],
   boxing:[rect(2.34,2.34,.34),rect(.61,.18,.17,0,2.5),rect(2.2,.07,1.6,0,-2.17),
     ...[-1,1].flatMap(s=>[rect(.086,2.18,1.6,s*2.17),rect(.72,.07,1.6,s*1.47,2.17)])],
   starvault:[rect(.46,.46,1.65)],springcap:[rect(.67,.67,.39)],frogshow:[rect(.91,.51,1)],
@@ -76,5 +77,9 @@ export async function homeModels(){
     g.computeBoundingBox();g.computeBoundingSphere()
     library[model.name]={g,mat,solids:solids[model.name]}
   }
+  // Batch the entire idle station. Only an active drill needs a moving bag.
+  const g=mergeGeometries([library.bagstand.g,library.leatherbag.g])
+  g.computeBoundingBox();g.computeBoundingSphere()
+  library.heavybag={g,mat,solids:solids.heavybag}
   return library
 }

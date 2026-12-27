@@ -69,3 +69,17 @@ body.home-playing #ui{visibility:hidden}
   #home-game aside{padding:19px}
   #home-game section strong{font:600 11px inter;letter-spacing:0}
 }
+
+#home-game nav{display:flex;gap:5px;justify-content:center;margin-top:10px}
+#home-game nav span{border-radius:3px;padding:6px 11px;text-transform:uppercase;letter-spacing:.08em;color:#ebe6cd;background:#091422e8;border-bottom:2px solid #7086ab;font:700 13px inter}
+#home-game nav .next{background:#ffe4a4;color:#281d10;border-color:#da9334}
+#home-game nav .done{color:#8bedd1;border-color:#48c0a0}
+#home-game.drill header{align-items:start}
+#home-game.drill .blue strong{color:#a2f4e6}
+@media(max-height:500px){
+  #home-game footer p{display:none}
+  #home-game nav{margin-top:0}
+  #home-game nav span{font-size:10px;padding:3px 7px}
+  #home-game footer button{min-width:46px}
+  #home-game time{font-size:19px}
+}

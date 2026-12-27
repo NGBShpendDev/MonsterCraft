@@ -3,7 +3,7 @@
 const {abs,hypot}=Math
 const features=[
   ['Kitchen',['hearth','campfire'],'table'],['Workshop',['bench'],'chest'],
-  ['Games',['boxing','frogshow','springcap','starvault']],['Spa',['bath']]
+  ['Games',['boxing','frogshow','springcap','starvault','heavybag']],['Spa',['bath']]
 ]
 export function household(B,bed){
   const key=(x,z,y)=>[x,z,y].map(n=>Math.round(n*100)).join(',')
@@ -42,12 +42,13 @@ export function homeCard(G){
     <span>${!n?'Cover the bed and add two walls to rest.':(45*n+life.bonus)+'s of Breath after resting. '+(next?next+' for 30s more.':'All four amenities complete.')}</span></div>`
 }
 export function visitHome(G,plan){
-  const manor=plan==='manor',kind=manor?'highmanor':'fightclub'
-  const x=manor?39:30,z=manor?268.5:265.5,y=2.08
+  const gym=plan==='gym'||plan==='bag',manor=plan==='manor',kind=gym?'boxinghall':manor?'highmanor':'fightclub'
+  const x=manor||gym?39:30,z=manor||gym?268.5:265.5,y=2.08
   G.practice='house'
   G.world.op({k:'plan',plan:kind,id:'showroom',x,y,z,r:0})
   Object.assign(G.save.bag,{wood:700,stone:240,ore:120,clay:60,fibre:200,hide:30,petal:30,resin:90,silk:24,herb:40,crystal:25})
-  G.player.reset(x-(manor?4.62:2.62),z+3.15,0,y+.02)
+  if(plan==='bag')G.player.reset(x+3.3,z-1.42,0,y+.09)
+  else G.player.reset(x-(gym?4.17:manor?4.62:2.62),z+(gym?2.15:3.15),0,y+.02)
   G.player.zoom=3.2;G.player.pitch=.24;G.world.clock=.41;G.refresh()
-  G.hud.banner(manor?'Stargazer manor':'Ringside lodge','E to spar · Shift + I for homes and games · Practice only')
+  G.hud.banner(gym?'Copperbell gym':manor?'Stargazer manor':'Ringside lodge',(plan==='bag'?'E to train':'E to spar')+' · Shift + I for homes and games · Practice only')
 }

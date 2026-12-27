@@ -3,7 +3,7 @@ import {kitMaterial} from './kit.js'
 // One reusable, demand-rendered view. It shares the existing geometry and texture
 // data. No extra draw calls while the book is closed or the model is still.
 export function turntable(B,surfaces){
-  let renderer,scene,cam,model,id,angle=.56,tilt=.47,cut=false,size,mid
+  let renderer,scene,cam,model,id,angle=.56,tilt=.47,cut=0,size,mid
   function init(){
     renderer=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
     renderer.setSize(704,418,false)
@@ -44,12 +44,16 @@ export function turntable(B,surfaces){
   }
   return (el,p,action)=>{
     if(!renderer)init()
-    if(id!==p.id){id=p.id;angle=.56;cut=false;tilt=p.tiles?.56:.38}
+    if(id!==p.id){id=p.id;angle=.56;cut=0;tilt=p.tiles?.56:.38}
     if(action==='turn')angle+=Math.PI/2
-    if(action==='cut'){cut=!cut;tilt=cut?1.17:.56}
+    if(action==='cut'){
+      const upstairs=p.cat==='Homes'&&p.tiles.some(t=>t.k==='floor'&&t.y>=2.8)
+      cut=(cut+1)%(upstairs?3:2)
+      tilt=cut?1.17:.56
+    }
     model.clear()
     for(const t of p.tiles||[{x:0,y:0,z:0,r:0,k:id}]){
-      if(cut&&(['roof','ridge','patina','cupola','pediment','gable'].includes(t.k)||p.cat==='Homes'&&t.y>=2.8))continue
+      if(cut&&(['roof','ridge','patina','cupola','pediment','gable'].includes(t.k)||p.cat==='Homes'&&(cut===2?t.y<2.8:t.y>=2.8)))continue
       const part=B.made.get(t.k),o=new T.Mesh(part.g,part.mat||model.userData.paint)
       o.position.set(t.x,t.y,t.z);o.rotation.y=t.r*Math.PI/2
       model.add(o)
