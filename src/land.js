@@ -1,9 +1,10 @@
 // Inverse of tools/encode-land.mjs. Accumulate the slope across each row,
 // then add the previous row. Typed array stores wrap at the sample bit depth.
-export function unpackHeights(bytes, width) {
+export function unpackHeights(bytes, width, output) {
   const n = width * width
   if (bytes.length !== 2*n) throw Error('Unexpected height map size')
-  const samples = new Uint16Array(n)
+  const samples = output ?? new Uint16Array(n)
+  if (!(samples instanceof Uint16Array) || samples.length !== n) throw Error('Unexpected height buffer size')
   for (let row = 0; row < n; row += width) {
     let sum = 0
     for (let i = row; i < row+width; i++) {

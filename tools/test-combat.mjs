@@ -28,6 +28,8 @@ try{
       const T=await import('three'),{createHero}=await import('./ape/hero.js'),{load,effects}=await import('./ape/scene.js')
       const {createInput}=await import('./src/input.js'),{createPlayer}=await import('./src/player.js')
       // Reproducible damage and spread without changing Three's generated IDs.
+      const {N,setWorld}=await import('./src/world.js')
+      setWorld(new Uint16Array(N*N).fill(12800),new Uint8Array((N-1)**2))
       const random=Math.random
       Math.random=()=>.5
       const {createCombat}=await import('./src/combat.js')

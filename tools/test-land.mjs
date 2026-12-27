@@ -4,6 +4,7 @@ import {test} from 'node:test'
 import {gzipSync} from 'node:zlib'
 import {packHeights,packMask} from './encode-land.mjs'
 import {unpackHeights,unpackMask} from '../src/land.js'
+import {loadWorld} from '../src/world.js'
 import {heart as size} from '../src/frontier.js'
 
 test('terrain residuals wrap without losing extreme heights or mixing mask channels',()=>{
@@ -26,3 +27,19 @@ for(const [name,width,encode,decode] of [
     assert.ok(gzipSync(bytes).length<gzipSync(raw).length)
   })
 }
+
+test('world startup uses only the two preloaded maps and reuses the height workspace',async t=>{
+  const page=readFileSync(new URL('../index.html',import.meta.url),'utf8')
+  const preloads=[...page.matchAll(/<link rel="preload"[^>]+href="(data\/[^"]+\.bin)"/g)].map(m=>m[1])
+  const requests=[]
+  t.mock.method(globalThis,'fetch',async url=>{
+    requests.push(url)
+    return new Response(readFileSync(new URL('../'+url,import.meta.url)))
+  })
+  await loadWorld('data/')
+  assert.deepEqual(requests.sort(),['data/habitats.bin','data/uplands.bin'])
+  assert.deepEqual(preloads.sort(),requests)
+  const buffer=new Uint16Array(4)
+  assert.equal(unpackHeights(new Uint8Array(8),2,buffer),buffer)
+  assert.throws(()=>unpackHeights(new Uint8Array(8),2,new Uint16Array(3)),/size/)
+})

@@ -8,19 +8,39 @@ export let mask
 // Only edited samples need a pristine copy. A second full float field would
 // cost 49 MiB for the expanded map even if nobody ever used a shovel.
 const pristine=new Map()
-async function readGrid(path){
+// Read directly into the fixed-size planes. A truncated response or a grid
+// from a different release must fail before we populate the terrain.
+async function readGrid(path,plane){
   const r=await fetch(path)
-  if(!r.ok)throw Error(path+' '+r.status)
-  const raw=r.body.pipeThrough(new DecompressionStream('gzip'))
-  return new Uint8Array(await new Response(raw).arrayBuffer())
+  if(!r.ok||!r.body)throw Error(path+' '+r.status)
+  const reader=r.body.pipeThrough(new DecompressionStream('gzip')).getReader()
+  let offset=0
+  for(;;){
+    const {value,done}=await reader.read()
+    if(done)break
+    if(offset+value.length>plane.length){
+      await reader.cancel()
+      throw Error('Oversize terrain grid '+path)
+    }
+    plane.set(value,offset)
+    offset+=value.length
+  }
+  if(offset!==plane.length)throw Error('Truncated terrain grid '+path)
 }
+
 export async function loadWorld(url='./data/'){
-  const [h,m]=await Promise.all(['uplands','habitats'].map(name=>readGrid(url+name+'.bin')))
-  setWorld(unpackHeights(h,N),unpackMask(m,half))
+  // The world boots once. Store the height residuals in the upper half of
+  // the float buffer and unpack integer heights into its lower half.
+  const bytes=new Uint8Array(field.buffer,field.byteLength/2)
+  const samples=new Uint16Array(field.buffer,0,field.length)
+  const biomes=new Uint8Array(half*half*4)
+  await Promise.all([readGrid(url+'uplands.bin',bytes),readGrid(url+'habitats.bin',biomes)])
+  setWorld(unpackHeights(bytes,N,samples),unpackMask(biomes,half))
 }
 export function setWorld(h,m){
   if(h.length!==field.length||m.length!==half*half*4)throw Error('Terrain size mismatch')
-  for(let i=0;i<h.length;i++)field[i]=h[i]/400-32
+  // Widen backwards so the writes never overwrite unread 16-bit heights.
+  for(let i=h.length-1;i>=0;i--)field[i]=h[i]/400-32
   mask=m
 }
 export function height(x,z){
