@@ -105,6 +105,7 @@ export function connectController(G,I,press,lift){
       down(5)?'× 1　 ○ 2　 □ 3　 △ 4　 L1 Ultimate　 L2 Low　 R2 Swing　 ↑ Ride　 ↓ Call　 ← Tame　 → Build':''
     if(tip!==note){hint.textContent=tip=note}
     hint.hidden=!note||!!root?.matches('dialog')||!!document.querySelector('.type-pad')
+    if(root?.id==='home-game'&&G.home?.pad(x,down,hit))return
     if(root){ui.handle(root,dt,x,y,a,b,down,hit);return}
     if(hit(9)||hit(8)||hit(17)){run(hit(9)?'menu':'actions');pulse=hit(9)?'menu':'';return}
     if(x||y){I.x=x;I.z=-y;neutral=0}

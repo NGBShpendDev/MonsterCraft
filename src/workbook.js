@@ -55,7 +55,12 @@ export function book(G,category,pic,descriptions){
         q('.maquette').innerHTML=pic('b-'+selected.id)
         q('.spin').hidden=true;q('.drag').hidden=true
       }
-      if(q('[data-cut]'))q('[data-cut]').textContent=cut?'Show roof':'Inside'
+      const button=q('[data-cut]')
+      if(button){
+        const upstairs=selected.cat==='Homes'&&selected.tiles.some(t=>t.k==='floor'&&t.y>=2.8)
+        button.textContent=cut===1&&upstairs?'Upstairs':cut?'Show roof':'Inside'
+        q('.model-caption').textContent=cut===2?'Upper floor':cut?'Ground floor':selected.tiles.length+' pieces'
+      }
     }
     function detail(){
       const p=selected

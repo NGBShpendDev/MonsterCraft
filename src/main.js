@@ -250,7 +250,7 @@ boot().then(async()=>{
     if(phone&&!phoneFrame(n,!G.playing?30:battery?30:60))return
     const ms=n-l,dt=min(.05,max(.001,ms/1000))
     l=n;const rate=G.autoplay?.speed||1;for(let i=0;i<rate;i++)G.tick(dt)
-    const still=paused()&&G.ui.page!=='garden'&&!G.field?.shot&&!G.vault?.active&&!G.siege?.active
+    const still=paused()&&!G.home?.active&&G.ui.page!=='garden'&&!G.field?.shot&&!G.vault?.active&&!G.siege?.active
     if((!still||!frozen||lastQuality!==G.save.settings.quality)&&
        (!phone||sceneryFrame(n,!G.playing?10:0)))G.draw(dt*rate)
     frozen=still;lastQuality=G.save.settings.quality
