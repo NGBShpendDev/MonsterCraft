@@ -354,14 +354,14 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
    const {m,dir,beat}=a,f=m.form,at=point.clone(),c=colorOf(a),yaw=atan2(dir.x,dir.z),center=up(at,1.05),last=beat===a.beats.length-1
    const slam=f==='smash'||f==='leap'||f==='wheel'&&last,spin=f==='spin'||f==='wheel'||f==='cut'&&a.chain===2,reverse=(beat+a.chain)%2?-1:1
    if(f==='cry'){for(let j=0;j<3;j++)arc(up(at,.35+j*.6),c,2.2+j*1.1,yaw,0,true,.42+.12*j);burst(up(at,1.7),c,2.2,18);return}
-   if(!['thrust','flurry','bash'].includes(f)){const o=slam?up(at,.2):center,tilt=slam?0:spin?.2*reverse:f==='cross'?.8*reverse:.42*reverse
+   if((slam||spin||a.m.ultimate)&&!reduced()){const o=slam?up(at,.2):center,tilt=slam?0:spin?.2*reverse:.42*reverse
      arc(o,c,slam?r*1.05:r,yaw,tilt,spin||slam,slam?.42:.27,reverse);if(!slam)arc(up(o,.10),0xfff6dc,r*.86,yaw,tilt*1.2,spin,.18,reverse)}
    if(slam){impacts.burst('dust',at,min(r,m.ultimate?7:4.4),true);burst(up(at,.3),0xb99a6c,r*.8,m.ultimate?40:20)}
-   for(const e of victims.slice(0,4)){
-     const hit=up(e.pos,min(e.h*.5,2.2)).addScaledVector(dir,-min(1.2,(e.r||.5)*.7)),angle=f==='thrust'||f==='flurry'?PI/2:slam?-PI/2:reverse===1?.42:PI-.42
-     sparks(hit,a.spark??c,yaw,angle,f==='thrust'||f==='flurry'?tau:1.5);burst(hit,a.spark??c,1.1,m.ultimate?16:9)
-     const light=glow(a.spark??0xfff0cf,1);light.position.copy(hit);add(light,.2,u=>{light.scale.setScalar(1.7*(1+u));light.material.opacity=.7*(1-u)})}
-   if(victims.length)fx.flash(center,a.spark??0xffe2b0,m.ultimate?3:1)
+   // Direct impacts already came from the actual damage event.
+   if(victims.length&&!reduced()){
+     const target=victims[0]
+     fx.flash(up(target.pos,(target.h||1.8)*.38),a.spark??0xffe2b0,m.ultimate?1.22:.36)
+   }
  }
  function contact(a,point,r,victims,reacted){
    if(a.plain)return strike(a,point,r,victims)

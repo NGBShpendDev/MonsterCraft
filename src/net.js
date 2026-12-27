@@ -1,6 +1,7 @@
 // Playing together. The host's client thinks for the monsters, the server
 // keeps the world, and each player decides what hits their own ape.
 import * as T from 'three'
+import {weaponTrail} from '../ape/weapon-trail.js'
 import {traversalGear} from './canopy.js'
 import {createHero} from '../ape/hero.js'
 import {load} from '../ape/scene.js'
@@ -40,7 +41,7 @@ export function createNet(G){
     G.hud.party()
     const h=await createHero(load);if(peers.get(pid)!==q)return;q.hero=h;h.root.visible=false;G.scene.add(h.root);dress(q)}
   function dress(q){const l=q.look||{},g={};for(const k of ['helmet','chest','gloves','boots','ring','amulet'])if(/^(reed|pyre|rime|bloom|eclipse)-[a-z]+$/.test(l.gear?.[k]||''))g[k]=l.gear[k];const w=weapons[l.weapon]&&weapons[l.weapon].school!=='bow'?l.weapon:'fists',b=weapons[l.bow]?.school==='bow'?l.bow:'';try{q.hero?.equip({hand:l.hand==='bow'&&b?'bow':l.hand==='magic'?'magic':'melee',weapon:w,school:weapons[w].school,bow:b,gear:g,armour:!!l.armour,vest:vests[l.vest]?l.vest:'classic'})}catch(e){console.warn('look',e.message)}}
-  function drop(pid,quiet=false){const q=peers.get(pid);if(!q)return;q.gear?.dispose();q.hero&&G.scene.remove(q.hero.root);G.pets.leave(q);peers.delete(pid);asleep.delete(pid);if(!quiet)G.hud.toast(q.name+' left');G.hud.party()}
+  function drop(pid,quiet=false){const q=peers.get(pid);if(!q)return;q.trace?.dispose();q.gear?.dispose();q.hero&&G.scene.remove(q.hero.root);G.pets.leave(q);peers.delete(pid);asleep.delete(pid);if(!quiet)G.hud.toast(q.name+' left');G.hud.party()}
   function setHost(pid){
     const was=N.auth
     N.host=pid;N.auth=pid===N.pid
@@ -60,12 +61,15 @@ export function createNet(G){
     hit(m){if(!N.auth)return;if(m.tame)return G.pets.host({...m,by:m.from});G.combat.applyHit({...m,by:m.from})},clock(m){Object.assign(G.world,{clock:m.clock,day:m.day,rainAim:m.rainAim})},
     op(m){G.world.receive(m.o)},pvp(m,q){G.hurt(m.n,'pvp',{from:q.pos,kb:4+6*(m.kb||0),elem:{fire:'fire',ice:'ice'}[m.e],by:q.name})},
     act(m,q){if(m.s==='ballista')return G.build.house.ghostBolt(m.station,m.velocity)
+      if(m.s==='clash')return G.contactFx?.remote(q,m.fx)
       if(m.s==='pet')return G.pets.ghostAct(q,m);q.actT=G.t;if(!schools.includes(m.s)||!Number.isInteger(m.i)||m.i<0||m.i>5)return;if(m.s==='magic'&&m.i<5){q.cast=1;q.spell=m.i;const o=q.hero?.tip.getWorldPosition(V())||q.pos.clone(),e=G.foes(true).find(e=>e.id===m.e),to=e?V(e.pos.x,e.pos.y+(e.h||2)*.5,e.pos.z):V(q.pos.x+sin(q.yaw)*20,q.pos.y+1.4,q.pos.z+cos(q.yaw)*20);G.combat.ghostCast(m.i,o,e,to);sound('cast',m.i);return}
       const base=baseMove(m.s,m.i,m.v),c=[0,1,2].includes(m.c)?m.c:0
       const mv={...base,...(base.combo?.[c]||{}),color:tint(m.s)}
       if(mv.form==='fan'&&m.n===5)mv.n=5
       const shot=Array.isArray(m.target)&&m.target.length===3&&m.target.every(Number.isFinite)?m.target:null
-      const y=Number.isFinite(m.y)?m.y:0,dir=V(sin(y),0,cos(y));q.act={id:poseOf(m.s,mv),school:m.s,plain:m.s!=='magic',shot,kind:ammo.includes(m.k)?m.k:'arrow',i:m.i,m:mv,ticket:{},branch:null,age:0,beat:0,dir,center:q.pos.clone(),e:{pos:q.pos.clone().addScaledVector(dir,3),h:2},travel:0,offset:0,chain:c,beats:mv.beats||[mv.contact]}},
+      const target=G.beastsys.byId.get(m.e)
+      if(q.hero&&m.s==='spear')G.arrows.ready(q.hero)
+      const y=Number.isFinite(m.y)?m.y:0,dir=V(sin(y),0,cos(y));q.act={id:poseOf(m.s,mv),school:m.s,spark:m.s==='magic'?undefined:G.combat.weaponTint(q.look?.weapon),plain:m.s!=='magic',shot,kind:ammo.includes(m.k)?m.k:'arrow',i:m.i,m:mv,ticket:{},branch:null,age:0,beat:0,dir,center:q.pos.clone(),e:target||{pos:q.pos.clone().addScaledVector(dir,3),h:2},travel:0,offset:0,chain:c,beats:mv.beats||[mv.contact]}},
     chat(m,q){G.hud.chat(m.from===N.pid?G.save.name:q?.name||'?',m.text)},ping(m,q){G.hud.ping(m.x,m.z,q?.name)},down(m,q){q.dead=true;G.hud.toast(q.name+' is down. Hold E beside them to help.')},up(m,q){q.dead=false},help(m,q){if(G.player.dead){G.revive(true);G.hud.toast(q.name+' helped you up')}},sleep(m){N.sleepy(m.from)}}
   function dispatch(m){
     const q=peers.get(m.from)
@@ -168,11 +172,13 @@ export function createNet(G){
     if(N.online){sendT-=dt;if(sendT<=0){sendT=1/15;const P=G.player,s=P.pose||{},p=G.p,w=s.wild||{},r=v=>round((v||0)*100)/100
         N.send('me',{d:[r(p.x),r(p.y),r(p.z),r(P.mount?.yaw??G.hero.root.rotation.y),round(G.stats.health/G.stats.maxHealth*100),P.dead?1:0,r(s.speed),(P.mount?P.falling:s.airborne)?1:0,r(P.mount?P.dy:s.vertical),r(P.mount?.clearance??s.clearance),r(s.dodge),s.guarded?1:0,r(w.swim),r(w.depth),P.climb?1:P.swing?2:P.glide?3:0,r(P.climb?.phase),r(s.work),s.workType||'',G.save.school,P.sit?1:0,r(s.moveX),r(s.moveZ),r(w.run),r(s.hit),P.mount?r(G.pets.saddleY(P.mount)):0,P.bow?.aim?max(.01,r(G.combat.draw)):0],motion:motionPacket(P,s)});petT-=1;if(petT<=0){petT=2;const l=G.pets.pack();if(l.length||petN){petN=l.length;N.send('pets',{l})}}}
       if(N.auth&&peers.size){monT-=dt;if(monT<=0){monT=.1;N.send('mon',{l:G.beastsys.pack()})}}if(N.auth){clockT-=dt;if(clockT<=0){clockT=3;N.send('clock',{clock:G.world.clock,day:G.world.day,rainAim:G.world.rainAim||0})}}}
-    for(const q of peers.values()){if(!q.hero||!q.d)continue;const d=q.d,old=q.pos.clone(),k=1-Math.exp(-dt*13);q.pos.lerp(q.to,k);q.vel.subVectors(q.pos,old).divideScalar(max(dt,1e-3));q.yaw+=atan2(sin(d[3]-q.yaw),cos(d[3]-q.yaw))*min(1,dt*14);const R=q.hero.root;R.position.copy(q.pos);const seat=min(8,max(0,+d[24]||0));R.position.y+=seat;R.rotation.set(0,q.act?atan2(q.act.dir.x,q.act.dir.z):q.yaw,0,'YXZ');R.visible=q.pos.distanceTo(G.camera.position)<220;if(!R.visible){q.gear?.reset();continue}
-      if(q.act){q.act.age+=dt;const c=q.act.m.contact;if((q.act.beat||0)<q.act.beats.length&&q.act.age>q.act.beats[q.act.beat||0]){const A=q.act;A.beat++;if(A.school==='bow'||A.m.shot){if(A.shot)G.combat.ghostShot(q,A.m,A.kind,A.shot,A.i)}else if(A.beat===1||A.m.ultimate)G.spellFx.impacts.burst(A.school==='magic'?'storm':'dust',q.pos.clone().addScaledVector(A.dir,1.6).setY(q.pos.y+1),A.m.ultimate?4:1.4,!!A.m.ultimate)}if(q.act.age>q.act.m.duration)q.act=null}
+    for(const q of peers.values()){if(!q.hero||!q.d)continue;const d=q.d,old=q.pos.clone(),k=1-Math.exp(-dt*13);q.pos.lerp(q.to,k);q.vel.subVectors(q.pos,old).divideScalar(max(dt,1e-3));q.yaw+=atan2(sin(d[3]-q.yaw),cos(d[3]-q.yaw))*min(1,dt*14);const R=q.hero.root;R.position.copy(q.pos);const seat=min(8,max(0,+d[24]||0));R.position.y+=seat;R.rotation.set(0,q.act?atan2(q.act.dir.x,q.act.dir.z):q.yaw,0,'YXZ');R.visible=q.pos.distanceTo(G.camera.position)<220;if(!R.visible){q.gear?.reset();q.trace?.(Infinity,null);q.act=null;continue}
+      if(q.act){q.act.age+=dt;const c=q.act.m.contact;if((q.act.beat||0)<q.act.beats.length&&q.act.age>q.act.beats[q.act.beat||0]){const A=q.act;A.beat++;if(A.school==='bow'||A.m.shot){if(A.shot)G.combat.ghostShot(q,A.m,A.kind,A.shot,A.i)}else if(A.school==='magic'&&(A.beat===1||A.m.ultimate))G.spellFx.impacts.burst('storm',q.pos.clone().addScaledVector(A.dir,1.6).setY(q.pos.y+1),A.m.ultimate?4:1.4,!!A.m.ultimate)}if(q.act.age>q.act.m.duration)q.act=null}
       q.cast=max(0,q.cast-dt*2.6);const canopy=peerGear(G,q,d,dt,R,seat)
       q.hero.update(dt,G.t,{...(seat?{ride:true,dragonFlight:G.pets.seatPeer?.(q,R)}:{}),downed:q.dead,footwork:{quick:!!d[27]},hitX:axis(d[33]),hitZ:axis(d[34]),
         wild:{run:d[22],canopy,sit:!!d[19],swim:d[12],vertical:4*axis(d[32]),idle:0,reach:0,look:0,depth:d[13],dive:0,rain:0,cameraDip:0},technique:q.act,style:q.act?.school||d[18],bow:q.look?.hand==='bow'?peerBow(q,d,dt):null,guarded:!!d[11],speed:q.act||seat?0:d[6],airborne:!!d[7]&&!seat,vertical:seat?0:d[8],clearance:seat?0:d[9],turnRate:0,cast:q.cast,dodge:d[10],work:d[16],workType:d[17]||undefined,petting:d[17]==='petting',moveX:d[20],moveZ:d[21]??1,dodgeYaw:axis(d[26])*Math.PI,hit:d[23],parry:0,spell:q.spell||0,locked:false,combo:0,greeting:0})
+      if(!q.trace&&q.act?.plain&&q.act.school!=='bow')q.trace=weaponTrail(G.overlay,q.hero,true,()=>G.save.settings?.calm)
+      q.trace?.(dt,q.act)
       q.gear?.sail.tie(q.hero.rig)
     }
   }

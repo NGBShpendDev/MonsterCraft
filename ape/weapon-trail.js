@@ -30,22 +30,41 @@ export function weaponTrail(scene,hero,low,reduced){
  ribbon.setIndex(indices)
  const trail=new T.Mesh(ribbon,new T.MeshBasicMaterial({transparent:true,depthWrite:false,
    side:T.DoubleSide,forceSinglePass:true,vertexColors:true,blending:T.AdditiveBlending}))
- trail.frustumCulled=trail.visible=false;scene.add(trail)
+ trail.name='Weapon wake';trail.frustumCulled=trail.visible=false;scene.add(trail)
  const tip=V(),grip=V(),q=V(),bands=[.63,.24,.03,-.045]
- let style,lastTint
- return (dt,a)=>{
+ let style,lastTint,owner
+ function reset(){while(rows.length)spare.push(rows.pop());trail.visible=false}
+ function draw(dt,a){
+   if(!Number.isFinite(dt)||!hero.root.visible||hero.held?.away){reset();return}
    const life=reduced()?.074:style==='sky'?.16:.132
    for(const row of rows)row.age+=dt
    while(rows.length&&rows.at(-1).age>life+.061)spare.push(rows.pop())
-   if(a&&a.m?.form!=='hurl'&&a.m?.form!=='cry'&&(a.m?.duel||a.m?.art||a.id==='staff'||a.id==='sky')&&dt>0){
-     const color=a.m?.color??tint(a.id)
+   const plain=!!a?.plain
+   const fist=plain&&hero.held?.empty
+   const active=plain&&a.school!=='bow'&&a.beats.some(b=>a.age>=b-(a.m.form==='smash'?.24:.14)&&a.age<=b+.105)
+   if(a&&(!plain||active)&&a.m?.form!=='hurl'&&a.m?.form!=='cry'&&(plain||a.m?.duel||a.m?.art||a.id==='staff'||a.id==='sky')&&dt>0){
+     const color=a.spark??a.m?.color??tint(a.id)
+     if(plain&&owner!==a){reset();owner=a}
      if(style!==a.id||lastTint!==color){
        style=a.id;lastTint=color;trail.material.color.setHex(color)
        while(rows.length)spare.push(rows.pop())
      }
      const row=spare.pop()||rows.pop()
      row.age=0
-     hero.tip.getWorldPosition(row.tip);hero.staff.getWorldPosition(row.grip)
+     if(fist){
+       const side=a.chain%2?'l':'r'
+       hero.rig.bones['middle_01_'+side].getWorldPosition(row.tip)
+       hero.rig.bones['lowerarm_'+side].getWorldPosition(row.grip)
+     }else{
+       hero.tip.getWorldPosition(row.tip);hero.staff.getWorldPosition(row.grip)
+       // Thrust sweeps run along the shaft. Give them a visible cross-section.
+       if(a.m.form==='thrust'||a.m.form==='flurry'){
+         q.set(a.dir.z,0,-a.dir.x)
+         row.grip.copy(row.tip).addScaledVector(q,-.14)
+         row.tip.addScaledVector(q,.09)
+       }
+     }
+     if(rows.length&&row.tip.distanceToSquared(rows[0].tip)>9)reset()
      rows.unshift(row)
    }
    trail.visible=rows.length>1&&rows[0].age<life
@@ -63,6 +82,8 @@ export function weaponTrail(scene,hero,low,reduced){
      }
    }
    coords.needsUpdate=true
-   trail.material.opacity=(reduced()?.37:.85)*(1-start/life)
+   trail.material.opacity=(reduced()?.23:.81)*(1-start/life)
  }
+ draw.dispose=()=>{trail.removeFromParent();ribbon.dispose();trail.material.dispose()}
+ return draw
 }

@@ -1,4 +1,5 @@
 import {Euler,MathUtils,Quaternion,Vector3} from 'three'
+import {meleeRig} from './melee.js'
 import {stanceLock,grasp} from './contacts.js'
 import {wildPose} from './wild-pose.js'
 import {concordPose} from './concord-motion.js'
@@ -123,7 +124,6 @@ function taskPose(u,type,act,petting) {
   return {reach,stroke:hit-.48*wind}
 }
 
-const relax_=r=>r>.5
 export function heroMotion(rig,root,body,staff,bow,string,flicker) {
   const pose=new Map(),angles=new Euler(),articulate=shoulderRig(rig)
   pose.local=new Map()
@@ -142,9 +142,10 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
   const wild=wildPose(root,pose,plant,rig),facing={fx:0,fz:1}
   const place=(side,target,weight,yaw)=>{facing.fx=sin(yaw);facing.fz=cos(yaw);if(weight>.002)plant(facing,{target,side,s:side==='l'?1:-1,weight})}
   const grab=grasp(rig,plant)
+  const melee=meleeRig(rig,root,body,staff,grab)
   const shoot=archer(rig,root,body,bow,string,place,grab)
   const locks={l:stanceLock(),r:stanceLock()},ankle={x:0,z:0}
-  let relax=1,loose=0,brace2=0,drawn=0
+  let relax=1,loose=0,drawn=0
   const riding=saddleMotion(),hold=saddleHands(rig,root)
   let stow=0,returnStaff=0
   let phase=0,speed=0,ride=0,air=0,turn=0,drive=0,ready=0
@@ -174,7 +175,7 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
 
   let linkWeight=0,pivotPhase=0,pivotWeight=0
   return function animate(dt,t,state,held={}) {
-    const combat=fightingPose(state,dt),act=state.work||state.concord?{...combat}:combat
+    const combat=fightingPose(state,dt),act={...combat}
     const freeHands=state.concord&&!state.work&&!state.parkour&&!state.technique&&!state.dodge&&
       !state.cast&&!state.parry&&!state.hit
     linkWeight=damp(linkWeight,freeHands?(state.ride?.48:1):0,freeHands?14:38,dt)
@@ -190,6 +191,7 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
       // Combat and trade tools must be at full scale when their sockets are sampled.
       returnStaff=stow=0
     }
+    melee.prepare(dt,state,held,act,!pk&&!rider&&!wild.stow&&!state.concord&&!state.dodge&&!state.downed)
     const busy=state.technique||state.guarded||state.locked||cast||work||pk||state.bow?.aim
     relax=damp(relax,busy?0:1,busy?22:5,dt);loose=damp(loose,held.empty||held.rest?.[0]>1?relax:0,9,dt);drawn=damp(drawn,held.hand==='bow'&&state.bow?.aim?1:0,16,dt)
     const running=min(state.wild?10.5:9,state.speed||0),flying=!!state.airborne&&!state.ride
@@ -483,7 +485,8 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
         set('lowerarm_l',-.29-.44*weight,-.31-.05*weight)
         set('hand_l',.05,-.14*weight,-.09)
       }
-      const grip=wild.grip>.16?wild.grip:cinema&&right&&!cinema.armed?.19:rider?.78+.14*rider.clamp:lerp(right?(held.empty?.42:.88):held.hand==='bow'?.86:max(.04,.23+.43*gait+.28*ride+.24*ready-.43*strike-.2*reach+.05*breath),.12+.23*(pk?.hands||0),stow)
+      const naturalGrip=wild.grip>.16?wild.grip:cinema&&right&&!cinema.armed?.19:rider?.78+.14*rider.clamp:lerp(right?(held.empty?.42:.88):held.hand==='bow'?.86:max(.04,.23+.43*gait+.28*ride+.24*ready-.43*strike-.2*reach+.05*breath),.12+.23*(pk?.hands||0),stow)
+      const grip=melee.fingers(right,naturalGrip)
       for(const digit of ['index','middle','ring','pinky','thumb']){
         for(let k=1;k<=3;k++){
           const thumb=digit==='thumb'
@@ -499,6 +502,7 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
       (1.04+.63*gait)*strike+.38*follow-.95*lift-.68*pull+.49*slam+.81*stroke+.22*guard-.27*returnArc-.42*catchWeight,
       .07+.45*sweep+.31*combo,act.roll+gesture.spiral+.16+carry+.11*swing+.18*wind-.34*strike-.65*sweep-.99*guard+.25*air+combo+.34*cushion+.24*catchWeight,'ZXY')
     if(held.rest&&relax>.001){staff.rotation.x=lerp(staff.rotation.x,held.rest[0]+.12*swing+.03*breath,relax*(1-evade));staff.rotation.z=lerp(staff.rotation.z,held.rest[1]+carry,relax*(1-evade))}
+    melee.orient()
     // Turn the line across the knuckles toward the shaft. Limit wrist
     // deviation and let the existing forearm twist joints share the rotation.
     across.set(0,0,1)
@@ -509,6 +513,7 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
     articulate(pose,.55*breath,swing,strike,swing)
     rig.apply(pose)
     wild.contacts()
+    melee.primary()
     if(pk)plant(move,pk)
     if(blend)blend()
     if(rider)hold(smoothstep(ride,.2,.91),rider.tilt)
@@ -526,9 +531,7 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
     finger.set(.026,-.026,0).applyQuaternion(staff.quaternion)
     staff.position.copy(palm).addScaledVector(finger,staff.scale.x)
     staff.visible=stow<.93
-    // The other hand joins on long hafts whenever the weapon is being used.
-    brace2=damp(brace2,held.two&&!wild.stow&&!relax_(relax)&&!evade&&!pk&&!state.dodge&&!state.ride?1:0,15,dt)
-    if(brace2>.01&&!wild.stow){body.updateMatrixWorld(true);finger.set(-.026,held.rest?.[0]===.04?.36:-.17,0);staff.localToWorld(finger);rig.bones.upperarm_l.getWorldPosition(palm);const far=palm.distanceTo(finger);place('l',finger,brace2*(1-smoothstep(far,.60,.86)),root.rotation.y)}
+    melee.secondary()
     flicker(t,held.hand==='magic'?max(cast,.9*strike,.55*guard):0,state.spell)
     // Report the actual limb for terrain marks and sounds. At full sprint
     // the leading knuckle touches before the rear foot.

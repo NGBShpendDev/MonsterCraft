@@ -200,6 +200,23 @@ export function animateBeast(m,dt,normal,focus,mood=-1){
       }
     }
   }
+  // Add a short damped impulse on top of this frame's mixer and gait.
+  // Rotate in the victim's frame. AI, hit boxes and saddle anchors are untouched.
+  const kick=m.recoil
+  if(kick){
+    kick.age+=dt
+    if(kick.age>.5||m.mounted||m.dead)m.recoil=null
+    else{
+      const u=kick.age,hit=kick.power*sin(22*u)*Math.exp(-8*u)
+      const fore=(kick.dx*sine+kick.dz*c)*hit,side=(kick.dx*c-kick.dz*sine)*hit
+      b.rotation.x+=fore*.31;b.rotation.z-=side*.35
+      b.position.y-=abs(hit)*min(.17,.13*m.h)
+      const neck=m.bones.neck0?'neck0':m.bones.Neck?'Neck':m.bones.Head?'Head':'head'
+      joint(m,neck,.4*fore,.46*side,-.25*side)
+      joint(m,m.bones.body?'body':'Spine',.21*fore,-.17*side,-.16*side)
+      if(kick.broken)joint(m,'jaw',.46*abs(hit))
+    }
+  }
   if(m.bones.tail0&&!m.dead){
     const wave=m.kind==='gator'?.19:.085
     for(let i=0;i<7&&m.bones['tail'+i];i++){

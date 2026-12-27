@@ -23,6 +23,7 @@ Characters save in each player's own browser. Menu, Settings has graphics qualit
 - Press **J** to make your first weapon. Your ape starts with bare hands and enough timber and fibre to make a wooden bow and eight arrows.
 - Click to strike. With a bow, hold to draw and release to shoot. Right click guards in melee and aims a bow. Press **X** with a bow to change arrows.
 - Press **G** to cycle through melee, bow and magic. Use **1–4** for moves, **Z** for a charged finisher and **Q** to dodge.
+- Watch the weapon and the target for the moment of contact. A thrown spear returns to your hand, arrows can lodge in moving creatures, and teammates see your hits and guards.
 - Press **I** to equip weapons and toggle visible armour. Open **K** to train your skills or change your finisher. Press **H** for all controls.
 
 ## Pack and HUD
