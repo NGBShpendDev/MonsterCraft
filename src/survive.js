@@ -304,7 +304,9 @@ export function createSurvival(G){
           if(scan<=0||I.hit('use')){
             scan=.1;prompt=P.busy()&&!P.work||G.combat.action||P.falling?null:look()
           }
-          if(I.hit('use')&&prompt){
+          // Re-check the interaction after movement. A nearby NPC, bed or
+          // chest may have become the closest prompt on the way to a log.
+          if(I.hit('use')&&prompt&&(!G.autoplay?.saved||['gather','tree','carve'].includes(prompt.repeat))){
             if(prompt.hold)begin(prompt)
             else{const q=prompt;prompt=null;q.run()}
           }
