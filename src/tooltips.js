@@ -22,9 +22,11 @@ function equipment(G,g){
       }
     }
   }
-  const set=sets[g.set]
+  const set=sets[g.set],pieces=counts[g.set],first=2-discount,full=4-discount
+  const footer=pieces>=full?'Set active · '+set.two+' · '+set.four:
+    pieces>=first?`Next bonus · ${pieces}/${full} · ${set.four}`:`Next bonus · ${pieces}/${first} · ${set.two}`
   return {name:g.name,color:set.color,kind:set.name+' · Armour',details,
-    desc:worn?'Currently equipped':old?'Compared with '+old.name:'Empty slot',footer:`${counts[g.set]} pieces · ${set.two} at ${2-discount}${counts[g.set]>=4-discount?' · '+set.four:''}`}
+    desc:worn?'Currently equipped':old?'Compared with '+old.name:'Empty slot',footer}
 }
 function itemData(G,id,anchor){
   const s=G.save,it=items[id],cost=anchor.closest('.cost')
@@ -37,7 +39,7 @@ function itemData(G,id,anchor){
     if(it.buff)details+=value('Duration',Math.round(it.buff[1]*(1+.4*G.growth.rank('feast')))+' s')
     details+=value('In pack',count)
     if(required)details+=value('For this recipe',count>=required?'Enough':'Need '+(required-count)+' more',count>=required?'positive':'negative')
-    if(amount&&it.value)details+=value('Sell each',amount+' coins')
+    if(amount&&it.value)details+=value('Sell each',amount+(amount===1?' coin':' coins'))
     const footer=[key?'Quick slot · '+key:'',potionIssue(G,it),s.favourites?.includes(id)?'★ Favourite':''].filter(Boolean).join(' · ')
     return {name:it.name,kind:kinds[it.kind]||'Item',desc:it.desc,details,footer}
   }
@@ -85,8 +87,17 @@ export function createTooltips(G,{root,menu,pic,esc,glyph},calm){
     a.setAttribute('aria-describedby',tip.id)
     tip.hidden=false
     const r=a.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight,gap=14
-    const room=innerWidth-r.right>=w+gap+8,side=room||r.left>=w+gap+8
-    const x=side?room?r.right+gap:r.left-gap-w:r.left+(r.width-w)/2
+    // The inspector owns Equip and Use. Keep its controls visible while comparing.
+    const inspector=a.closest('.supplies')?.nextElementSibling?.getBoundingClientRect()
+    const limit=inspector&&inspector.left>=r.right?inspector.left:innerWidth
+    const inList=a.closest('.fitting-list')&&r.width>=w&&Math.max(r.top,innerHeight-r.bottom)>=h+gap+8
+    const right=limit-r.right>=w+gap+8,side=!inList&&(right||r.left>=w+gap+8)
+    let x=side?right?r.right+gap:r.left-gap-w:r.left+(r.width-w)/2
+    if(a.closest('.row')&&right){
+      const info=a.closest('.row').querySelector('.grow')?.getBoundingClientRect()
+      if(info&&info.width>=w+380)x=Math.max(x,Math.min(info.right-w-gap,info.left+395))
+    }
+    if(inspector)x=Math.min(x,limit-w-8)
     const y=side?r.top+(r.height-h)/2:r.top>h+gap?r.top-gap-h:r.bottom+gap
     tip.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px'
     tip.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px'
