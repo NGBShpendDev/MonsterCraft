@@ -1,5 +1,6 @@
 // Room codes are the invite. Character progress stays in the current browser.
 import {emptyStart} from './expedition.js'
+import {rescueWatch} from './rescue-watch.js'
 import {selection} from './selection.js'
 const paths={
   group:'M14 20H2v-1a6 6 0 0 1 12 0v1ZM8 4a3 3 0 1 0 .01 0ZM14 4a3 3 0 1 1 0 6m2 3a6 6 0 0 1 6 6v1h-4',
@@ -20,6 +21,7 @@ const readCode=text=>{
 export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
   const title=root.querySelector('#title'),hud=root.querySelector('#hud')
   const party=root.querySelector('#party'),ui=G.ui
+  const rescue=rescueWatch(G,hud)
   G.input.menuOpen=()=>!G.playing||ui.modal||G.net.reconnecting
   const reconnect=document.createElement('dialog')
   reconnect.id='reconnect'
@@ -245,7 +247,13 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
     return '<div class="link-readout" data-link="'+q.id+'" data-bars="'+s.bars+'"><i aria-hidden="true"><i></i><i></i><i></i></i><span>'+s.text+'</span>'+
       '<button type="button" data-locate="'+q.id+'" '+(s.find?'':'hidden')+'>Find</button></div>'
   }
+  function latency(){
+    const s=G.net.link.status()
+    return s.ms==null?s.label:s.label+' · '+s.ms+' ms'
+  }
   function updateLinks(){
+    const delay=root.querySelector('[data-world-delay]')
+    if(delay)delay.textContent=latency()
     for(const row of root.querySelectorAll('.link-readout')){
       const q=G.net.peers.get(+row.dataset.link)
       if(!q)continue
@@ -255,6 +263,7 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
     }
   }
   function placeTags(project){
+    rescue.tick()
     if(ui.page==='settings'&&performance.now()>=nextUpdate){
       nextUpdate=performance.now()+500;updateLinks()
     }
@@ -273,19 +282,19 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
   function invite(){
     const roster=[{id:G.net.pid,name:G.save.name},...friends()]
     return `<section class="room-pane">
-      <div class="room-label">Invite friends <span>${occupancy()} players</span></div>
+      <div class="room-label">Party · ${occupancy()} <span title="Round-trip time to the world" data-world-delay>${latency()}</span></div>
       <div class="code-row"><strong class="code">${esc(G.net.code)}</strong>
         <button data-copy="code">${icon('copy')} Copy code</button>
       </div>
+      <ul class="crew-list">${roster.map(q=>`<li>${glyph('folk')}<b>${displayName(q)}</b>${q.id===G.net.pid?'<small>You</small>':''}${role(q.id)}${linkRow(q)}</li>`).join('')}</ul>
+      ${roster.length>1?'<p class="link-caption">Movement updates per second · up to 15</p>':''}
+      <div class="room-label">Invite friends</div>
       ${canLink()?`<div class="share-row"><input aria-label="Invite link" value="${esc(link())}" readonly>
         <button class="big" data-copy="link">${icon('link')} Copy link</button></div>`
       :'<p>Share the Wi-Fi address from your server window and this code.</p>'}
       ${navigator.share&&canLink()?'<button data-copy="share">'+icon('invite')+' Share invite</button>':''}
       <p class="share-note" role="status">Anyone with this code can revisit your world.</p>
-      <div class="room-label">Party</div>
-      <ul>${roster.map(q=>`<li>${glyph('folk')}<b>${displayName(q)}</b>${q.id===G.net.pid?'<small>You</small>':''}${role(q.id)}${linkRow(q)}</li>`).join('')}</ul>
       ${G.net.roomOwner?`<label class="pvp"><input type="checkbox" data-set="pvp" ${G.world?.pvp?'checked':''}> Allow players to fight each other</label>`:`<p>${G.world?.pvp?'Players can fight each other.':'Friendly fire is off.'}</p>`}
-      ${roster.length>1?'<p class="link-caption">Movement updates per second · up to 15</p>':''}
       <p class="party-help">${G.input.touch?'Tap Chat or Ping · Hold Use to revive':'<kbd>Enter</kbd> Chat &nbsp; <kbd>N</kbd> Ping &nbsp; <kbd>E</kbd> Revive'}</p>
       <div class="room-actions"><button class="big" data-do="close">Resume</button>
         <button data-do="quit">Save and leave</button></div>
@@ -293,6 +302,7 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
     </section>`
   }
   root.addEventListener('click',async e=>{
+    if(e.target.closest('[data-call-help]'))return rescue.call()
     const locate=e.target.closest('[data-locate]')
     if(locate&&ui.page==='settings'){
       const q=G.net.peers.get(+locate.dataset.locate)
@@ -325,5 +335,5 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
       note.textContent=G.input.touch?'Touch and hold the selection to copy.':'Press Ctrl+C or ⌘C to copy the selected text.'
     }
   })
-  return {updateParty,invite,placeTags}
+  return {updateParty,invite,placeTags,rescue}
 }

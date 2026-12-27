@@ -251,6 +251,7 @@ export function createPlayer(G){
       hitZ:hitDirection.x*sin(a)+hitDirection.z*cos(a),footwork:steps,slide:steps.weight,aimWeight:P.sight,technique:tech,guarded:P.guarding,style:G.save.school,bow:P.bow,speed:tech&&!tech.freedom?0:min(speed,moved/max(dt,1e-3)+.01),airborne:P.falling&&!swim.active,vertical:P.dy,clearance:p.y-ground,turnRate:turn/max(dt,1e-3),
       cast:P.cast,dodge:P.dodge,work:P.work?P.work.phase:0,workType:P.work?.type,petting:P.work?.type==='petting',floor:travel.surface,parkour,moveX:(dx*cos(a)-dz*sin(a))/max(.001,moved),moveZ:(dx*sin(a)+dz*cos(a))/max(.001,moved),dodgeYaw:atan2(dash.x,dash.z)-a,hit:P.hurt/.46,parry:P.parry,spell:P.lastSpell,spellBranch:P.spellBranch,locked:!!locked||sight||P.guarding,greeting:P.wave||0,combo:G.combat?.combo||0}
     if(P.work?.assist&&P.work.type==='foraging')Object.assign(s,{activity:'aid',gesture:s.work*2})
+    else if(P.riseUntil>t&&speed<1&&!s.work&&!s.guarded&&!s.hit)Object.assign(s,{activity:'rise',gesture:1-(P.riseUntil-t)/.72})
     else if(G.party?.signal>0&&!s.work&&!s.guarded&&!s.locked&&!P.bow?.aim&&speed<3){
       Object.assign(s,{activity:'signal',gesture:1-G.party.signal/.72})
     }

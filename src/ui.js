@@ -63,7 +63,7 @@ export function createUI(G){
     school(){bar()},gear(){who()},quiver(){readouts.quickbar()},purse(){readouts.quickbar()},build(){buildbar()},party(){party()},
     got(id,n){watch.loot(id,n)},
     hurt(n,from){const v=$('#vig');v.classList.remove('hit');void v.offsetWidth;v.classList.add('hit')},
-    dead(by){if(U.modal)U.close();I().free();$('#dead').hidden=false;$('#dead').innerHTML=`<div><h1>You fell</h1><p>${by?'Brought down by '+esc(by)+'.':''} ${G.net.others()?'An ally can revive you for free. ':''}Returning home drops ${floor(G.save.coins*.1)} coins. Return to this spot to recover them before your next loss.</p><button class="big" data-do="respawn">Return home</button></div>`},alive(){$('#dead').hidden=true},
+    dead(by){if(U.modal)U.close();I().free();$('#dead').hidden=false;$('#dead').innerHTML=`<div><h1>You fell</h1><p>${by?'Brought down by '+esc(by)+'.':''} Returning home drops ${floor(G.save.coins*.1)} coins. Return to this spot to recover them before your next loss.</p>${G.net.online?lobby.rescue.modal():''}<button class="big" data-do="respawn">Return home</button></div>`},alive(){$('#dead').hidden=true},
     place(a,b){H.banner(a,b)},slain(s){H.banner(s.name,'Slain. Carve what you can.');sound('promotion')},
     ending(){U.open('ending')},fade(f){const e=$('#fade');e.classList.add('on');setTimeout(()=>{f();setTimeout(()=>e.classList.remove('on'),250)},650)},
     chat(n,t){const l=$('#chat .log');const e=el(`<p><b>${esc(n)}</b> ${esc(t)}</p>`);l.append(e);e.addEventListener('animationend',()=>e.remove());if(l.children.length>6)l.firstChild.remove()},
