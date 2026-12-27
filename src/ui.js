@@ -183,6 +183,14 @@ export function createUI(G){
       <h4>Graphics and camera</h4>${G.net.code?'':'<button data-do="page" data-v="photo">Photo mode · Shift + P</button>'}<label>Graphics <select data-set="quality">${['Low','Medium','High','Ultra'].map((n,i)=>`<option value="${i}" ${(+s.quality||0)===i&&s.quality!=null||s.quality==null&&i===defaultQuality?'selected':''}>${n}</option>`).join('')}</select></label>
       <label>Adjust resolution for smoother play <input type="checkbox" data-set="pace" ${on('pace')?'checked':''}></label>
       <label>Look speed <input type="range" min="0.3" max="2.5" step="0.1" value="${s.look||1}" data-set="look"></label><label>Invert look <input type="checkbox" data-set="invert" ${on('invert',false)?'checked':''}></label>
+      <h4>Movement and combat</h4>
+      <label>Show landing guide <input type="checkbox" data-set="landingGuide" ${on('landingGuide')?'checked':''}></label>
+      <div class="air-guide">
+        <p><b>Spring jump</b> Hold Jump as a dodge ends. The leap costs 8 stamina. Tap for a short hop.</p>
+        <p><b>Soft landing</b> ${I().touch?'Tap Dodge':'Press Q'} when the ring turns green. A timed roll breaks your fall.</p>
+        <p><b>Plunge</b> ${I().touch?'Tap Low':'Tap C'} in midair. The gold circle shows the reach of a hard landing.</p>
+        <p><b>Change target</b> ${I().touch?'Swipe Lock left or right.':'Press [ or ] while locked on.'}</p>
+      </div>
       ${I().touch?touchOptions(on):''}<h4>DualSense</h4><button data-do="page" data-v="actions">Controller actions and guide</button>
       <label>Stick sensitivity <input type="range" data-set="padSpeed" min="0.4" max="2" step=".1" value="${+s.padSpeed||1}"></label>
       <label>Stick dead zone <input type="range" data-set="padDead" min=".07" max=".35" step=".01" value="${+s.padDead||.16}"></label>
@@ -328,7 +336,7 @@ export function createUI(G){
       draw()}})
   root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='mbnum'){e.preventDefault();D.mbgo();draw();menu.querySelector('#mbnum')?.select()}})
   root.addEventListener('change',e=>{if(e.target.id==='mbname'){sel.mbname=e.target.value;return}if(e.target.id==='mbnum')return;if('armour' in e.target.dataset){G.showArmour(e.target.checked);return}if('mbonly' in e.target.dataset){G.world.op({k:'folkonly',on:e.target.checked});return}if(e.target.dataset.pet){const q=G.pets.find(e.target.dataset.pet);if(q){G.pets.rename(q,e.target.value);draw()}return}
-    const k=e.target.dataset.set;if(!k)return;const v=e.target.type==='checkbox'?e.target.checked:+e.target.value;if(k==='audio'){if(audioEnabled()!==v)toggleAudio();return}if(k==='pvp'){if(G.net.roomOwner)G.world.op({k:'pvp',on:v});return}G.save.settings[k]=v;readouts.apply();if(!['meterValues','guidance','contrast','compact','watchMode','watchZoom','watchNorth','radar'].includes(k))G.settings();G.persist()})
+    const k=e.target.dataset.set;if(!k)return;const v=e.target.type==='checkbox'?e.target.checked:+e.target.value;if(k==='audio'){if(audioEnabled()!==v)toggleAudio();return}if(k==='pvp'){if(G.net.roomOwner)G.world.op({k:'pvp',on:v});return}G.save.settings[k]=v;readouts.apply();if(!['landingGuide','meterValues','guidance','contrast','compact','watchMode','watchZoom','watchNorth','radar'].includes(k))G.settings();G.persist()})
   let drag=null;root.addEventListener('pointerdown',e=>{if(e.target.dataset?.live){drag=e.clientX;e.target.setPointerCapture(e.pointerId)}});root.addEventListener('pointermove',e=>{if(drag!=null){pages.art.turn((e.clientX-drag)*.011);drag=e.clientX}});root.addEventListener('pointerup',()=>drag=null);root.addEventListener('pointercancel',()=>drag=null)
   U.ready=()=>{watch.reset();readouts.apply();who();bar();party();$('#title').hidden=true;hud.hidden=false;U.modal=false}
   // ---- chat box

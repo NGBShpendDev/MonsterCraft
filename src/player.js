@@ -1,6 +1,8 @@
 // The ape: OpenApe's traversal, stride and chase camera, plus trunk climbing,
 // liana swings and a leaf glider.
 import * as T from 'three'
+import {landingGuide} from './landing.js'
+import {carryStrike,recoveryJump,safeRoll,touchDown,rollWindow} from './air-play.js'
 import {dodgePath} from './combat-links.js'
 import {steerFlight} from './flight.js'
 import {createTraversal,cameraBlocked} from '../ape/parkour.js'
@@ -24,10 +26,14 @@ export function createPlayer(G){
   let cool=0,air=0,run=0,shoulder=1,lockW=0,tall=0
   const look=V(),goal=V(),q=V(),kick=V()
   const gear=traversalGear(G.scene),effects=movementEffects(G)
-  const hitDirection=V()
+  const landing=landingGuide(G,solids),hitDirection=V()
   const path=dodgePath(),rollVelocity=V()
-  let dodgeRequest=-1
-  P.reset=(x,z,yaw=0,y)=>{G.rooms?.leave();p.set(x,y??max(height(x,z),0),z);vel.set(0,0,0);P.yaw=yaw
+  let dodgeRequest=-1,diveQueued=false,dropReady=false
+  const recovery=recoveryJump()
+  I.cancelAir=()=>{
+    recovery.reset();diveQueued=dropReady=P.rollCue=P.plunging=false
+  }
+  P.reset=(x,z,yaw=0,y)=>{I.cancelAir();landing.hide();G.rooms?.leave();p.set(x,y??max(height(x,z),0),z);vel.set(0,0,0);P.yaw=yaw
     aim.set(sin(yaw),0,-cos(yaw));hero.root.rotation.y=PI-yaw
     P.climb=P.swing=null;P.work=null;P.dodge=0;P.dodgeAt=-1;dodgeRequest=-1;
     P.transfer=null;gear.reset();effects.reset();P.glide=false;hitDirection.setScalar(0);air=run=cool=0
@@ -111,7 +117,9 @@ export function createPlayer(G){
     if(was!==swim.active){steps.reset();travel.cancelInput();sound('splash');G.water.ripple(p.x,p.z,1.6)}
     const wet=bed<-.05&&p.y<.05&&!travel.supported,deep=wet&&!swim.active&&!(ride&&ride.t.swim)
     // ---- what the ape wants to do
-    let jump=live&&I.hit('jump'),fromX=p.x,fromZ=p.z,parkour=null,airstep=false,impact=0
+    const agile=live&&!ride&&!P.climb&&!P.swing&&!swim.active&&!travel.active&&!P.work&&!P.hurt&&!G.build?.active&&!G.assault?.tool
+    const take=recovery.poll(t,live&&I.hit('jump'),I.up('jump'),agile&&!P.falling&&!I.hit('dodge'),P.dodge,tech)
+    let jump=take.jump,fromX=p.x,fromZ=p.z,parkour=null,airstep=false,impact=0
     const sprintKey=live&&!ride?.resting&&I.down('sprint'),sprint=!tech&&!G.combat?.drawing&&dir.lengthSq()>0&&!P.guarding&&steps.sprint(sprintKey,st.stamina)&&!P.work
     // A short input buffer makes a second roll possible at the end of recovery.
     if(!live||ride||P.swim.active)dodgeRequest=-1
@@ -144,12 +152,20 @@ export function createPlayer(G){
     const climbKey=flying&&live&&!dive&&I.down('jump')&&!P.winded
     if(climbKey&&alt<46)stam(dt*7)
     if(flying)far('fly',dt*max(1,P.speed),60)
-    const canGlide=!roll&&!travel.active&&!ride&&st.glide!==false&&P.falling&&(I.down('jump')||I.down('vine'))&&P.dy<-.5&&air>.5&&!P.climb&&!P.swing&&!tech&&st.stamina>1&&live&&p.y-floor(p.x,p.z)>1.4
+    if(!agile||!P.falling||tech||roll||jump||I.hit('vine')||travel.coast)diveQueued=dropReady=false
+    else if(I.hit('low')&&!diveQueued){diveQueued=true;dropReady=true}
+    const canGlide=!diveQueued&&!roll&&!travel.active&&!ride&&st.glide!==false&&P.falling&&(I.down('jump')||I.down('vine'))&&P.dy<-.5&&air>.5&&!P.climb&&!P.swing&&!tech&&st.stamina>1&&live&&p.y-floor(p.x,p.z)>1.4
     if(canGlide&&!P.glide)sound('take');P.glide=canGlide;if(P.glide&&!ride){stam(dt*4.5*(st.grip||1));far('glide',dt*7,16)}
     run=damp(run,sprint&&hypot(vel.x,vel.z)>6.6&&!P.falling&&!wet&&!locked&&!P.guarding&&P.dodge<=0?1:0,sprint?1.5:9,dt)
     const rate=(ride?f_.ride*(deep?.5:1)*(ride.q?.pace==='trail'&&!sprint ? .62 : 1):(swim.active?4.2*(st.swim||1)*(G.river?.owned.fins?1.25:1):deep?3.1:5.4+1.5*run)*(st.speed||1)*(1+(G.aura?.speed||0)))*(P.guarding?.42:G.combat?.drawing?.55:1)*(P.slow>t?.62:1)
     const free=!ride&&!swim.active&&!P.climb&&!P.swing&&!tech&&P.dodge<=0&&!P.work&&!travel.active
-    const plunge=free&&P.falling&&P.dy<=0&&live&&I.down('low')&&!travel.coast
+    const plunge=free&&P.falling&&P.dy<=0&&live&&(I.down('low')||diveQueued)&&!travel.coast
+    P.plunging=!!plunge
+    if(plunge&&dropReady){
+      // Commit at the apex. Never slow an existing fall or add a second jump.
+      dropReady=false
+      if(P.dy>-4)P.launch(-4)
+    }
     P.sight=damp(P.sight,live&&!ride&&(I.down('aim')||G.combat?.drawing)&&G.combat?.ranged&&!P.busy()?I.down('aim')?1:.55:0,12,dt);const sight=P.sight>.3
     if(live&&I.hit('low')&&free&&!P.falling&&steps.glide(hypot(vel.x,vel.z))){sound('roll');stam(6)}
     const terrain=steps.approach(dt,p,vel,dir,travel.surface,{active:free,wet,air:P.falling,plunge,care:sight&&!sprint&&!steps.sliding})
@@ -166,7 +182,11 @@ export function createPlayer(G){
       if(ride.hover)stam(dt*3.5)
     }
     else if(!P.climb&&!P.swing&&!travel.coast&&!sliding&&steps.spring!==1){const pace=(low?min(2.48,rate):rate*(sprint?1.55:1))*terrain*throttle;steer(vel,dir.x,dir.z,P.glide?max(pace,7.5*throttle):P.work?0:pace,P.falling,dt)}
-    if(tech){vel.copy(tech.dir).multiplyScalar(tech.stride||0);if(tech.freedom)vel.addScaledVector(dir,rate*tech.freedom)
+    const spring=take.spring&&free&&st.stamina>=8&&!wet&&!P.falling&&!P.guarding
+    if(spring){
+      vel.copy(dir.lengthSq()?dir:dash).multiplyScalar(8.8)
+    }
+    if(tech&&!(P.falling&&carryStrike(tech,vel,dt))){vel.copy(tech.dir).multiplyScalar(tech.stride||0);if(tech.freedom)vel.addScaledVector(dir,rate*tech.freedom)
       const rem=tech.m.contact-tech.age;if(P.falling&&tech.m.form==='leap'&&rem<.23)travel.launch(min(-1,(travel.surface(p.x,p.z)-p.y)/max(dt,rem+dt)))}
     kick.multiplyScalar(exp(-dt*7));
     if(sprint&&!P.falling)far(ride?'ride':'sprint',hypot(vel.x,vel.z)*dt,ride?90:60);if(sprint)stam(ride?(f_.tireless?0:dt*4):dt*(9+3*run)*(st.tail||1));else{st.rest=max(0,(st.rest||0)-dt);if(!st.rest)st.stamina=min(st.maxStamina,st.stamina+dt*(P.guarding?9:23)*(st.stamRegen||1)*(st.hunger>8?1:.55))}
@@ -174,18 +194,28 @@ export function createPlayer(G){
     if(P.climb){climb(dt,dir);ground=p.y}
     else if(P.swing){swing(dt,dir);ground=floor(p.x,p.z)}
     else{
-      const inp={flightSpeed,x:dir.x,z:dir.z,plunge,glide:P.glide,rank:3,leap:(run>.65||ride&&sprint)&&st.stamina>=8,windstep:!ride&&!P.glide&&st.stamina>=12,jump:jump&&!tech&&!swim.active&&!P.work,cut:!flying&&I.up('jump'),drop:live&&I.down('low'),sprint,
+      const inp={flightSpeed,x:dir.x,z:dir.z,plunge,glide:P.glide,rank:3,leap:(spring||run>.65||ride&&sprint)&&st.stamina>=8,windstep:!ride&&!P.glide&&st.stamina>=12,jump:jump&&!tech&&!swim.active&&!P.work&&!roll,cut:!flying&&take.release,drop:live&&I.down('low'),sprint,
         enabled:!ride&&!swim.active&&!tech&&P.dodge<=0&&!P.work&&!P.guarding&&live,dash:roll?path.velocity(rollVelocity,dash,dir,p,locked,steps.quick,P.dodge,roll,dt):null}
       if(kick.lengthSq()>.05){p.x+=kick.x*dt;p.z+=kick.z*dt}
       const r=travel.advance(dt,p,vel,solids,inp)
       impact=r.impact
-      if(r.leapt)stam(8)
+      if(r.leapt){stam(8);if(spring)steps.spring=1}
       if(r.stepped){stam(12);steps.bound=1;airstep=true;sound('roll')}
-      if(r.impact>8&&!flying){sound('step');P.shake=max(P.shake,min(.5,(r.impact-8)*.04))
+      if(r.impact){diveQueued=dropReady=P.plunging=false}
+      const rolled=agile&&P.dodge>0&&!wet&&safeRoll(t,P.dodgeAt,r.impact)
+      if(rolled){
+        // The dodge has already paid and started its invulnerability.
+        // Keep the original recovery clock, even on very long drops.
+        P.shake*=.4;G.hud.number(V(p.x,p.y+1.85,p.z),'Soft landing','good')
+        G.fx.emit(p,0x85ffe3,.65,7);sound('step')
+      }
+      if(r.impact>8&&!flying&&!rolled){sound('step');P.shake=max(P.shake,min(.5,(r.impact-8)*.04))
         if(plunge&&r.impact>11){sound('impact');G.combat?.slam?.(r.impact)}
         else if(r.impact>17&&!wet){if(sprintKey){steps.quick=false;P.dodge=.7;dash.copy(dir.lengthSq()?dir:aim)}else G.hurt?.((r.impact-17)*5,'fall')}}
       const old=parkourKind;parkour=r.pose;ground=r.ground;P.falling=r.airborne;P.dy=r.dy;parkourKind=parkour?.kind;if(parkour&&old!==parkour.kind&&parkour.kind!=='climb'){sound('step');stam(4)}
     }
+    P.rollCue=!!(agile&&P.falling&&!P.plunging&&!tech&&!roll&&!P.glide&&P.dy<0&&
+      !P.swing&&!P.climb&&!travel.active&&st.stamina>=16&&touchDown(p.y-ground,P.dy)<=rollWindow)
     const R=half*.985;p.x=clamp(p.x,-R,R);p.z=clamp(p.z,-R,R)
     // ---- facing, pose and footsteps
     const dx=p.x-fromX,dz=p.z-fromZ,moved=hypot(dx,dz),f=hero.root,speed=hypot(vel.x,vel.z);P.speed=moved/max(dt,1e-3)
@@ -217,7 +247,7 @@ export function createPlayer(G){
     wild.vertical=swim.vertical;wild.salvage=G.river?.reach||0
     P.idle=speed<.2&&!tech&&!P.work&&!P.falling&&!locked?P.idle+dt:0
     wild.canopy=canopy;wild.run=low||sprint&&free&&!wet&&!locked&&!sight&&!P.guarding&&!P.falling&&!sliding&&speed>5.6?1:0;wild.swim=swim.blend;wild.depth=swim.depth;wild.dive=max(0,-swim.vertical)*.2;wild.idle=P.idle;wild.sit=P.sit;wild.rain=G.rain||0;wild.look=sin(t*.6)*.4;wild.reach=damp(wild.reach,P.reach?1:0,9,dt)
-    const s=P.pose={wild,downed:P.dead,hitX:hitDirection.x*cos(a)-hitDirection.z*sin(a),
+    const s=P.pose={wild,plunging:P.plunging,downed:P.dead,hitX:hitDirection.x*cos(a)-hitDirection.z*sin(a),
       hitZ:hitDirection.x*sin(a)+hitDirection.z*cos(a),footwork:steps,slide:steps.weight,aimWeight:P.sight,technique:tech,guarded:P.guarding,style:G.save.school,bow:P.bow,speed:tech&&!tech.freedom?0:min(speed,moved/max(dt,1e-3)+.01),airborne:P.falling&&!swim.active,vertical:P.dy,clearance:p.y-ground,turnRate:turn/max(dt,1e-3),
       cast:P.cast,dodge:P.dodge,work:P.work?P.work.phase:0,workType:P.work?.type,petting:P.work?.type==='petting',floor:travel.surface,parkour,moveX:(dx*cos(a)-dz*sin(a))/max(.001,moved),moveZ:(dx*sin(a)+dz*cos(a))/max(.001,moved),dodgeYaw:atan2(dash.x,dash.z)-a,hit:P.hurt/.46,parry:P.parry,spell:P.lastSpell,spellBranch:P.spellBranch,locked:!!locked||sight||P.guarding,greeting:P.wave||0,combo:G.combat?.combo||0}
     if(P.work?.assist&&P.work.type==='foraging')Object.assign(s,{activity:'aid',gesture:s.work*2})
@@ -230,6 +260,7 @@ export function createPlayer(G){
     if(contact&&!ride){G.step?.(wet);if(!swim.active&&impact<=8)sound(wet?'splash':'step')}
     gear.sail.tie(hero.rig)
     effects.tick(dt,s,gear.sail,impact,airstep,wet)
+    landing.tick(dt,s)
     camera_(dt,t,{dx,dz,sprint,sight,locked,ground,tech,e})
   }
   let companyView=0,parkourKind,mountW=0,mountH=2,soar=0,flightView=0,span=0

@@ -5,6 +5,7 @@ import {createSpellFx} from '../ape/spellfx.js'
 import {createStyleFx} from '../ape/stylefx.js'
 import {createSchools,schools,styles,tint,melee,poseOf} from '../ape/styles.js'
 import {linkMove,extraBeat,accent,rewardAccent,followBeats} from './combat-links.js'
+import {shiftFocus,slamRadius} from './air-play.js'
 import {createGuard,riposte,counterName,quickTime} from './guard.js'
 import {guardEffects} from './guard-fx.js'
 import {combatCues} from './combat-cues.js'
@@ -507,12 +508,15 @@ export async function createCombat(G){
       shot.finish();missiles.splice(j,1)
     }
   }
-  C.slam=v=>{const r=2.4+v*.08;spellFx.impacts.burst('dust',V(p.x,p.y+.3,p.z),r,true);G.fx.seal(V(p.x,p.y+.1,p.z),0xffe0a0,r*1.4);P.shake=.4;for(const e of foes())if(alive(e)&&gap(e.pos,p)<r+(e.r||.5))C.damage(e,14+v*2,{school:'brawn',weight:.8,stun:.8,name:'Plunge',heavy:1})}
+  C.slam=v=>{v=min(v,24);const r=slamRadius(v);spellFx.impacts.burst('dust',V(p.x,p.y+.3,p.z),r,true);G.fx.seal(V(p.x,p.y+.1,p.z),0xffe0a0,r*1.4);P.shake=.4;for(const e of foes())if(alive(e)&&gap(e.pos,p)<r+(e.r||.5)&&abs(e.pos.y-p.y)<max(2.6,e.h||0)&&!covered(e))C.damage(e,14+v*2,{school:'brawn',weight:.8,stun:.8,name:'Plunge',heavy:1})}
   C.input=(I)=>{
     const id=save.school,bow=id==='bow'
     if(I.hit('dodge'))return
     if(I.hit('school'))return C.next()
     if(I.hit('lock'))C.toggleLock()
+    else if(C.lock&&(I.hit('lockLeft')||I.hit('lockRight'))){
+      C.lock=shiftFocus(C.touchCandidates(),C.lock,p,I.hit('lockLeft')?-1:1)
+    }
     if(bow&&I.hit('guard'))C.nextArrow()
     if(bow)defense.lower()
     else{

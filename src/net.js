@@ -1,6 +1,7 @@
 // Playing together. The host's client thinks for the monsters, the server
 // keeps the world, and each player decides what hits their own ape.
 import * as T from 'three'
+import {peerMotion} from './peer-motion.js'
 import {remotePoint} from './ranged.js'
 import {linkMove,followBeats} from './combat-links.js'
 import {weaponTrail} from '../ape/weapon-trail.js'
@@ -56,7 +57,14 @@ export function createNet(G){
   const on={
     peer(m){add(m)},left(m){setHost(m.host,m.owner);drop(m.pid)},
     look(m,q){q.look=m.look;dress(q);G.hud.party()},
-    me(m,q){const d=m.d;q.to.set(d[0],d[1],d[2]);if(q.pos.y<-90||q.pos.distanceTo(q.to)>14)q.pos.copy(q.to);q.d=Array.isArray(m.motion)&&m.motion.length===10&&m.motion.every(Number.isFinite)?d.slice(0,26).concat(m.motion):d.slice(0,26)
+    me(m,q){const d=m.d
+      if(!Array.isArray(d)||d.length<26||!d.slice(0,4).every(Number.isFinite))return
+      q.to.set(d[0],d[1],d[2]);q.d=Array.isArray(m.motion)&&m.motion.length===10&&m.motion.every(Number.isFinite)?d.slice(0,26).concat(m.motion):d.slice(0,26)
+      q.d.plunging=m.plunge===true&&!!d[7]&&!d[24]&&!d[14]
+      q.track??=peerMotion()
+      if(q.track.receive(q.d,m.frame,G.t,q.inside)){
+        q.pos.copy(q.to);q.vel.setScalar(0);q.yaw=d[3];q.act=null;q.trace?.(Infinity,null)
+      }
       q.hp=d[4];q.dead=!!d[5];q.seen=G.t},
     mon(m){G.beastsys.unpack(m.l);G.combat.elements.unpack(m.effects)},atk(m){const b=G.beastsys.byId.get(m.m);if(b){b.pos.x=lerp(b.pos.x,m.x,.7);b.pos.z=lerp(b.pos.z,m.z,.7);G.beastsys.begin(b,m.i,m.tx,m.tz,m.y)}},
     ev(m){const b=G.beastsys.byId.get(m.m);if(!b)return;if(m.k==='tamed')return G.pets.tamed(b,m.by);if(m.k==='death')G.beastsys.die(b,m.by);else{if(m.k==='rage'){b.enraged=true}if(m.k==='break'){b.broken.push(m.p);b.partHp[m.p]=0;b.down=G.t+3.2}if(m.k==='topple')b.down=G.t+2.4;G.event(m.k,b,m.p)}},
@@ -210,9 +218,9 @@ export function createNet(G){
   }
   N.tick=dt=>{
     if(N.online){sendT-=dt;if(sendT<=0){sendT=Math.max(0,sendT+1/15);const P=G.player,s=P.pose||{},p=G.p,w=s.wild||{},r=v=>round((v||0)*100)/100
-        N.send('me',{d:[r(p.x),r(p.y),r(p.z),r(P.mount?.yaw??G.hero.root.rotation.y),round(G.stats.health/G.stats.maxHealth*100),P.dead?1:0,r(s.speed),(P.mount?P.falling:s.airborne)?1:0,r(P.mount?P.dy:s.vertical),r(P.mount?.clearance??s.clearance),r(s.dodge),s.guarded?1:0,r(w.swim),r(w.depth),P.climb?1:P.swing?2:P.glide?3:0,r(P.climb?.phase),r(s.work),s.workType||'',G.save.school,P.sit?1:0,r(s.moveX),r(s.moveZ),r(w.run),r(s.hit),P.mount?r(G.pets.saddleY(P.mount)):0,P.bow?.aim?max(.01,r(G.combat.draw)):0],motion:motionPacket(P,s)});petT-=1;if(petT<=0){petT=2;const l=G.pets.pack();if(l.length||petN){petN=l.length;N.send('pets',{l})}}}
+        N.send('me',{frame:round(G.t*1000),plunge:P.plunging||undefined,d:[r(p.x),r(p.y),r(p.z),r(P.mount?.yaw??G.hero.root.rotation.y),round(G.stats.health/G.stats.maxHealth*100),P.dead?1:0,r(s.speed),(P.mount?P.falling:s.airborne)?1:0,r(P.mount?P.dy:s.vertical),r(P.mount?.clearance??s.clearance),r(s.dodge),s.guarded?1:0,r(w.swim),r(w.depth),P.climb?1:P.swing?2:P.glide?3:0,r(P.climb?.phase),r(s.work),s.workType||'',G.save.school,P.sit?1:0,r(s.moveX),r(s.moveZ),r(w.run),r(s.hit),P.mount?r(G.pets.saddleY(P.mount)):0,P.bow?.aim?max(.01,r(G.combat.draw)):0],motion:motionPacket(P,s)});petT-=1;if(petT<=0){petT=2;const l=G.pets.pack();if(l.length||petN){petN=l.length;N.send('pets',{l})}}}
       if(N.auth&&peers.size){monT-=dt;if(monT<=0){monT=.1;N.send('mon',{l:G.beastsys.pack(),effects:G.combat.elements.pack()})}}if(N.auth){clockT-=dt;if(clockT<=0){clockT=3;N.send('clock',{clock:G.world.clock,day:G.world.day,rainAim:G.world.rainAim||0})}}}
-    for(const q of peers.values()){if(!q.hero||!q.d)continue;const d=q.d,old=q.pos.clone(),k=1-Math.exp(-dt*13);q.pos.lerp(q.to,k);q.vel.subVectors(q.pos,old).divideScalar(max(dt,1e-3));q.yaw+=atan2(sin(d[3]-q.yaw),cos(d[3]-q.yaw))*min(1,dt*14);const R=q.hero.root;R.position.copy(q.pos);const seat=min(8,max(0,+d[24]||0));R.position.y+=seat;R.rotation.set(0,q.act?atan2(q.act.dir.x,q.act.dir.z):q.yaw,0,'YXZ');R.visible=q.pos.distanceTo(G.camera.position)<220;if(!R.visible){q.gear?.reset();q.trace?.(Infinity,null);q.act=null;continue}
+    for(const q of peers.values()){if(!q.hero||!q.d)continue;const d=q.track.play(q,G.t,dt);const R=q.hero.root;R.position.copy(q.pos);R.position.x+=d.coastX;R.position.z+=d.coastZ;const seat=min(8,max(0,+d[24]||0));R.position.y+=seat;R.rotation.set(0,q.act?atan2(q.act.dir.x,q.act.dir.z):q.yaw,0,'YXZ');R.visible=q.pos.distanceTo(G.camera.position)<220;if(!R.visible){q.gear?.reset();q.trace?.(Infinity,null);q.act=null;continue}
       if(q.act){
         const A=q.act;A.age+=dt;followBeats(A,q.pos,dt)
         while(A.beat<A.beats.length&&A.age>=A.beats[A.beat]){
@@ -220,8 +228,8 @@ export function createNet(G){
           if(!A.beat&&A.timed)G.battleFx.link(q.hero,A)
           A.beat++;if(A.school==='bow'||A.m.shot){if(A.shot)G.combat.ghostShot(q,A.m,A.kind,A.shot,A.i,A)}else if(A.school==='magic'&&(A.beat===1||A.m.ultimate))G.spellFx.impacts.burst('storm',q.pos.clone().addScaledVector(A.dir,1.6).setY(q.pos.y+1),A.m.ultimate?4:1.4,!!A.m.ultimate)}if(q.act.age>q.act.m.duration)q.act=null}
       q.cast=max(0,q.cast-dt*2.6);const canopy=peerGear(G,q,d,dt,R,seat)
-      q.hero.update(dt,G.t,{...(seat?{ride:true,dragonFlight:G.pets.seatPeer?.(q,R)}:{}),downed:q.dead,footwork:{quick:!!d[27]},hitX:axis(d[33]),hitZ:axis(d[34]),
-        wild:{run:d[22],canopy,sit:!!d[19],swim:d[12],vertical:4*axis(d[32]),idle:0,reach:0,look:0,depth:d[13],dive:0,rain:0,cameraDip:0},technique:q.act,style:q.act?.school||d[18],bow:q.look?.hand==='bow'?peerBow(q,d,dt):null,guarded:!!d[11],speed:q.act||seat?0:d[6],airborne:!!d[7]&&!seat,vertical:seat?0:d[8],clearance:seat?0:d[9],turnRate:0,cast:q.cast,dodge:d[10],work:d[16],workType:d[17]||undefined,petting:d[17]==='petting',moveX:d[20],moveZ:d[21]??1,dodgeYaw:axis(d[26])*Math.PI,hit:d[23],parry:0,spell:q.spell||0,locked:false,combo:0,greeting:0})
+      q.hero.update(dt,G.t,{...(seat?{ride:true,dragonFlight:G.pets.seatPeer?.(q,R)}:{}),downed:q.dead,plunging:d.plunging,footwork:{quick:!!d[27]},hitX:axis(d[33]),hitZ:axis(d[34]),
+        wild:{run:d[22],canopy,sit:!!d[19],swim:d[12],vertical:4*axis(d[32]),idle:0,reach:0,look:0,depth:d[13],dive:0,rain:0,cameraDip:0},technique:q.act,style:q.act?.school||d[18],bow:q.look?.hand==='bow'?peerBow(q,d,dt):null,guarded:!!d[11],speed:q.act||seat?0:d[6],airborne:!!d[7]&&!seat,vertical:seat?0:d[8],clearance:seat?0:d[9],turnRate:q.turn||0,cast:q.cast,dodge:d[10],work:d[16],workType:d[17]||undefined,petting:d[17]==='petting',moveX:d[20],moveZ:d[21]??1,dodgeYaw:axis(d[26])*Math.PI,hit:d[23],parry:0,spell:q.spell||0,locked:false,combo:0,greeting:0})
       if(!q.trace&&q.act?.plain&&q.act.school!=='bow')q.trace=weaponTrail(G.overlay,q.hero,true,()=>G.save.settings?.calm)
       q.trace?.(dt,q.act)
       G.battleFx.pose(q.hero,q.act,d[10],!!d[27],dt)

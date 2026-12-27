@@ -9,7 +9,7 @@ export const touchGuide=`<section class="touch-guide"><h3>Touch controls</h3>
 <p><b>Use</b> gathers, talks and opens doors. Keep holding to harvest or revive. Hold Jump to climb and glide. Hold Vine in the air to swing.</p>
 <p><b>Fight</b> with the move bar and tap its first button to switch weapons. Guard just before impact to parry.</p>
 <p><b>Travel</b> by dragging the stick straight up past its rim until Release appears. Lift to jog, swipe the world to steer and touch the stick to stop. Menu → Find tracks a map pin or teammate. Tap the bearing to face them.</p>
-<p>Tap an opponent to lock on, then tap again to unlock. Hold Vine on the ground for a jumping grab. In a group, hold Ping for signals.</p>
+<p>Tap an opponent to lock on, then tap again to unlock. Swipe Lock to switch targets. Hold Vine on the ground for a jumping grab. In a group, hold Ping for signals.</p>
 <p>Tap your map to navigate. Open the party code to invite friends. Settings can swap the controls and adjust look speed.</p></section>`
 export function touchOptions(on){
   const option=(key,label,initial)=>'<label>'+label+'<input type="checkbox" data-set="'+key+'" '+(on(key,initial)?'checked':'')+'></label>'
@@ -74,7 +74,8 @@ export function connectTouch(G,canvas,I,press,lift){
     const p=G.player,build=G.build.active,boat=G.skiff?.active,ride=p.mount,fly=ride?.t.fly,room=G.rooms?.active
     const field=G.assault?.active,tool=G.assault?.tool,bow=G.save.school==='bow',swim=p.swim?.active
     const cfg=G.save.settings
-    const id=[build,G.build.tool,boat,ride?.kind,room,field,tool,G.save.school,swim,G.net.online,cfg.touchLeft,cfg.touchNames,cfg.radar,cfg.calm,G.build.moving?.id].join('/')
+    const air=!boat&&!ride&&!build&&!swim&&!room&&p.falling&&!p.climb&&!p.swing&&!p.travel.active
+    const id=[air,p.rollCue,build,G.build.tool,boat,ride?.kind,room,field,tool,G.save.school,swim,G.net.online,cfg.touchLeft,cfg.touchNames,cfg.radar,cfg.calm,G.build.moving?.id].join('/')
     if(id===mode&&lastBar===bar.firstElementChild)return
     mode=id;lastBar=bar.firstElementChild
     layer.classList.toggle('mirror',!!cfg.touchLeft)
@@ -88,10 +89,10 @@ export function connectTouch(G,canvas,I,press,lift){
     set('chat',G.net.online?'chat':null,'Chat')
     set('ping',G.net.online?'ping':null,'Ping')
     set('jump',room?null:'jump',boat?'Boost':fly||swim?'Rise':'Jump')
-    set('low',room?null:'low',boat?'Dock':fly||swim?'Dive':ride?'Off':'Low')
+    set('low',room?null:'low',boat?'Dock':fly||swim?'Dive':ride?'Off':air?'Plunge':'Low')
     set('vine',room||boat?null:'vine',build?'Tool':fly?'Coast':'Vine')
     set('use','use',build?(G.build.tool==='remove'?'Move':'Layout'):boat?'Haul':'Use')
-    set('dodge',room||ride?null:'dodge',boat?'Brake':'Dodge')
+    set('dodge',room||ride?null:'dodge',boat?'Brake':air&&p.rollCue?'Roll':'Dodge')
     set('guard',room||boat||ride?null:build||bow?'guard':G.combat.ranged?'aim':'guard',build?'Grid':bow?'Arrow':G.combat.ranged?'Aim':'Guard',bow?'aim':'guard')
     set('lock',room||boat||ride?null:build?'lock':tool?'aim':bow?'aim':'lock',build?'Plans':tool?'Back':bow?'Aim':'Lock')
     set('light',room?'build':boat?null:'light',room?'Home':build?({build:'Place',remove:'Clear',dig:'Dig',raise:'Raise'})[G.build.tool]:tool?'Act':bow?'Draw':'Strike',room?'build':'light')
@@ -190,7 +191,8 @@ export function connectTouch(G,canvas,I,press,lift){
       const box=stick.getBoundingClientRect()
       p.ox=box.left+box.width/2;p.oy=box.top+box.height/2;p.radius=box.width*.34
       move(p,p.x,p.y)
-    }else if(action&&action!=='ping'&&!path.trigger(action,el))press(action)
+    }else if(action==='lock'&&G.combat.locked&&!G.build.active){p.switchFrom=G.combat.locked;path.stopRun()}
+    else if(action&&action!=='ping'&&!path.trigger(action,el))press(action)
   }
   function drag(e){
     const p=pointers.get(e.pointerId)
@@ -223,6 +225,11 @@ export function connectTouch(G,canvas,I,press,lift){
     }else if(p.el===canvas){
       path.endPinch()
       if(e.type==='pointerup'&&!p.swipe&&performance.now()-p.start<330&&active())path.tap(p.x,p.y)
+    }else if(p.switchFrom){
+      if(e.type!=='pointerup'||!active()||G.combat.locked!==p.switchFrom||G.build.active)return
+      const dx=e.clientX-p.sx
+      if(Math.abs(dx)>25&&Math.abs(dx)>Math.abs(e.clientY-p.sy))I.pressed.add(dx<0?'lockLeft':'lockRight')
+      else if(!p.swipe)I.pressed.add('lock')
     }else if(p.action==='ping'){
       if(e.type!=='pointerup'||!active())return
       if(performance.now()-p.start>=400)I.deck.openWay()

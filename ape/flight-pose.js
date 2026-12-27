@@ -7,7 +7,7 @@ const {min,max,sin,PI,abs}=Math
 export function leapPose(){
   let last='',source='',up=false,age=0,lead=1,vertical=0,catchTime=1,impact=0
   let lift=0,reach=0,fold=0,roll=0,turn=0,step=0,brace=0,run=0,pounce=0,release=0
-  let amount=0,stow=false,previousBound=0
+  let plunge=0,amount=0,stow=false,previousBound=0
   function begin(dt,state,free,low){
     const w=state.wild,canopy=w?.canopy?.kind
     const allowed=free&&!canopy&&!state.downed&&!w.sit&&!(w.swim>.01)&&!state.bow?.aim&&!(state.aimWeight>.04)
@@ -28,6 +28,7 @@ export function leapPose(){
     previousBound=bound;last=canopy||'';up=air;vertical=dy
     age+=dt;catchTime+=dt
     amount=air?smoothstep(age,0,.096):0
+    plunge=air?damp(plunge,state.plunging?1:0,24,dt):0
     const timeToLand=max(0,state.clearance||0)/max(1,-dy)
     reach=dy<0?1-smoothstep(timeToLand,.02,.2):0
     lift=smoothstep(dy,.3,7)
@@ -43,7 +44,7 @@ export function leapPose(){
   }
   function hips(p,mix){
     if(amount){
-      p.y=lerp(p.y,.994-.105*fold-.15*pounce-.093*step,amount)
+      p.y=lerp(p.y,.994-.105*fold-.13*plunge-.15*pounce-.093*step,amount)
       p.z=lerp(p.z,-.061*fold+.078*lift-.086*pounce,amount)
       mix('pelvis',amount,0,-turn*.64,.09*lead*fold-roll*.42)
     }
@@ -54,7 +55,7 @@ export function leapPose(){
     const tuck=front?.31:.24
     const foot=front?.173:-.21
     const trail=source==='tree'?-.31:-.53
-    const h=.128+(1-reach)*((front?.213:.08)*lift+tuck*fold+.095*(front?0:1)+.085*run+.17*step)
+    const h=.128+(1-reach)*(front?.28:.09)*plunge+(1-reach)*((front?.213:.08)*lift+tuck*fold+.095*(front?0:1)+.085*run+.17*step)
     const stride=foot+(front?.32:-.34)*fold+(front?.15:-.26)*lift+.14*s*lead*reach
     return {x:lerp(x,s*(.157+.058*fold+.044*step)-roll*.16,amount),
       y:lerp(y,h,amount),
@@ -63,7 +64,7 @@ export function leapPose(){
   }
   function upper(back,arm,mix){
     if(amount){
-      const lean=.18+.21*run+.26*fold+.16*reach+.67*pounce-.27*release
+      const lean=.18+.45*plunge+.21*run+.26*fold+.16*reach+.67*pounce-.27*release
       back(amount,lean,turn*1.48,-roll+.163*step*lead,-.15*run-.17*pounce+.11*reach)
       for(const s of [-1,1]){
         const side=s>0?'l':'r',leading=s!==lead
@@ -72,7 +73,10 @@ export function leapPose(){
         const pitch=lerp(leading?-.47-.82*lift-.48*fold:.55+.64*lift+.19*fold,
           -1.83+.24*s,.8*pounce)+reachUp-.58*reach
         const open=.27+.74*reach+.29*fold+.38*step+.22*release
-        arm(side,s,amount,pitch,open,-.22-(leading?.78:.43)*fold-.52*step-.26*lift)
+        // Gather the arms, then reach down to brace for contact.
+        const braceArm=lerp(-1.92+.18*s,-.54+.25*s,reach)
+        arm(side,s,amount,lerp(pitch,braceArm,plunge),lerp(open,.41,plunge),
+          lerp(-.22-(leading?.78:.43)*fold-.52*step-.26*lift,-.84+.62*reach,plunge))
       }
     }
     if(brace){

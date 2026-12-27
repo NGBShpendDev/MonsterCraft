@@ -206,6 +206,17 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
     relax=damp(relax,busy?0:1,busy?22:5,dt);loose=damp(loose,held.empty||held.rest?.[0]>1?relax:0,9,dt);drawn=damp(drawn,held.hand==='bow'&&state.bow?.aim?1:0,16,dt)
     const running=min(state.wild?10.5:9,state.speed||0),flying=!!state.airborne&&!state.ride
     const grounded=!state.ride&&!flying
+    // Wind the hips against the shoulders in free flight, drive the
+    // trailing leg back at contact, then return both feet before landing.
+    const attack=state.technique
+    const aerial=flying&&!dodge&&!hit&&attack?.plain&&attack.school!=='bow'&&attack.i===0&&!pk&&!attack.chase
+    const beatTime=aerial?attack.age-attack.m.contact:0
+    const arc=aerial?smoothstep(attack.age,0,.08)*(1-smoothstep(beatTime,.015,.21))*
+      (vertical<0?smoothstep(clearance,.05,.55):1):0
+    const driveKnee=smoothstep(beatTime,-.095,.015)
+    const strikeSide=attack?.chain===1?-1:1
+    act.twist+=arc*strikeSide*(.39-.75*driveKnee)
+    act.lean+=arc*(.41*driveKnee-.13)
     const engage=!!(state.technique||cast||state.guarded)&&!dodge&&!flying&&!pk
     const blend=release(move,flying&&!act.flip&&!cast&&!dodge,dt,low&&engage,engage)
     const upright=rig.human&&grounded&&!busy&&!state.activity&&!move&&!state.downed&&!state.cinema&&!state.skiff&&
@@ -427,6 +438,12 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
       pitch=lerp(pitch,right?-.42:.13,slide)
       if(wild.leaping||wild.run||wild.hang||wild.swim||wild.sit||wild.down){
         ;({x,y,z,pitch}=wild.ankle(s,x,y,z,pitch))
+      }
+      if(arc){
+        const leads=strikeSide===s
+        y=lerp(y,leads?.59-.14*driveKnee:.31+.11*driveKnee,arc)
+        z=lerp(z,leads?.18+.27*driveKnee:-.22-.29*driveKnee,arc)
+        pitch=lerp(pitch,leads?-.14:.84,arc)
       }
       ankle.x=x;ankle.z=z
       locks[side](root,grounded&&!!state.floor&&!state.downed&&!pk&&!dodge&&!work&&!state.technique&&

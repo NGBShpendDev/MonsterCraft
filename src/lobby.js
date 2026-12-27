@@ -210,7 +210,33 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
       <div class="bar hp"><i></i></div></div>`).join('')
     if(ui.page==='settings')ui.draw()
   }
+  let nextUpdate=0
+  function linkInfo(q){
+    const s=q.track?.status()||{label:'Syncing',bars:0}
+    const activity=!q.d?'Joining':!s.bars?'No updates':q.dead?'Down':q.inside?'Indoors':
+      G.world.pvp?'In field':Math.round(G.p.distanceTo(q.pos))+' m'
+    return {bars:s.bars,text:activity+' · '+s.label+(s.hz!=null?' · '+s.hz+'/s':''),
+      find:!!(s.bars&&q.d&&!q.inside&&!G.world.pvp&&!G.rooms?.active&&!G.assault?.active&&!G.player.dead)}
+  }
+  function linkRow(q){
+    if(q.id===G.net.pid)return ''
+    const s=linkInfo(q)
+    return '<div class="link-readout" data-link="'+q.id+'" data-bars="'+s.bars+'"><i aria-hidden="true"><i></i><i></i><i></i></i><span>'+s.text+'</span>'+
+      '<button type="button" data-locate="'+q.id+'" '+(s.find?'':'hidden')+'>Find</button></div>'
+  }
+  function updateLinks(){
+    for(const row of root.querySelectorAll('.link-readout')){
+      const q=G.net.peers.get(+row.dataset.link)
+      if(!q)continue
+      const s=linkInfo(q)
+      row.dataset.bars=s.bars;row.children[1].textContent=s.text
+      row.lastElementChild.hidden=!s.find
+    }
+  }
   function placeTags(project){
+    if(ui.page==='settings'&&performance.now()>=nextUpdate){
+      nextUpdate=performance.now()+500;updateLinks()
+    }
     if(pvp!==!!G.world.pvp)updateParty()
     if(ui.modal)return
     for(const tag of tags.children){
@@ -236,15 +262,27 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
       ${navigator.share&&canLink()?'<button data-copy="share">'+icon('invite')+' Share invite</button>':''}
       <p class="share-note" role="status">Anyone with this code can revisit your world.</p>
       <div class="room-label">Party</div>
-      <ul>${roster.map(q=>`<li>${glyph('folk')}<b>${displayName(q)}</b>${q.id===G.net.pid?'<small>You</small>':''}${role(q.id)}</li>`).join('')}</ul>
+      <ul>${roster.map(q=>`<li>${glyph('folk')}<b>${displayName(q)}</b>${q.id===G.net.pid?'<small>You</small>':''}${role(q.id)}${linkRow(q)}</li>`).join('')}</ul>
       ${G.net.roomOwner?`<label class="pvp"><input type="checkbox" data-set="pvp" ${G.world?.pvp?'checked':''}> Allow players to fight each other</label>`:`<p>${G.world?.pvp?'Players can fight each other.':'Friendly fire is off.'}</p>`}
-      <p class="party-help"><kbd>Enter</kbd> Chat &nbsp; <kbd>N</kbd> Ping &nbsp; <kbd>E</kbd> Revive</p>
+      ${roster.length>1?'<p class="link-caption">Movement updates per second · up to 15</p>':''}
+      <p class="party-help">${G.input.touch?'Tap Chat or Ping · Hold Use to revive':'<kbd>Enter</kbd> Chat &nbsp; <kbd>N</kbd> Ping &nbsp; <kbd>E</kbd> Revive'}</p>
       <div class="room-actions"><button class="big" data-do="close">Resume</button>
         <button data-do="quit">Save and leave</button></div>
       ${dockLink}
     </section>`
   }
   root.addEventListener('click',async e=>{
+    const locate=e.target.closest('[data-locate]')
+    if(locate&&ui.page==='settings'){
+      const q=G.net.peers.get(+locate.dataset.locate)
+      if(!q||!linkInfo(q).find)return
+      // Private navigation. Don't broadcast teammates' positions.
+      if(G.input.touch)G.input.path?.find(q.id)
+      G.hud.ping(q.pos.x,q.pos.z,q.name)
+      if(!G.combat.locked&&!G.danger&&G.p.distanceToSquared(q.pos)>1)
+        G.player.yaw=Math.atan2(q.pos.x-G.p.x,G.p.z-q.pos.z)
+      ui.close();return
+    }
     if(e.target.matches('.share-row input'))return e.target.select()
     const kind=e.target.closest('[data-copy]')?.dataset.copy
     if(!kind)return

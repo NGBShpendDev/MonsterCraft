@@ -1,12 +1,12 @@
 // Keyboard, mouse and gamepad become one set of named actions.
 import {connectTouch} from './touch.js'
 import {connectController} from './controller.js'
-export const keymap={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',ShiftLeft:'sprint',ShiftRight:'sprint',KeyC:'low',KeyQ:'dodge',KeyE:'use',KeyF:'vine',KeyX:'guard',KeyR:'quick',KeyV:'eat',Tab:'lock',KeyB:'build',KeyI:'bag',KeyJ:'craft',KeyK:'skills',KeyM:'map',KeyL:'hunts',KeyH:'help',KeyG:'school',KeyT:'tame',KeyY:'whistle',KeyU:'ride',KeyO:'beasts',KeyP:'town',KeyN:'ping',Digit1:'m1',Digit2:'m2',Digit3:'m3',Digit4:'m4',Digit5:'ult',KeyZ:'ult',Enter:'chat',Escape:'menu',Backquote:'stats'}
+export const keymap={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'jump',ShiftLeft:'sprint',ShiftRight:'sprint',KeyC:'low',KeyQ:'dodge',KeyE:'use',KeyF:'vine',KeyX:'guard',KeyR:'quick',KeyV:'eat',Tab:'lock',BracketLeft:'lockLeft',BracketRight:'lockRight',KeyB:'build',KeyI:'bag',KeyJ:'craft',KeyK:'skills',KeyM:'map',KeyL:'hunts',KeyH:'help',KeyG:'school',KeyT:'tame',KeyY:'whistle',KeyU:'ride',KeyO:'beasts',KeyP:'town',KeyN:'ping',Digit1:'m1',Digit2:'m2',Digit3:'m3',Digit4:'m4',Digit5:'ult',KeyZ:'ult',Enter:'chat',Escape:'menu',Backquote:'stats'}
 export function createInput(canvas){
   const held=new Set(),pressed=new Set(),released=new Set()
   const I={held,pressed,released,dx:0,dy:0,wheel:0,x:0,z:0,locked:false,enabled:true,pad:false,sensitivity:1,invert:false,
     down:a=>held.has(a),hit:a=>pressed.has(a),up:a=>released.has(a),
-    end(){pressed.clear();released.clear();I.dx=I.dy=I.wheel=0},clear(){I.touchClear?.();I.padClear?.();held.clear();I.end();I.x=I.z=0;I.drag=false},
+    end(){pressed.clear();released.clear();I.dx=I.dy=I.wheel=0},clear(){I.cancelAir?.();I.touchClear?.();I.padClear?.();held.clear();I.end();I.x=I.z=0;I.drag=false},
     grab(){if(!I.touch&&!I.pad&&canvas.requestPointerLock&&!document.pointerLockElement)canvas.requestPointerLock()?.catch?.(()=>{})},free(){if(document.pointerLockElement)document.exitPointerLock()}}
   const press=a=>{if(!held.has(a))pressed.add(a);held.add(a)},lift=a=>{if(held.delete(a))released.add(a)}
   addEventListener('keydown',e=>{

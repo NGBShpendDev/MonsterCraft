@@ -9,7 +9,7 @@ export function wall(x,z,w,d,top,yaw=0,profile=null){
 }
 const along=(a,x,z)=>(x-a.x)*a.c-(z-a.z)*a.s
 const across=(a,x,z)=>(x-a.x)*a.s+(z-a.z)*a.c
-function heightAt(a,x,z){
+export function heightAt(a,x,z){
   if(a.stairs){
     const u=clamp((a.x+a.w-x)/(2*a.w),0,1)
     return a.top-a.stairs*u
