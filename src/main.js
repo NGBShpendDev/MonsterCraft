@@ -15,7 +15,7 @@ import {createBeasts} from './beasts.js'
 import {createCombat} from './combat.js'
 import {createGrowth} from './growth.js'
 import {createPets} from './pets.js'
-import {createSurvival,fresh} from './survive.js'
+import {createSurvival,fresh,upgrade,lookOf} from './survive.js'
 import {createBuild} from './build.js'
 import {createWorldState,freshWorld} from './world-state.js'
 import {createNet} from './net.js'
@@ -25,7 +25,7 @@ import {start,settlementAt} from './layout.js'
 const G=window.G={t:0,night:0,rain:0,gloom:0,danger:0,graceUntil:0,talking:null,playing:false,bonus:{},buffs:{},ail:{}},q=new URLSearchParams(location.search),{hypot,min,max}=Math
 // ---- saves. Characters live in this browser. Solo worlds do too.
 const store={get(k){try{return JSON.parse(localStorage.getItem('mirewild.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('mirewild.'+k,JSON.stringify(v))}catch(e){G.hud?.toast('Could not save. The browser storage is full.')}}}
-G.save={...fresh(),...(q.has('clean')?{}:store.get('ape')||{})}
+G.save={...fresh(),...(q.has('clean')?{}:upgrade(store.get('ape')||{v:3}))}
 G.saves={has:()=>!!store.get('world'),code:()=>{let c=store.get('code');if(!c){c=Array.from(crypto.getRandomValues(new Uint8Array(5)),n=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[n%31]).join('');store.set('code',c)}return c}}
 let dirty=false,saveAt=0
 G.persist=()=>{dirty=true}
@@ -41,7 +41,7 @@ async function boot(){
   step(24,'Growing the swamp');[G.terrain,G.water,G.flora]=await Promise.all([createTerrain(G.gfx,s),createWater(G.gfx),createFlora(G.gfx,s)]);G.flora.near=treesNear
   step(48,'Opening the market');G.town=await createTown(G,s);G.overlay.userData.lit=G.scene;G.fx=effects(G.overlay)
   step(60,'Waking the ape');G.input=createInput(document.querySelector('#view'));createUI(G);createNet(G)
-  G.hero=await createHero(load,{},{}, {});G.scene.add(G.hero.root);createPlayer(G);G.player.reset(start.x,start.z,start.yaw)
+  G.hero=await createHero(load,lookOf(G.save));G.scene.add(G.hero.root);createPlayer(G);G.player.reset(start.x,start.z,start.yaw)
   // a soft halo sprite for sparks and spells
   const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.25,'#fff8');r.addColorStop(1,'#0000');g.fillStyle=r;g.fillRect(0,0,64,64);const halo=new T.CanvasTexture(c)
   G.glow=(color,size=1)=>{const o=new T.Sprite(new T.SpriteMaterial({map:halo,color:new T.Color(color).multiplyScalar(1.6),blending:T.AdditiveBlending,depthWrite:false,transparent:true}));o.scale.setScalar(size);return o}

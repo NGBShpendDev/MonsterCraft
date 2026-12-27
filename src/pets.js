@@ -50,7 +50,7 @@ export const roles={
   skirmisher:{name:'Skirmisher',icon:'drain',color:'#b6d85a',text:'Quick, slippery and poisonous.',skills:[
     [{name:'Venom',icon:'drain',text:'Hits poison foes for 5 seconds.',burn:5},{name:'Quick Feet',icon:'swift',text:'Moves 20% faster and attacks 10% more often.',speed:.2,haste:.1}],
     [{name:'Hobble',icon:'dive',text:'Hits slow foes for 2 seconds.',slow:2},{name:'Ambush',icon:'soul',text:'Its first hit on a foe deals 2.5 times the damage.',ambush:2.5}],
-    [{name:'Shared Venom',icon:'staff',text:'Your own hits poison foes too.',share:1},{name:'Flurry',icon:'cross',text:'One hit in four lands twice.',flurry:.25}]]},
+    [{name:'Shared Venom',icon:'fang',text:'Your own hits poison foes too.',share:1},{name:'Flurry',icon:'cross',text:'One hit in four lands twice.',flurry:.25}]]},
   caster:{name:'Caster',icon:'bolt',color:'#c99bff',text:'Strikes from range and feeds your magic.',skills:[
     [{name:'Hot Blood',icon:'flame',text:'Hits burn foes for 4 seconds.',burn:4},{name:'Far Sight',icon:'star',text:'Critical hits 15% more often.',crit:.15}],
     [{name:'Kindle',icon:'sun',text:'Your mana returns 40% faster while it is out.',mana:.4},{name:'Spell Mark',icon:'bolt',text:'Marks foes, which readies your detonations.',mark:5}],

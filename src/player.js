@@ -104,17 +104,17 @@ export function createPlayer(G){
     const canGlide=(!ride||ride.t.fly)&&st.glide!==false&&P.falling&&(I.down('jump')||I.down('vine'))&&P.dy<-.5&&air>.5&&!P.climb&&!P.swing&&!tech&&st.stamina>1&&live&&p.y-floor(p.x,p.z)>1.4
     if(canGlide&&!P.glide)sound('take');P.glide=canGlide;if(P.glide&&!ride){stam(dt*4.5*(st.grip||1));far('glide',dt*7,16)}
     run=damp(run,sprint&&hypot(vel.x,vel.z)>6.6&&!P.falling&&!wet&&!locked&&!P.guarding&&P.dodge<=0?1:0,sprint?1.5:9,dt)
-    const rate=(ride?f_.ride*(deep?.5:1):(swim.active?4.2*(st.swim||1):deep?3.1:5.4+1.5*run)*(st.speed||1)*(1+(G.aura?.speed||0)))*(P.guarding?.42:1)*(P.slow>t?.62:1)
+    const rate=(ride?f_.ride*(deep?.5:1):(swim.active?4.2*(st.swim||1):deep?3.1:5.4+1.5*run)*(st.speed||1)*(1+(G.aura?.speed||0)))*(P.guarding?.42:G.combat?.drawing?.55:1)*(P.slow>t?.62:1)
     const free=!ride&&!swim.active&&!P.climb&&!P.swing&&!tech&&P.dodge<=0&&!P.work&&!travel.active
     const plunge=free&&P.falling&&P.dy<=0&&live&&I.down('low')&&!travel.coast
-    P.sight=damp(P.sight,live&&!ride&&I.down('aim')&&G.combat?.ranged&&!P.busy()?1:0,12,dt);const sight=P.sight>.3
+    P.sight=damp(P.sight,live&&!ride&&(I.down('aim')||G.combat?.drawing)&&G.combat?.ranged&&!P.busy()?I.down('aim')?1:.55:0,12,dt);const sight=P.sight>.3
     if(live&&I.hit('low')&&free&&!P.falling&&steps.glide(hypot(vel.x,vel.z))){sound('roll');stam(6)}
     const terrain=steps.approach(dt,p,vel,dir,travel.surface,{active:free,wet,air:P.falling,plunge,care:sight&&!sprint&&!steps.sliding})
     if(free&&!P.falling&&steps.sliding)steps.carve(vel,dir,dt,jump)
     const sliding=steps.update(vel,dt,swim.active||P.falling||P.dodge>0||tech||jump||P.work)
     if(!P.climb&&!P.swing&&!travel.coast&&!sliding&&steps.spring!==1){const pace=rate*(sprint?1.55:1)*terrain*throttle;steer(vel,dir.x,dir.z,P.glide?max(pace,7.5*throttle):P.work?0:pace,P.falling,dt)}
     if(tech){vel.copy(tech.dir).multiplyScalar(tech.stride||0);if(tech.freedom)vel.addScaledVector(dir,rate*tech.freedom)
-      const rem=tech.m.contact-tech.age;if(P.falling&&['dive','comet'].includes(tech.m.form)&&rem<.23)travel.launch(min(-1,(travel.surface(p.x,p.z)-p.y)/max(dt,rem+dt)))}
+      const rem=tech.m.contact-tech.age;if(P.falling&&tech.m.form==='leap'&&rem<.23)travel.launch(min(-1,(travel.surface(p.x,p.z)-p.y)/max(dt,rem+dt)))}
     kick.multiplyScalar(exp(-dt*7));
     if(sprint&&!P.falling)far(ride?'ride':'sprint',hypot(vel.x,vel.z)*dt,ride?90:60);if(sprint)stam(ride?(f_.tireless?0:dt*4):dt*(9+3*run)*(st.tail||1));else{st.rest=max(0,(st.rest||0)-dt);if(!st.rest)st.stamina=min(st.maxStamina,st.stamina+dt*(P.guarding?9:23)*(st.stamRegen||1)*(st.hunger>8?1:.55))}
     let ground
@@ -138,13 +138,13 @@ export function createPlayer(G){
     const dx=p.x-fromX,dz=p.z-fromZ,moved=hypot(dx,dz),f=hero.root,speed=hypot(vel.x,vel.z);P.speed=moved/max(dt,1e-3)
     let face=f.rotation.y;const e=locked||G.combat?.target
     if(tech)face=atan2(tech.dir.x,tech.dir.z);else if(P.climb||P.swing)face=P.face;else if(parkour)face=parkour.face
-    else if((locked||P.guarding||P.cast>.2)&&e&&!sprint&&P.dodge<=0)face=atan2(e.pos.x-p.x,e.pos.z-p.z);else if(sight||P.guarding||P.cast>0)face=atan2(aim.x,aim.z)
+    else if((locked||P.guarding||P.cast>.2)&&e&&!sprint&&P.dodge<=0)face=atan2(e.pos.x-p.x,e.pos.z-p.z);else if(sight||P.guarding||P.cast>0||P.bow?.aim)face=atan2(aim.x,aim.z)
     else if(P.work)face=atan2(P.work.x-p.x,P.work.z-p.z);else if(G.talking)face=atan2(G.talking.pos.x-p.x,G.talking.pos.z-p.z);else if(speed>.3)face=atan2(vel.x,vel.z)
     const delta=atan2(sin(face-f.rotation.y),cos(face-f.rotation.y)),turn=clamp(delta*(1-exp(-dt*17)),-dt*(tech||parkour?40:14),dt*(tech||parkour?40:14));f.rotation.y+=ride?clamp(turn,-dt*4.2,dt*4.2):turn;f.position.copy(p);if(ride){f.position.y+=G.pets.saddleY(ride);const zb=G.pets.back(ride);f.position.x+=sin(ride.yaw)*zb;f.position.z+=cos(ride.yaw)*zb;if(ride.body){f.rotation.x=ride.body.rotation.x*.7;f.rotation.order='YXZ'}}else f.rotation.x=0
     const a=f.rotation.y,canopy=P.climb||P.swing
     P.idle=speed<.2&&!tech&&!P.work&&!P.falling&&!locked?P.idle+dt:0
     wild.canopy=canopy;wild.run=run;wild.swim=swim.blend;wild.depth=swim.depth;wild.dive=max(0,-swim.vertical)*.2;wild.idle=P.idle;wild.sit=P.sit;wild.rain=G.rain||0;wild.look=sin(t*.6)*.4;wild.reach=damp(wild.reach,P.reach?1:0,9,dt)
-    const s=P.pose={wild,footwork:steps,slide:steps.weight,aimWeight:P.sight,technique:tech,guarded:P.guarding,style:G.save.school,speed:tech&&!tech.freedom?0:min(speed,moved/max(dt,1e-3)+.01),airborne:P.falling&&!swim.active,vertical:P.dy,clearance:p.y-ground,turnRate:turn/max(dt,1e-3),
+    const s=P.pose={wild,footwork:steps,slide:steps.weight,aimWeight:P.sight,technique:tech,guarded:P.guarding,style:G.save.school,bow:P.bow,speed:tech&&!tech.freedom?0:min(speed,moved/max(dt,1e-3)+.01),airborne:P.falling&&!swim.active,vertical:P.dy,clearance:p.y-ground,turnRate:turn/max(dt,1e-3),
       cast:P.cast,dodge:P.dodge,work:P.work?P.work.phase:0,workType:P.work?.type,floor:travel.surface,parkour,moveX:(dx*cos(a)-dz*sin(a))/max(.001,moved),moveZ:(dx*sin(a)+dz*cos(a))/max(.001,moved),dodgeYaw:atan2(dash.x,dash.z)-a,hit:P.hurt/.46,parry:P.parry,spell:P.lastSpell,spellBranch:P.spellBranch,locked:!!locked||sight||P.guarding,greeting:P.wave||0,combo:G.combat?.combo||0}
     if(ride)Object.assign(s,{ride:true,speed:0,airborne:false,vertical:0,clearance:0,parkour:null,dodge:0,turnRate:0})
     const contact=hero.update(dt,t,s)

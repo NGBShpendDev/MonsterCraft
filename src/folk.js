@@ -10,7 +10,7 @@ import {cloneClips} from './beasts.js'
 const {sin,cos,atan2,hypot,PI,min,max,floor,round,abs}=Math
 export const names='Odo Marrow Tilla Fenn Bram Wick Sorrel Juno Pell Hatch Ivo Reed Mabel Rook Quill Nettie Gus Lark Osric Bea Clem Dov Etta Finch Greta Hob Isla Jory Kit Lune Milo Nan Otis Posy Rafe Sable Toby Una Vern Wren Yara Zeb'.split(' ')
 export const cast=[
-  {id:'sage',model:'sage',h:2.0,name:'Sage Mother Ilun',role:'sage',town:'city',x:10.6,z:18.2,title:'Keeper of the five schools'},
+  {id:'sage',model:'sage',h:2.0,name:'Sage Mother Ilun',role:'sage',town:'city',x:10.6,z:18.2,title:'Keeper of old ways'},
   {id:'razz',model:'razz',h:1.95,name:'Razz',role:'hunts',town:'city',x:6.4,z:35.0,title:'Hunt broker'},
   {id:'koda',model:'koda',h:1.9,name:'Koda',role:'smith',town:'city',x:-9.5,z:19.0,title:'Armourer'},
   {id:'dabney',model:'dabney',h:1.8,name:'Captain Dabney',role:'ferry',town:'city',x:-5.0,z:59.8,title:'Ferry captain'},

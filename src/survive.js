@@ -1,7 +1,7 @@
 // Living in the mire: gathering, carving, fishing, food, crafting, trade,
 // jobs, chests, weather and the turn of the days.
 import * as T from 'three'
-import {items,gear,weapons,tools,recipes,loot,pieces,boards,jobsFor,price,sets,slots,isFood} from './items.js'
+import {items,gear,weapons,tools,recipes,loot,pieces,boards,jobsFor,price,sets,slots,isFood,ammo,schoolOf,vests} from './items.js'
 import {plantsNear,pick_,trees,wood} from './flora.js'
 import {height,removeSolid,normalAt} from './world.js'
 import {settlementAt,denAt,weights,settlements,dens,temple,start,biomeAt} from './layout.js'
@@ -10,7 +10,18 @@ import {names,cast} from './folk.js'
 import {sound,fieldSound} from '../ape/foley.js'
 import {species} from './beasts.js'
 const {min,max,hypot,random,floor,round,abs,sin,cos,PI,ceil}=Math,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),{clamp,damp,smoothstep}=T.MathUtils
-export const fresh=()=>({v:2,track:{},src:{},guide:{},rested:0,mile:0,pets:[],team:[],away:false,stance:'guard',name:'Ape',level:1,xp:0,perkPts:0,perks:{},bag:{salve:3,skewer:2,fruit:2},gear:{},owned:[],weapon:'mire',arms:['mire'],robe:'wanderer',robes:['wanderer'],tool:0,coins:40,school:'staff',schools:{},skills:{magic:{xp:0,learned:[]}},trophies:[],seals:{},jobs:[],done:[],hunt:null,quick:'salve',seen:[],stats:{},tips:{},health:100,hunger:90,pos:null,spawn:null,settings:{}})
+export const fresh=()=>({v:3,track:{},src:{},guide:{},rested:0,mile:0,pets:[],team:[],away:false,stance:'guard',name:'Ape',level:1,xp:0,perkPts:0,perks:{},bag:{salve:3,skewer:2,fruit:2,wood:8,fibre:7,stone:4},gear:{},owned:[],hand:'melee',weapon:'fists',bow:null,arrow:'arrow',arms:['fists'],vest:'classic',vests:['classic'],showArmour:false,tool:0,coins:40,school:'brawn',schools:{},skills:{magic:{xp:0,learned:[]}},trophies:[],seals:{},jobs:[],done:[],hunt:null,quick:'salve',seen:[],stats:{},tips:{},health:100,hunger:90,pos:null,spawn:null,settings:{}})
+// Saves from before the ape put its staff down. Experience moves to the nearest
+// weapon and every talent point comes back.
+export function upgrade(s){
+  if((s.v||1)>=3)return s
+  const old=s.schools||{},arms={mire:'woodsword',ember:'cinderblade',frost:'rimespear',lotus:'boneblade',moth:'vinebow',tideglass:'tidespear',stormbell:'stormhammer',orrery:'judgeblade'},coat={wanderer:'classic',silk:'moss',ash:'ember',snow:'frost',dusk:'dusk'}
+  s.schools={};for(const [a,b] of [['staff','blade'],['sky','spear'],['warden','brawn'],['elements','bow']])s.schools[b]={xp:old[a]?.xp||0,learned:[]}
+  s.arms=[...new Set(['fists',...(s.arms||['mire']).map(k=>arms[k]||(weapons[k]?k:'woodsword')),'woodbow'])];const held=arms[s.weapon]||'woodsword',bows=s.arms.filter(k=>weapons[k].school==='bow')
+  s.bow=weapons[held].school==='bow'?held:bows.sort((a,b)=>weapons[b].power-weapons[a].power)[0];s.weapon=weapons[held].school==='bow'?s.arms.filter(k=>weapons[k].school!=='bow').sort((a,b)=>weapons[b].power-weapons[a].power)[0]:held
+  s.hand='melee';s.arrow='arrow';s.bag={...s.bag,arrow:(s.bag?.arrow||0)+24};s.vest=coat[s.robe]||'classic';s.vests=[...new Set(['classic',...(s.robes||[]).map(k=>coat[k]||'classic')])];s.showArmour=false
+  delete s.robe;delete s.robes;delete s.style;s.school=schoolOf(s);s.v=3;s.changed=1;return s}
+export const lookOf=s=>({hand:s.hand,weapon:s.weapon,bow:s.bow||'',school:weapons[s.weapon]?.school||'brawn',gear:s.gear,armour:!!s.showArmour,vest:s.vest})
 export function createSurvival(G){
   const S=G.stats,p=G.p,P=G.player
   const save=()=>G.save,K=id=>G.growth.rank(id),Mx=t=>G.growth.mastery(t).level-1,chance=n=>random()<n
@@ -28,7 +39,7 @@ export function createSurvival(G){
     S.armour=round(arm*(1+.08*K('plate'))*10)/10;S.maxHealth=100+hp+15*K('hide')+(two('bloom')?30:0)+3*(s.level-1)+40*K('mireborn');S.maxStamina=100+12*K('wind')+(two('reed')?20:0);S.maxMana=100+mp+12*K('well')+(two('eclipse')?40:0)
     S.speed=(four('reed')?1.08:1)*(1+.03*K('fleet'))*(1+.003*Mx('wayfinder'));S.dodgeBonus=(four('rime')?.16:0)+.06*K('slip');S.breathRank=K('lungs')?5:0;S.grip=1-.25*K('branch');S.tail=K('tail')?.5:1;S.swim=K('lungs')?1.3:1
     G.bonus={power:(two('pyre')?.08:0),flat:5*K('temper'),burn:four('pyre'),leech:four('bloom')?2:0,charge:(four('eclipse')?1.4:1)*(K('apex')?1.3:1),crit:.03*K('keen'),haste:0};S.cut=(two('rime')?.08:0)+.05*K('bark');S.health=min(S.health,S.maxHealth);S.mana=min(S.mana??S.maxMana,S.maxMana)
-    G.hero?.equip({...s.gear,...(s.gear.chest?{}:{outfit:s.robe})},{helmet:3,chest:3},{staff:s.weapon,robe:s.gear.chest&&s.robe==='wanderer'?undefined:s.robe});G.hud?.gear?.()}
+    s.school=s.style=schoolOf(s);G.hero?.equip(lookOf(s));G.hud?.gear?.()}
   G.heal=(n,quiet)=>{const a=S.health;S.health=min(S.maxHealth,S.health+n);const g=round(S.health-a);if(g>0&&!quiet)G.hud.number(V(p.x,p.y+2.1,p.z),'+'+g,'heal')}
   const ail=G.ail={poison:0,burn:0,web:0,chill:0}
   G.hurt=(n,why='',o={})=>{
@@ -52,10 +63,11 @@ export function createSurvival(G){
   G.craft=(r)=>{const at=r.at||'hand';if(at!=='hand'&&!G.stationNear(at))return G.hud.toast(at==='fire'?'Needs a campfire':'Needs a workbench or smith');if(!G.can(r.cost)||(r.coins||0)>save().coins)return G.hud.toast('Not enough materials');G.pay(r.cost);if(r.coins)G.coins(-r.coins);const food=at==='fire',n=r.n+(food&&chance(.3*K('cook'))?1:0)+(r.id.startsWith('bait-')?2*K('baiter'):0);G.give(r.id,n);if(chance(.15*K('thrift'))){for(const [i,k] of Object.entries(r.cost))G.give(i,k,true);G.hud.toast('Nothing wasted. Materials kept.')}progress('craft',r.id,r.n);G.stat('crafted',r.n);G.xp(food?5:4,food?'survivor':'maker');sound(at==='bench'?'impact':'take');return true}
   const smithy=()=>G.stationNear('bench')
   G.forgeCost=o=>K('master')?{...o,cost:Object.fromEntries(Object.entries(o.cost||{}).map(([i,n])=>[i,ceil(n/2)])),coins:ceil((o.coins||0)/2)}:o
-  G.forge=(kind,id)=>{const s=save(),o=G.forgeCost(kind==='gear'?gear[id]:kind==='weapon'?weapons[id]:tools[id]);if(!(kind==='tool'&&!o.at)&&!smithy()){G.hud.toast('Needs a workbench or smith');return}if(!G.can(o.cost)||(o.coins||0)>s.coins){G.hud.toast('Not enough materials');return}G.pay(o.cost);if(o.coins)G.coins(-o.coins);if(kind==='gear'){s.owned.push(id);s.gear[o.slot]=id}else if(kind==='weapon'){s.arms.push(id);s.weapon=id}else s.tool=+id;G.xp(25*(o.tier||1),'maker');sound('promotion');G.hud.banner(o.name,'Made and equipped');G.refresh();G.persist();G.net.look();return true}
+  G.forge=(kind,id)=>{const s=save(),o=G.forgeCost(kind==='gear'?gear[id]:kind==='weapon'?weapons[id]:tools[id]);if(!(kind==='tool'&&!o.at||o.at==='hand')&&!smithy()){G.hud.toast('Needs a workbench or smith');return}if(!G.can(o.cost)||(o.coins||0)>s.coins){G.hud.toast('Not enough materials');return}G.pay(o.cost);if(o.coins)G.coins(-o.coins);if(kind==='gear'){s.owned.push(id);s.gear[o.slot]=id}else if(kind==='weapon'){s.arms.push(id);if(o.school==='bow'){s.bow=id;s.hand='bow';if(!ammo.some(a=>G.count(a)))G.hud.toast('Now make arrows. Eight for 1 timber and 1 fibre.')}else{s.weapon=id;s.hand='melee'}}else s.tool=+id;G.xp((o.at==='hand'?10:25)*(o.tier||1),'maker');sound('promotion');G.hud.banner(o.name,'Made and equipped');G.refresh();G.hud.school();G.persist();G.net.look();return true}
   G.wear=(slot,id)=>{const s=save();if(s.gear[slot]===id)delete s.gear[slot];else s.gear[slot]=id;G.refresh();G.persist();G.net.look()}
-  G.wield=id=>{save().weapon=id;G.refresh();G.persist();G.net.look()}
-  G.robe=id=>{save().robe=id;G.refresh();G.persist();G.net.look()}
+  G.wield=id=>{const s=save();if(G.combat.action)return;if(weapons[id]?.school==='bow'){s.bow=id;s.hand='bow'}else if(id==='magic')s.hand='magic';else{s.weapon=id;s.hand='melee'}G.combat.reset?.();G.refresh();G.hud.school();G.persist();G.net.look();sound('take')}
+  G.vest=id=>{const s=save();if(!s.vests.includes(id)){const c=vests[id][1];if(s.coins<c)return G.hud.toast('Not enough coins');G.coins(-c);s.vests.push(id)}s.vest=id;G.refresh();G.persist();G.net.look()}
+  G.showArmour=v=>{save().showArmour=v;G.refresh();G.persist();G.net.look()}
   G.trade=(id,sell,n=1)=>{const h=1-.1*K('haggle'),c=max(1,round(price(id,sell)*(sell?2-h:h)))*n;if(sell){if(G.count(id)<n)return;G.pay({[id]:n});G.coins(c)}else{if(save().coins<c)return G.hud.toast('Not enough coins');G.coins(-c);G.give(id,n)}}
   G.perk=id=>G.growth.learn(id)
   // ---- jobs and hunts
@@ -68,7 +80,7 @@ export function createSurvival(G){
   // ---- monsters report in
   G.event=(kind,m,a)=>{
     if(kind==='death'){const s=save(),near=hypot(m.pos.x-p.x,m.pos.z-p.z)<70||a===G.net.pid;if(G.net.auth)G.net.send('ev',{k:'death',m:m.id,by:a});if(!near)return
-      const xp=round(m.s.xp*(1+.2*((m.lvl||1)-1))*(m.tint?1.5:1));G.xp(xp,'hunter');G.growth.study(m.kind,'k');G.pets.onKill(m,xp);if(K('blood'))G.bloodUp=G.t+10;G.stat('kills');progress('kill',m.kind);if(save().weapon==='lotus')G.heal(12)
+      const xp=round(m.s.xp*(1+.2*((m.lvl||1)-1))*(m.tint?1.5:1));G.xp(xp,'hunter');G.growth.study(m.kind,'k');G.pets.onKill(m,xp);if(K('blood'))G.bloodUp=G.t+10;G.stat('kills');progress('kill',m.kind);
       if(m.boss){G.hud.slain(m.s);if(!s.trophies.includes(m.kind)){s.trophies.push(m.kind)}const b=boards.find(b=>b.id===m.kind);if(b&&(s.hunt===m.kind||!s.seals[m.kind])){G.coins(b.coins);s.seals[m.kind]=1;if(s.hunt===m.kind)s.hunt=null}m.carves=K('apex')?6:4;G.persist();if(s.trophies.length===8)setTimeout(()=>G.hud.banner('The eighth seal breaks','Something wakes in the Sealed Temple'),7000);if(m.kind==='sovereign')setTimeout(()=>G.hud.ending(),6500)}
       else m.carves=1}
     else{if(G.net.auth)G.net.send('ev',{k:kind,m:m.id,p:a});if(kind==='rage'){G.hud.banner(m.s.name+' is enraged','',1);fieldSound('roar',0,.8)}if(kind==='limp')G.hud.toast(m.s.name+' is limping back to its den');if(kind==='break'){G.hud.banner('Part broken',m.s.name+' · '+a);fieldSound('fracture');G.spellFx.impacts.burst('shatter',V(m.pos.x,m.pos.y+m.h*.5,m.pos.z),4,true);if(hypot(m.pos.x-p.x,m.pos.z-p.z)<60)drop(m,1)}if(kind==='topple')G.hud.toast(m.s.name+' is down. Strike now!')}}
@@ -81,8 +93,8 @@ export function createSurvival(G){
   G.topple=(t,yaw)=>{const near=hypot(t.x-p.x,t.z-p.z)<90;if(near){const r=G.flora.single(t);r.traverse(o=>{if(o.isMesh&&o.material.side===T.DoubleSide)o.castShadow=true});G.scene.add(r);fallen.push({r,t:0,yaw,tree:t});sound('impact');fieldSound('fracture')}G.flora.fell(t)}
   function falling(dt){for(let i=fallen.length-1;i>=0;i--){const f=fallen[i];f.t+=dt;const a=min(1.5,.05+f.t*f.t*.62);f.r.setRotationFromAxisAngle(V(cos(f.yaw),0,-sin(f.yaw)),a);if(a>=1.5&&!f.hit){f.hit=1;P.shake=max(P.shake,.5*(1-min(1,hypot(f.tree.x-p.x,f.tree.z-p.z)/30)));sound('impact');for(let k=1;k<6;k++)G.fx.dust?.(V(f.tree.x+sin(f.yaw)*k*2.4,f.tree.y+.2,f.tree.z+cos(f.yaw)*k*2.4),9)}
       if(f.t>3.4)f.r.position.y-=dt*.8;if(f.t>5.5){G.scene.remove(f.r);f.r.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});fallen.splice(i,1)}}}
-  function chopTree(t){t.hp=(t.hp??ceil(3+(wood[t.kind]||6)/4))-speedy();t.hitAt=G.t;sound('step');sound('impact');G.fx.emit(V(t.x+(p.x-t.x)*.3,p.y+1.1,t.z+(p.z-t.z)*.3),0xc9a06a,1.1,10);G.stat('chops');if(t.hp<=0){const n=amount((wood[t.kind]||6)*.8);G.give('wood',n);if(random()<.4)G.give('resin',1,true);if(random()<.25)G.give(random()<.6?'fruit':'egg',1,true);G.xp(4,'survivor');t.hp=undefined;G.fellTree(t,Math.atan2(t.x-p.x,t.z-p.z));work=null;P.work=null}}
-  G.chop=(p_,dir,reach,form)=>{const l=G.flora.near(p.x+dir.x*1.4,p.z+dir.z*1.4,1.7).filter(t=>t.r<2.4);if(l[0]&&!settlementAt(l[0].x,l[0].z,4))chopTree(l[0])}
+  function chopTree(t,swing){t.hp=(t.hp??ceil(3+(wood[t.kind]||6)/4))-speedy()*(swing&&weapons[save().weapon]?.chop||1);t.hitAt=G.t;sound('step');sound('impact');G.fx.emit(V(t.x+(p.x-t.x)*.3,p.y+1.1,t.z+(p.z-t.z)*.3),0xc9a06a,1.1,10);G.stat('chops');if(t.hp<=0){const n=amount((wood[t.kind]||6)*.8);G.give('wood',n);if(random()<.4)G.give('resin',1,true);if(random()<.25)G.give(random()<.6?'fruit':'egg',1,true);G.xp(4,'survivor');t.hp=undefined;G.fellTree(t,Math.atan2(t.x-p.x,t.z-p.z));work=null;P.work=null}}
+  G.chop=(p_,dir,reach,form)=>{const l=G.flora.near(p.x+dir.x*1.4,p.z+dir.z*1.4,1.7).filter(t=>t.r<2.4);if(l[0]&&!settlementAt(l[0].x,l[0].z,4))chopTree(l[0],true)}
   function pickPlant(o){const kind=pick_[o.kind],w=weights(o.x,o.z);G.world.op({k:'take',id:o.id,x:round(o.x),z:round(o.z)});let n=amount(o.kind==='rock'?3*o.s:o.kind==='log'?4:1.6);G.give(kind,n);if(o.kind==='rock'){if(random()<.18+.5*w[3])G.give('ore',amount(1),true);if(random()<.05+.10*w[3]+(speedy()>2?.08:0))G.give('crystal',1,true)}if(o.kind==='flower'&&random()<.3)G.give('herb',1,true);if((o.kind==='tuft'||o.kind==='reed')&&random()<.10)G.give('egg',1,true);if(chance(.12*K('forager'))){const r=['crystal','ember','egg','petal','resin','gloom'][floor(random()*6)];G.give(r,1,true)}G.xp(1,'survivor');G.stat('gathered',n)}
   let fishing=null
   function water(){for(const r of [2.2,3.6,5]){const x=p.x+G.aim.x*r,z=p.z+G.aim.z*r;if(height(x,z)<-.35)return {x,z}}}
