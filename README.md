@@ -4,12 +4,21 @@ An open-world swamp survival game for one to four players. Hunt nine great beast
 
 ## Play
 
-Double-click `play.command`. Keep the window it opens while you play.
+SwampDock runs a solo adventure. Use a keyboard and mouse, and return on the same browser to continue.
+
+For local or shared play, double-click `play.command`. Keep the window it opens while you play.
 
 - **Solo:** New world, or Continue. Solo worlds save in the browser.
 - **Friends on the same Wi-Fi:** choose Host for friends and share the code. They open the Wi-Fi address shown in the `play.command` window, choose Join friends and type the code. Hosted worlds save in `saves/`.
 
 Characters save in each player's own browser. Menu, Settings has graphics quality, sound and camera options.
+
+## Craft and fight
+
+- Press **J** to make your first weapon. Your ape starts with bare hands and enough timber and fibre to make a wooden bow and eight arrows.
+- Click to strike. With a bow, hold to draw and release to shoot. Right click guards in melee and aims a bow. Press **X** with a bow to change arrows.
+- Press **G** to cycle through melee, bow and magic. Use **1–4** for moves, **Z** for a charged finisher and **Q** to dodge.
+- Press **I** to equip weapons and toggle visible armour. Open **K** to train your skills or change your finisher. Press **H** for all controls.
 
 ## Tame, level and grow
 
@@ -21,9 +30,7 @@ Characters save in each player's own browser. Menu, Settings has graphics qualit
 
 ## Townsfolk by number
 
-Press P for the Town menu. Type any Meebit number from 1 to 20,000, look at them in 3D, and give them a name and a job in Lanternrest. Up to 24 can move in, and everyone in the world sees them.
-
-Each world also picks 38 Meebits of its own to join the 26 the game starts with. The first time a number is needed, `serve.js` fetches its model from MeebCo's server, the same place the Meebits kit uses, and keeps a copy in `models/meebits/` (up to 600 extra). Without internet the town uses the copies it has.
+Press **P** and pick a face or enter a resident number from 1 to 20,000. Invite up to 24 reedfolk to move into Lanternrest, give them names and jobs, and find them on the map. Each number generates the same appearance locally. Older worlds keep their resident numbers, names and jobs.
 
 ## Make changes
 
@@ -39,6 +46,20 @@ There is no build step. `node serve.js` serves the folder on port 4310, or set `
 - `src/rules.js`: what may change in a shared world, checked on client and server
 - `ape/`: the ape, its rig, movement and skills, copied from OpenApe
 
-## Before you publish
+## Static hosting
 
-`models/meebits/` holds Meebits characters. The kit's code is MIT, but the character models are not: only ship ones you own or have a licence for. The folder is left out of git for that reason. In the Town menu, "Only people who moved in" fills the streets with just your own list.
+Serve the game at `/mirewild/` for the solo SwampDock menu. Four-player worlds need the local WebSocket server in `serve.js`. Keep `models/meebits/`, saves and server files out of the static bundle. The reedfolk in `src/crowd.js` do not use the old crowd files or any external avatar service.
+
+## Combat checks
+
+Use Node 24 and run the following from the project root. The test uses Chromium, a local server and a throwaway world.
+
+```sh
+npm install --no-save playwright
+npx playwright install chromium
+node tools/test-combat.mjs
+```
+
+## Equipment artwork
+
+The 17 textured models in `models/hunt/` were generated with Meshy for Mirewild. Their origins match the hand, head and quiver sockets in the ape rig. The game loads them on demand and keeps basic equipment visible while they load. Use `mv2.html?m=club,ironaxe,judgeblade,rime:helmet,quiver&n=5` on the local server to preview them. The inventory atlas is rendered from the same models with `src/icon-bake.js`.
