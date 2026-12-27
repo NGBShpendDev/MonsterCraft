@@ -1,12 +1,11 @@
 // Beast and townsfolk portraits for the menus: a small second renderer that draws the real
 // models, once for a card or every frame for the beast on show.
 import * as T from 'three'
-import {skyModel} from './sky-rig.js'
-import {prepareBeast,bindBeast,animateBeast} from './beast-motion.js'
+import {bindBeast,animateBeast} from './beast-motion.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
-import {fit,model,load} from '../ape/scene.js'
+import {load} from '../ape/scene.js'
 import {createHero} from '../ape/hero.js'
-import {species,tints,cloneClips} from './beasts.js'
+import {species,beastBody} from './beasts.js'
 const {sin,cos,max,PI}=Math
 export function createPortraits(G){
   let R=null,scene,cam,key;const bodies=new Map(),shots=new Map(),queue=[];let busy=false
@@ -18,15 +17,23 @@ export function createPortraits(G){
   // A resident is rendered on demand, then released.
   async function resident(n){const f=await G.folk?.crowd.figure(n);if(!f)return null;const g=new T.Group(),k=1.62/f.h;g.add(f.mesh);g.scale.setScalar(k);g.userData={h:1.62,b:f,off:f.off};return g}
   function body(kind,tint=0){if(kind.startsWith('mb-'))return resident(+kind.slice(3));const id=kind+':'+tint;if(!bodies.has(id))bodies.set(id,(async()=>{
-    const s=species[kind],raw=s.sky?await skyModel(kind):await model(s.model||kind);if(s.rig)raw.animations=await cloneClips(s.rig,raw);prepareBeast(raw,kind);const b=fit(raw,1,0),tone=tints[tint]?.c;raw.traverse(o=>{if(o.isMesh){o.material=o.material.clone();if(tone){const c=o.material.color;c.setRGB(c.r*tone[0],c.g*tone[1],c.b*tone[2])}}})
-    b.animate?.('idle',.6);b.updateMatrixWorld(true);const box=new T.Box3().setFromObject(b,true),size=box.getSize(new T.Vector3()),mid=box.getCenter(new T.Vector3()),g=new T.Group();g.add(b);b.position.set(-mid.x,-box.min.y,-mid.z);const k=s.sky?2.56/max(size.x,size.z):1.7/max(size.y*1.05,Math.hypot(size.x,size.z)*.86);g.scale.setScalar(k);const actor={id:1,kind,s,h:1,body:b,pos:new T.Vector3(),yaw:0,speed:0}
+    const s=species[kind],b=await beastBody(kind,1,tint)
+    const actor={id:1,kind,s,h:1,body:b,pos:new T.Vector3(),yaw:0,speed:0,previewRig:true}
     bindBeast(actor)
+    b.animate?.('idle',.6)
+    b.updateMatrixWorld(true)
+    const box=new T.Box3().setFromObject(b,true),size=box.getSize(new T.Vector3()),mid=box.getCenter(new T.Vector3())
+    const g=new T.Group(),k=s.sky?2.56/max(size.x,size.z):1.7/max(size.y*1.05,Math.hypot(size.x,size.z)*.86)
+    g.add(b)
+    b.position.set(-mid.x,-box.min.y,-mid.z)
+    g.scale.setScalar(k)
     g.userData={h:size.y*k,b,actor,origin:b.position.clone()}
     return g})());return bodies.get(id)}
   // Large beasts have a low camera; it is what makes them look large.
   function render(g,w,h,yaw,zoom=1,low=0,face=false){R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();const d=4.6/zoom*max(1,1.05/cam.aspect),H=g.userData.h;cam.position.set(0,H*.62+.35+low,d);cam.lookAt(0,H*.47+low,0);if(face){cam.position.set(0,H*.9,2.35);cam.lookAt(0,H*.8,0)}g.rotation.y=yaw;scene.add(g);R.render(scene,cam);scene.remove(g)}
   async function pump(){if(busy)return;busy=true;while(queue.length){const id=queue.shift(),[kind,t]=id.split(':');try{if(!R)setup();const g=await body(kind,+t);if(!g)continue;const off=g.userData.off;render(g,220,220,off?.4:.62,1.12,0,!!off);off?.();const url=R.domElement.toDataURL('image/webp',.9);shots.set(id,url);document.querySelectorAll(`[data-mug="${id}"]`).forEach(e=>{e.style.backgroundImage=`url(${url})`;e.classList.add('ready')})}catch(e){console.error('portrait',id,e)}await new Promise(r=>setTimeout(r))}busy=false}
-  // Use the world rig here too, including the clipless stag, crab and gator.
+  // Use the world rig here too, including the clipless stag, crab and Sovereign.
+  const level=()=>0
   function posePreview(g,mode,dt){
     const {actor:m,b,origin}=g.userData
     if(!m){b.animate?.(live.act>0?'attack':'idle',dt);return}
@@ -35,12 +42,18 @@ export function createPortraits(G){
     m.cycle=(m.cycle+dt)%(attack.end+.62)
     const strike=mode==='attack'&&m.cycle<attack.end
     m.act=strike||live.act>0?{a:attack,t:strike?m.cycle:1.5-live.act}:null
-    m.speed=mode==='move'?m.s.speed:mode==='fly'?9:0
+    m.speed=mode==='walk'?m.s.walk:mode==='move'?m.s.speed:mode==='fly'?9:0
     m.airborne=m.mounted=mode==='fly'
     m.vertical=m.airborne?4.8:0
     m.clearance=m.airborne?12:0
-    b.position.copy(origin)
-    animateBeast(m,dt,{x:0,y:1,z:0},null)
+    // Simulate on a level track before applying the display rotation
+    // and zoom. Model units here equal one standing height.
+    g.remove(b)
+    m.pos.z+=dt*m.speed/m.s.h
+    b.position.copy(m.pos)
+    animateBeast(m,dt,{x:0,y:1,z:0},null,-1,level)
+    b.position.sub(m.pos).add(origin)
+    g.add(b)
   }
   const live={id:'',g:null,yaw:.6,spin:0,act:0}
   // The Pack shares this renderer but has its own rig. Keep equipment and

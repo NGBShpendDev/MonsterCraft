@@ -110,7 +110,7 @@ export function createUI(G){
   }
   const fieldTools=G.field=createFieldTools(G,menu,pic,glyph)
   const pack=createPack(G,{esc,glyph,pic,ring,menu,draw,plan,craft:showRecipe})
-  U.open=(page,a)=>{if(G.player?.dead&&page!=='settings')return;if(page==='craft')sel={};if(page==='map')sel.chart=a==='city';U.page=page;arg=a??null;U.modal=true;I().free();I().clear();menu.hidden=false;hud.classList.add('dim');draw();sound('take')}
+  U.open=(page,a)=>{if(G.player?.dead&&page!=='settings')return;if(page==='beasts'&&species[a])sel={btab:'guide',kind_:a};if(page==='craft')sel={};if(page==='map')sel.chart=a==='city';U.page=page;arg=a??null;U.modal=true;I().free();I().clear();menu.hidden=false;hud.classList.add('dim');draw();sound('take')}
   U.close=()=>{G.siege?.dismiss();fieldTools.leave();polish.close();pack.reset();U.modal=false;U.page=null;menu.hidden=true;menu._open=false;who();talk.hidden=true;hud.classList.remove('dim');if(G.talking){G.talking=null;if(G.folk)G.folk.talking=null}I().clear();slow=0;if(G.playing&&!G.player.dead){document.querySelector('#view').focus({preventScroll:true});I().grab()}}
   const jobText=j=>j.type==='tame'?(j.what==='any'?'Tame any beast':`Tame a ${species[j.what].name}`):j.type==='kill'?`Clear ${j.n} ${species[j.what].name}s`:`Gather ${j.n} × ${items[j.what].name}`
   const selection=new Proxy({},{get:(_,k)=>sel[k],set:(_,k,v)=>(sel[k]=v,true)})
