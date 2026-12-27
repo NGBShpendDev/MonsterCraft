@@ -72,6 +72,7 @@ export function createNet(G){
       const y=Number.isFinite(m.y)?m.y:0,dir=V(sin(y),0,cos(y));q.act={id:poseOf(m.s,mv),school:m.s,spark:m.s==='magic'?undefined:G.combat.weaponTint(q.look?.weapon),plain:m.s!=='magic',shot,kind:ammo.includes(m.k)?m.k:'arrow',i:m.i,m:mv,ticket:{},branch:null,age:0,beat:0,dir,center:q.pos.clone(),e:target||{pos:q.pos.clone().addScaledVector(dir,3),h:2},travel:0,offset:0,chain:c,beats:mv.beats||[mv.contact]}},
     chat(m,q){G.hud.chat(m.from===N.pid?G.save.name:q?.name||'?',m.text)},ping(m,q){G.hud.ping(m.x,m.z,q?.name)},down(m,q){q.dead=true;G.hud.toast(q.name+' is down. Hold E beside them to help.')},up(m,q){q.dead=false},help(m,q){if(G.player.dead){G.revive(true);G.hud.toast(q.name+' helped you up')}},sleep(m){N.sleepy(m.from)}}
   function dispatch(m){
+    if(m.t==='garden')return G.garden.receive(m)
     const q=peers.get(m.from)
     if(q||['peer','left','mon','atk','ev','clock','op','hit','chat','sleep'].includes(m.t)){
       if(Object.hasOwn(on,m.t))on[m.t](m,q)
@@ -129,6 +130,7 @@ export function createNet(G){
   })
   N.start=()=>{
     N.live=true
+    G.garden.resume()
     sendT=monT=clockT=petT=petN=0
     for(const q of N.waiting||[])add(q,true)
     for(const m of N.queue||[])dispatch(m)

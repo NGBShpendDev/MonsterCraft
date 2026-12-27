@@ -58,7 +58,7 @@ export function connectController(G,I,press,lift){
       return
     }
     if(name==='scout'){G.fieldwork?.scout();return}
-    if(['photo','river','skyway','vaults','journal','skiff'].includes(name)){G.ui.open(name);return}
+    if(['photo','river','garden','skyway','vaults','journal','skiff'].includes(name)){G.ui.open(name);return}
     if(name==='previous'||name==='next'){I.wheel+=name==='next'?1:-1;return}
     press(name)
   }

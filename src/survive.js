@@ -229,6 +229,7 @@ export function createSurvival(G){
     if(G.rooms.active)return G.rooms.prompt()
     const entry=!P.mount&&G.rooms.entry(p);if(entry)return entry
     const c=[],add=(d,w,o)=>{if(d<2.6+w)c.push({s:d-w,...o})}
+    const bed=G.garden?.offer();if(bed)c.push({s:-.95,...bed})
     const bt=G.pets.offer();if(bt)return bt;const gr=G.pets.greet();if(gr)c.push(gr)
     const dm=G.net.peers?[...G.net.peers.values()].find(q=>q.dead&&hypot(q.pos.x-p.x,q.pos.z-p.z)<3):null;if(dm)return {label:'Help '+dm.name+' up',hold:1.6,assist:true,x:dm.pos.x,z:dm.pos.z,type:'foraging',valid:()=>G.net.peers.has(dm.id)&&dm.dead&&hypot(dm.pos.x-p.x,dm.pos.z-p.z)<3,run:()=>{G.net.send('help',{to:dm.id})}}
     for(const m of G.beasts)if(m.dead&&m.carves>0&&m.deadT>.8)add(hypot(m.pos.x-p.x,m.pos.z-p.z)-m.r,m.boss?4:1.4,{label:'Carve '+m.s.name+' · '+m.carves+' left',repeat:'carve',valid:()=>!m.gone&&m.carves>0,hold:m.boss?1.1:.7,type:'craft',x:m.pos.x,z:m.pos.z,run:()=>{m.carves--;drop(m);if(m.boss&&!m.trophy){m.trophy=1;G.give('trophy-'+m.kind,1)}else if(m.boss&&random()<.5)G.give('trophy-'+m.kind,1,true);if(!m.carves){m.carved=true;if(!m.boss)m.deadT=max(m.deadT,2)}}})

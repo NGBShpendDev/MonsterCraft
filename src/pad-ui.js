@@ -18,7 +18,7 @@ export function actions(G){
     ['bag','Pack'],['craft','Craft'],['skills','Skills'],['map','Map'],
     ['beasts','Beasts'],['hunts','Hunts'],['town','Town'],['journal','Journal'],
     ['build','Build'],['ride','Ride'],['whistle','Whistle'],['tame','Tame'],
-    ['river','River'],...(G.skiff?[['skiff','Skiffs']]:[]),...(G.fieldwork?[['scout','Scout']]:[]),...(G.skyway?[['skyway','Skyway']]:[]),...(G.vault?[['vaults','Vaults']]:[]),
+    ['river','River'],['garden','Garden'],...(G.skiff?[['skiff','Skiffs']]:[]),...(G.fieldwork?[['scout','Scout']]:[]),...(G.skyway?[['skyway','Skyway']]:[]),...(G.vault?[['vaults','Vaults']]:[]),
     ...(G.siege?[['siege','Siege table']]:[]),...(G.assault?[['camp','Field siege']]:[]),
     ['kit6','Kit 1'],['kit7','Kit 2'],['kit8','Kit 3'],
     ...(G.net.online?[['chat','Chat'],['ping','Ping']]:[['photo','Photo mode']]),

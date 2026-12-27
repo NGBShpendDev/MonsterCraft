@@ -5,6 +5,7 @@ import {pipeline} from 'node:stream'
 import {createReadStream,statSync,existsSync,readFileSync,writeFileSync,renameSync,mkdirSync} from 'node:fs'
 import {networkInterfaces} from 'node:os'
 import {WebSocketServer} from 'ws'
+import {advanceGarden,gardenRequest} from './src/garden-rules.js'
 import {fortKinds,allowFort} from './src/fort-rules.js'
 import {applyOp,checkOp,freshWorld} from './src/rules.js'
 import {extname,join,normalize,dirname} from 'node:path'
@@ -60,9 +61,19 @@ wss.on('connection',ws=>{
       send(me,{t:'welcome',pid:me.pid,host:r.host,code,world:r.world,peers:[...r.players.values()].filter(p=>p!==me).map(p=>({pid:p.pid,name:p.name,look:p.look}))});tell(r,{t:'peer',pid:me.pid,name:me.name,look:me.look},me);return}
     const host=r.host===me.pid,out={...m,from:me.pid}
     switch(m.t){
-      case 'me':if(Array.isArray(m.d)&&m.d.length<40){me.pos=m.d;tell(r,out,me)}break
+      case 'garden':{
+        const result=gardenRequest(r.world,me,m)
+        if(!result)return
+        if(result.receipt){
+          r.dirty=true
+          tell(r,{t:'garden',state:result.state,fx:{op:result.receipt.op,i:result.receipt.i}},me)
+        }
+        send(me,result)
+        break
+      }
+      case 'me':if(Array.isArray(m.d)&&m.d.length<40){me.pos=m.d;me.inside=m.inside||null;tell(r,out,me)}break
       case 'mon':case 'atk':case 'ev':if(host)tell(r,out,me);break
-      case 'clock':if(host){for(const k of ['clock','day','rainAim'])if(Number.isFinite(m[k]))r.world[k]=m[k];r.dirty=true;tell(r,out,me)}break
+      case 'clock':if(host){for(const k of ['clock','day','rainAim'])if(Number.isFinite(m[k]))r.world[k]=m[k];advanceGarden(r.world);r.dirty=true;tell(r,out,me)}break
       case 'hit':{if(!Number.isFinite(m.n)||m.n<0||m.n>4000)break;const h=r.players.get(r.host);out.by=me.pid;if(h)send(h,out);break}
       case 'pvp':{const t=r.players.get(m.to);if(!r.world.pvp||!t||t===me||!t.pos||!me.pos||!Number.isFinite(m.n))break;if(now-me.hitAt>1000){me.hitAt=now;me.hits=0}if(++me.hits>9||Math.hypot(t.pos[0]-me.pos[0],t.pos[2]-me.pos[2])>42)break;out.n=Math.max(1,Math.min(140,m.n));send(t,out);break}
       case 'pets':if(Array.isArray(m.l)&&m.l.length<=2){me.pets=m.l;tell(r,out,me)}break

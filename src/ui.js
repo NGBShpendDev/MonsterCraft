@@ -145,7 +145,7 @@ export function createUI(G){
     if(sel.chart)return atlas(G)
     return `<div class="mapwrap"><canvas id="mapc" width="1024" height="1024" aria-label="World map. Click to mark a destination."></canvas><aside>
       <small class="eyebrow">Day ${G.world.day} · ${esc(G.area?.name||biomes[biomeAt(G.p.x,G.p.z)])}</small>
-      <h2>Mirewild</h2><button data-do="page" data-v="journal">Field journal · Shift + M</button><button data-do="page" data-v="river">River log · Shift + F</button><button class="big" data-do="atlas">Lanternrest · ${stamps(G.save)}/8 seals</button>
+      <h2>Mirewild</h2><button data-do="page" data-v="journal">Field journal · Shift + M</button><button data-do="page" data-v="river">River log · Shift + F</button><button data-do="page" data-v="garden">Honeybell Garden · Shift + H</button><button class="big" data-do="atlas">Lanternrest · ${stamps(G.save)}/8 seals</button>
       <div class="map-key"><span><i class="dot vil"></i>Town</span><span><i class="dot den"></i>Den</span><span><i class="dot hun"></i>Hunt</span><span><i class="dot hom"></i>Camp</span></div>
       ${G.marker?`<div class="destination"><b>${esc(G.marker.name)} · ${distance(G.marker)} m</b><button data-do="unmark">Clear marker</button></div>`:'<p class="dim">Click the map or choose a destination.</p>'}
       <div class="places">${destinations().map((o,i)=>`<button data-do="mark" data-v="${i}">${glyph(o.icon)}${esc(o.name)}<small>${distance(o)} m</small></button>`).join('')}</div>
@@ -161,6 +161,7 @@ export function createUI(G){
   function plan(key){return recipePlan(G,key,targetCount(G.save,key))}
   const bench=createWorkbench(G,{menu,pic,esc,glyph,sel:selection,draw,cost,search:folio.index.search,distance,destinations,markAt})
   const P={
+    garden:()=>G.garden.page(),
     kits:fieldTools.kits,photo:fieldTools.photo,river(){return G.river.page()},
     construction(){return buildMenu(G,arg,pic)},
     bag:pack.page,
@@ -180,7 +181,7 @@ export function createUI(G){
       ${!G.net.online?'<div class="pause-actions"><button class="big" data-do="close">Resume</button><button data-do="quit">Save and leave to title</button></div>'+dockLink:''}</section><section class="detail wide">${controls()}</section></div>`},
     help(){return `<section class="detail wide help">${controls()}</section>`},
     ending(){const s=G.save;return `<section class="end"><h1>The temple is quiet</h1><p>The Umbral Sovereign is gone and the mire belongs to whoever keeps it. ${esc(s.name)} took ${s.trophies.length} trophies, swung at timber ${s.stats.chops||0} times, set ${s.stats.built||0} pieces and fell ${s.stats.deaths||0} times in ${G.world.day} days.</p><p>Every den fills again in time. The market is still open.</p><button class="big" data-do="close">Keep playing</button></section>`}}
-  const controls=()=>`${I().pad?guide:''}<h3>Controls</h3><div class="keys">${[['Backquote','Hold for field overview'],['6 / 7 / 8','Equip a kit saved in Pack'],['Shift + P','Solo photo mode'],['Shift + F','River log, fishing and diving'],['Q in water','Scan for treasure'],['Shift + M','Field journal, fast travel, runs and minimap'],['W A S D','Move'],['Shift','Sprint'],['Space','Jump. Hold near a trunk or ledge to climb'],['Q','Dodge. A perfect dodge or guard gives your next basic melee hit +35% base damage'],['F','Swing on a vine, or glide while falling'],['C','Dive, slide or sit'],['E','Use or talk. Hold to gather, carve or revive. At water, cast and tap again on a bite'],['Click','Strike. With a bow, hold to draw and let go to shoot'],['Right click','Guard, or aim with a bow'],['1 to 4','Weapon moves'],['Z','Finisher when charged'],['X','Guard. Time it for a perfect guard. With a bow, change arrows'],['G','Swap weapon, bow and magic'],['Tab','Lock on'],['R','Use quick potion'],['V','Eat quick food'],['/','Search the Pack'],['Arrows','Move through items in the Pack'],['B','Build and dig'],['Tab in build mode','Open the builder’s book'],['R / X','Turn piece / toggle furniture grid'],['2 then E','Move furniture, including full chests'],['E at a standard','Start Castle Wars as host'],['T','Throw bait, or command your beast'],['Y','Call your beast or send it home'],['U','Mount or dismount on the ground'],['Space / F / C','Stormwing climbs with Space, coasts with F and dives with C'],['E','Calm a baited beast. Release at the bell, then wait for green.'],['I J K O L M P','Pack, craft, skills, beasts, hunts, map, town'],['H','Controls'],['Esc','Settings and save'],...(!G.net.online?[]:[['Enter','Chat'],['N','Ping a spot for friends']])].map(([a,b])=>`<kbd>${a}</kbd><span>${b}</span>`).join('')}</div>`
+  const controls=()=>`${I().pad?guide:''}<h3>Controls</h3><div class="keys">${[['Backquote','Hold for field overview'],['6 / 7 / 8','Equip a kit saved in Pack'],['Shift + P','Solo photo mode'],['Shift + H','Honeybell Garden and hive'],['Shift + F','River log, fishing and diving'],['Q in water','Scan for treasure'],['Shift + M','Field journal, fast travel, runs and minimap'],['W A S D','Move'],['Shift','Sprint'],['Space','Jump. Hold near a trunk or ledge to climb'],['Q','Dodge. A perfect dodge or guard gives your next basic melee hit +35% base damage'],['F','Swing on a vine, or glide while falling'],['C','Dive, slide or sit'],['E','Use or talk. Hold to gather, carve or revive. At water, cast and tap again on a bite'],['Click','Strike. With a bow, hold to draw and let go to shoot'],['Right click','Guard, or aim with a bow'],['1 to 4','Weapon moves'],['Z','Finisher when charged'],['X','Guard. Time it for a perfect guard. With a bow, change arrows'],['G','Swap weapon, bow and magic'],['Tab','Lock on'],['R','Use quick potion'],['V','Eat quick food'],['/','Search the Pack'],['Arrows','Move through items in the Pack'],['B','Build and dig'],['Tab in build mode','Open the builder’s book'],['R / X','Turn piece / toggle furniture grid'],['2 then E','Move furniture, including full chests'],['E at a standard','Start Castle Wars as host'],['T','Throw bait, or command your beast'],['Y','Call your beast or send it home'],['U','Mount or dismount on the ground'],['Space / F / C','Stormwing climbs with Space, coasts with F and dives with C'],['E','Calm a baited beast. Release at the bell, then wait for green.'],['I J K O L M P','Pack, craft, skills, beasts, hunts, map, town'],['H','Controls'],['Esc','Settings and save'],...(!G.net.online?[]:[['Enter','Chat'],['N','Ping a spot for friends']])].map(([a,b])=>`<kbd>${a}</kbd><span>${b}</span>`).join('')}</div>`
   P.actions=()=>actions(G)
   const pages=createPages(G,{esc,glyph,pic,sel:selection});Object.assign(P,pages.pages)
   const menuControls='button:enabled:not([tabindex="-1"]),summary,a[href],input:enabled,select:enabled,textarea:enabled,[tabindex="0"]'
@@ -204,7 +205,7 @@ export function createUI(G){
     if(preserve)menu.querySelectorAll(scrollers).forEach((e,i)=>offsets.set(e.dataset.scroll||i,[e.scrollTop,e.scrollLeft]))
     const previous=polish.before()
     menu.className='p-'+pg
-    menu.innerHTML=`<div class="frame">${menuHeader(tabs,pg==='journal'||pg==='river'?'map':pg==='kits'?'bag':pg,G,glyph)}<main>${P[pg]()}</main></div>`
+    menu.innerHTML=`<div class="frame">${menuHeader(tabs,pg==='garden'||pg==='journal'||pg==='river'?'map':pg==='kits'?'bag':pg,G,glyph)}<main>${P[pg]()}</main></div>`
     if(pg==='craft')bench.mount();else folio.mount(pg)
     menu.querySelectorAll(scrollers).forEach((e,i)=>{
       const at=offsets.get(e.dataset.scroll||i)
@@ -263,6 +264,7 @@ export function createUI(G){
     keeperRecipe(id){showRecipe('basics',id)},
     ...bench.acts,
     pin(v,b){pinRecipe(G,v,+b.dataset.batches||targetCount(G.save,v));slow=0},
+    garden(v,b){G.garden.act(b.dataset.k,v,markAt)},
     river(v,b){G.river.act(b.dataset.k,v,markAt)},
     trail(v,b){G.trails.act(b.dataset.k,v,markAt)},
     close:U.close,respawn(){G.respawn();G.input.grab()},page(v){arg=null;sel={};U.page=v;draw()},...pack.acts,eat(v){G.eat(v)},wear(v){G.wear(gear[v].slot,v);pack.finishTrial()},wield(v){G.wield(v)},vest(v){G.vest(v)},nock(v){G.save.arrow=v;G.persist();readouts.quickbar();sound('take')},useschool(){G.combat.equip(sel.school||G.save.school)},school(){G.combat.next()},finisher(v){if(G.combat.book.equip(sel.school||G.save.school,v==='base'?null:+v)){sound('take');bar()}},...pages.acts,hunt(v){G.hunt(v)},job(v){const [t,d]=v.split('-');G.takeJob(jobsFor(arg||'city',G.world.day).find(j=>j.id===v))},turnin(v){G.turnIn(v,arg||'city')},buying(){sel.sell=false},selling(){sel.sell=true},sellall(v){G.trade(v,true,G.count(v))},smith(){U.open('craft','bench')},
@@ -307,6 +309,11 @@ export function createUI(G){
   }
   addEventListener('keydown',e=>{if($('#reconnect').open||e.target.id==='title'||$('#title').contains(e.target))return;if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;if(G.playing&&!G.talking&&!G.player.dead&&box.hidden&&!e.target.matches('input,select,textarea')){
       if(!U.modal&&/^Digit[678]$/.test(e.code)&&!G.build.active){e.preventDefault();fieldTools.equip(+e.code.at(-1));return}
+      if(e.shiftKey&&e.code==='KeyH'){
+        e.preventDefault();e.stopImmediatePropagation()
+        if(U.page==='garden')U.close();else U.open('garden')
+        return
+      }
       if(e.shiftKey&&e.code==='KeyF'){
         e.preventDefault();e.stopImmediatePropagation()
         if(U.page==='river')U.close();else U.open('river')
