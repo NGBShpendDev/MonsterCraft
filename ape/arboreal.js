@@ -1,5 +1,6 @@
 import {Vector3,Quaternion,Euler,MathUtils} from 'three'
 import {palmCentre,treeStep} from './contacts.js'
+import {barkSurface} from './bark-surface.js'
 const {sin,cos,min,max,abs,hypot,PI}=Math
 const {damp,clamp,smoothstep,lerp}=MathUtils
 const V=()=>new Vector3()
@@ -38,12 +39,14 @@ function pin(){
 }
 
 export function arbor(root,rig,plant){
+  const bark=barkSurface()
   const hands=[pin(),pin()],boots=[pin(),pin()]
   const point=V(),temp=V(),offset=V(),q=new Quaternion(),inv=new Quaternion(),e=new Euler()
   let tree=false,phase=0,b=0,radius=1,weight=0,angle=0,pump=0,speed=0,bank=0,side=0,load=0
   let prevX=0,prevZ=0,prevY=0,previous='',idle=0
   function begin(dt,t,branch,w,input){
     weight=branch?.kind==='glider'?0:w
+    bark.begin(root,branch,weight,dt)
     const {x,y,z}=root.position
     if(!branch||weight<.01){
       if(previous)for(let i=0;i<2;i++){hands[i](root,null,false);boots[i](root,null,false)}
@@ -86,6 +89,7 @@ export function arbor(root,rig,plant){
       y:.212+.095*(s+1)+.246*abs(pump)+.12*load+.085*s*pump,
       z:.45*pump+.185*s+.055*angle,
       pitch:.85-.53*pump-.22*s+.24*load}
+    if(tree)bark.refine(p,true)
     boots[i](root,p,tree&&weight>.9)
     return {x:lerp(x,p.x,weight),y:lerp(y,p.y,weight),z:lerp(z,p.z,weight),pitch:lerp(pitch,p.pitch,weight)}
   }
@@ -114,6 +118,7 @@ export function arbor(root,rig,plant){
   }
   function palm(side,s,fx,fz){
     const p=barkPoint(radius,s,phase,false)
+    bark.refine(p,false)
     hands[s===1?0:1](root,p,weight>.9)
     root.localToWorld(point.set(p.x,p.y,p.z))
     const hand=rig.bones['hand_'+side]

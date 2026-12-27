@@ -2,6 +2,7 @@
 // grown cell by cell around the player. Every client grows the same forest.
 import {climateGLSL} from './climate.js'
 import * as T from 'three'
+import {bindBark} from '../ape/bark-surface.js'
 import {outposts} from './outposts.js'
 import {heart,passes} from './frontier.js'
 import {onWharf} from './boroughs.js'
@@ -222,6 +223,7 @@ export async function createFlora(gfx,surfaces){
   const push=(p,o)=>{if(p.n>=p.cap)return;const i=p.n++*4,a=p.A.array,b=p.B.array;a[i]=o.x;a[i+1]=o.y;a[i+2]=o.z;a[i+3]=o.s;b[i]=o.yaw;b[i+1]=o.tint;b[i+2]=o.nx||0;b[i+3]=o.nz||0}
   const flush=p=>{for(const a of [p.A,p.B]){a.clearUpdateRanges();a.addUpdateRange(0,p.n*4);a.needsUpdate=true}for(const m of p.meshes){m.geometry.instanceCount=p.main;m.visible=p.n>0}}
   growTrees(variants)
+  bindBark(man,buf,treesNear)
   const ids=byId()
   const D0=36,D1=128
   const treePools=Object.fromEntries(treeKinds.map(k=>[k,man[k].map((_,v)=>[pool(k,v,0,260,{far:1e4,tree:1}),pool(k,v,1,1500,{far:D1,dither:1,cast:1,tree:1}),pool(k,v,1,220,{far:D1,cast:1,tree:1,shade:1})])]))
