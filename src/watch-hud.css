@@ -359,3 +359,5 @@
 #hud #skills .sk:not(.ult){border-top-color:color-mix(in srgb,var(--c) 75%,#e5c584)}
 #hud #skills .sk.cooling .glyph{opacity:.7}
 #hud #skills .sk.ult.ready .glyph{filter:drop-shadow(0 0 6px #ffd987)}
+#hud #party .room-status>div{white-space:nowrap;gap:5px;flex-wrap:wrap}
+#hud #party .room-status strong{font-size:12px;letter-spacing:.05em}
