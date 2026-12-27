@@ -115,6 +115,7 @@ export function createGrowth(G){
       G.hud.rank(s.level,up,got)
       G.refresh()
       G.stats.health=G.stats.maxHealth
+      if(up)G.net?.look()
       G.persist()
     }
   }

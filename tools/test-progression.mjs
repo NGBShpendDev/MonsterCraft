@@ -33,13 +33,18 @@ try{
     run(65)
     check(rail.getAttribute('aria-valuetext')==='35 of 80 XP'&&rail.firstChild.style.transform==='scaleX(0.4375)','settled meter')
     check(!active(),'motes retired')
-    G.xp(45,'hunter');run(2)
+    G.xp(35,'hunter');run(3)
+    check(q('.xp-close').textContent==='10 to rank 2','near-rank forecast')
+    G.xp(10,'hunter');run(2)
     check(s.level===2&&!s.xp&&s.perkPts===1&&stage.innerText.includes('+1 skill point'),'rank two')
     check(active()&&!stage.hidden,'rank bloom')
     G.xp(G.need(2)+G.need(3)+G.need(4)+7,'hunter');run(10)
     check(s.level===5&&s.xp===7&&s.perkPts===5,'multi-rank carry')
     check(stage.innerText.includes('Tracker')&&stage.innerText.includes('+5 skill points')&&stage.innerText.includes('+80 coins')&&stage.innerText.includes('+3 Sweet Bait'),'merged milestone awards')
     check(G.overlay.children.filter(o=>o.name==='Rank bloom').length===1,'reused effect')
+    const a=G.hud.journey()
+    check(a.xp===538&&a.rested===10&&a.ranks===4&&a.points===5,'session accounting')
+    check(stage.dataset.tier==='1'&&G.overlay.getObjectByName('Lantern lotus').visible,'title lotus')
     G.ui.open('bag');run(4)
     check(G.ui.modal&&q('#hud').classList.contains('dim')&&!active(),'pause during a reveal')
     G.ui.close();run(5)
@@ -77,6 +82,20 @@ try{
   })
   await page.setViewportSize({width:1280,height:720})
   await page.evaluate(async()=>{
+    G.ui.open('skills');q('[data-do=grow][data-v=road]').click()
+    const record=()=>JSON.stringify([s.level,s.xp,s.perkPts,s.mile,s.coins,s.bag,G.hud.journey()])
+    const before=record()
+    check(q('.rj-summary').textContent.includes('+538 XP'),'session display')
+    check(q('.rj-distance').textContent===(G.need(5)+G.need(6)+G.need(7)-7)+' XP to go','exact next title cost')
+    check(document.querySelectorAll('.rj-mile').length===12,'all hunter titles')
+    for(const [rank,tier] of [[3,0],[5,1],[10,2],[20,3],[40,4]]){
+      q('[data-do=rankView][data-v="'+rank+'"]').click()
+      check(+q('.rj .rank-event').dataset.tier===tier&&+q('.rj .rank-wings strong').textContent===rank,'tier '+tier)
+      check(before===record(),'preview leaves rewards and progression untouched')
+    }
+    q('.rj-back').click()
+    check(q('.rj h2').textContent==='Tracker','return to current title')
+    G.ui.close()
     G.combat.xp('blade',45);run(2)
     check(notes.textContent.includes('Blade 2')&&notes.textContent.includes('+1 talent point'),'weapon talent')
     const {styleXP}=await import(new URL('ape/experience.js',location.href))
@@ -101,7 +120,19 @@ try{
     check(!active()&&!stage.hidden&&!stage.getAnimations({subtree:true}).length,'system motion preference')
     check(s.level===40&&s.xp===0&&rail.getAttribute('aria-valuetext')==='Max rank'&&rail.firstChild.style.transform==='scaleX(1)','level cap')
     check(stage.querySelectorAll('.rank-gifts span').length<=4,'long reward list')
+    G.ui.open('skills');q('[data-do=grow][data-v=road]').click()
+    check(q('.rj-xp').textContent.includes('Highest rank')&&q('.rj .rank-event').dataset.tier==='4','cap journal')
   })
+  for(const [width,height] of [[920,590],[390,844],[320,640]]){
+    await page.setViewportSize({width,height})
+    await page.evaluate(()=>{
+      run(2)
+      check(q('.growth .rail').clientHeight>=44,'accessible skill rail')
+      for(const el of document.querySelectorAll('.growth,.rj,.rj-summary,.rj-milestones')){
+        check(el.scrollWidth<=el.clientWidth+2,'journal overflow '+innerWidth+' '+el.className)
+      }
+    })
+  }
   assert.deepEqual(errors,[])
   console.log('Passed XP, rested bonus, meter rollover, ranks, stacked awards, mastery, pets, talents, pause, compact layout, reduced motion, catch-up and cap')
 }finally{

@@ -83,7 +83,7 @@ export function createUI(G){
   Object.assign(H,{
     xp(n,track,rested){progress.gain(n,track,rested);who()},
     rank(level,up,got){progress.rank(level,up,got);who()},
-    mastery:progress.mastery,guide:progress.guide,talent:progress.talent,companion:progress.companion,
+    journey:progress.journey,mastery:progress.mastery,guide:progress.guide,talent:progress.talent,companion:progress.companion,
     tamed(q,m){const e=el(`<div class="reveal rankup tamedc">${pages.art.mug(q.kind,q.tint,'huge')}<small>${q.tint?tints[q.tint].name+' ':''}${esc(m.s.name)} tamed</small><h2>${esc(q.name)}</h2><p>${G.save.team.length<G.pets.slots()?'It will walk with you.':'It is waiting in your stable.'} ${m.precise?'+'+min(6,m.precise*2)+' bond · ':''}O to care for it.</p></div>`);if(line.push(e)===1)next()},
     pets(){mates()},tame(t){taming(t)}})
   function mates(){keeper.team(pages.art,esc)}

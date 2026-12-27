@@ -1,0 +1,17 @@
+/* Five equal cells in rank-crest.svg, ordered from the first reeds to Keeper.
+   Anchor each center to the number even when combat crops the wings away. */
+.rank-event{--rank-row:2;--gem-light:#c9ed97}
+.rank-event[data-tier="1"]{--rank-row:1;--gem-light:#74ffcf}
+.rank-event[data-tier="2"]{--rank-row:0;--gem-light:#9eeaff}
+.rank-event[data-tier="3"]{--rank-row:-1;--gem-light:#ffb283}
+.rank-event[data-tier="4"]{--rank-row:-2;--gem-light:#a3fff0}
+.rank-event .rank-wings{
+  background-image:url(rank-crest.svg);
+  background-size:var(--seal) auto;
+  background-position:50% calc(50% + var(--rank-row)*var(--seal)*138/540)
+}
+.rank-event .rank-wings>i{color:var(--gem-light)}
+.rank-event .rank-wings:before{
+  mask-image:radial-gradient(ellipse closest-side,transparent 17%,#000 37%,transparent 78%)
+}
+.rank-event[data-tier="4"] .rank-wings strong{color:#fffbd5;text-shadow:0 1px #160f00,0 0 14px #fdaf3980}

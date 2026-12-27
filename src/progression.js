@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {sound} from '../ape/foley.js'
 import {trees,need,RANKS,titleAt} from './growth.js'
+import {rankTier} from './rank-journal.js'
 import {items} from './items.js'
 import {createRankFX} from './rank-fx.js'
 
@@ -32,6 +33,8 @@ export function createProgression(G,{hud,el,esc,pic,glyph}){
   hud.append(stage)
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
   const calm=()=>reduce.matches||G.save.settings.calm
+  const emptySession=()=>({xp:0,rested:0,ranks:0,points:0})
+  let player=G.save,session=emptySession()
   const floats=new Map(),target=new T.Vector3()
   let event=null,fx=null,amount=0,bonus=0,source='',clock=0,until=0,deposit=0
   let pending=false,fill=ratio(G.save),from=fill,to=fill,moving=false,roll=false
@@ -42,6 +45,8 @@ export function createProgression(G,{hud,el,esc,pic,glyph}){
   }
   function sync(){
     const s=G.save,cap=s.level>=RANKS
+    if(player!==s){player=s;session=emptySession()}
+    meter.classList.toggle('close',!cap&&ratio(s)>=.8)
     meter.setAttribute('aria-valuenow',cap?100:s.xp)
     meter.setAttribute('aria-valuemax',cap?100:need(s.level))
     meter.setAttribute('aria-valuetext',cap?'Max rank':`${s.xp} of ${need(s.level)} XP`)
@@ -56,14 +61,14 @@ export function createProgression(G,{hud,el,esc,pic,glyph}){
     return e
   })
   function flight(){
-    if(G.rooms?.active||G.save.settings.quality===0)return
+    if(G.rooms?.active||G.save.settings.quality===0||!CSS.supports('offset-path','path("M0 0 L1 1")'))return
     target.copy(G.hero.root.position)
     target.y+=1.3
     target.project(G.camera)
     if(Math.abs(target.x)>1||Math.abs(target.y)>1||Math.abs(target.z)>1)return
     const box=medal.getBoundingClientRect(),view=hud.getBoundingClientRect()
     const scale=hud.offsetWidth/view.width
-    if(!Number.isFinite(scale))return
+    if(!Number.isFinite(scale)||!box.width)return
     const x=(target.x+1)*view.width*scale/2,y=(1-target.y)*view.height*scale/2
     const tx=(box.left+box.width/2-view.x)*scale,ty=(box.top+box.height/2-view.y)*scale
     for(const [i,e] of sparks.entries()){
@@ -76,6 +81,8 @@ export function createProgression(G,{hud,el,esc,pic,glyph}){
   }
   function pulse(){
     if(calm())return
+    meter.animate([{filter:'brightness(2.1)',boxShadow:'0 0 12px #e6c466'}, {filter:'brightness(1)'}],
+      {duration:540,easing:'ease-out'})
     medal.animate([{filter:'brightness(2) drop-shadow(0 0 9px #ffe386)',transform:'scale(1.16)'},
       {filter:'none',transform:'none'}],{duration:470,easing:'ease-out'})
   }
@@ -83,8 +90,11 @@ export function createProgression(G,{hud,el,esc,pic,glyph}){
     if(clock>=until-.72){amount=0;bonus=0;source=track}
     if(track!==source)source=null
     amount+=n;bonus+=rested;until=clock+2.15
-    const tree=trees[source]
-    total.innerHTML=`<i>${star}</i><strong>+${amount}<small> XP</small></strong>${tree?`<b>${esc(tree.name)}</b>`:''}${bonus?`<em>${bonus} rested</em>`:''}`
+    session.xp+=n;session.rested+=rested
+    const tree=trees[source],s=G.save
+    const near=s.level<RANKS&&ratio(s)>=.8
+    const detail=near?`<b class="xp-close">${need(s.level)-s.xp} to rank ${s.level+1}</b>`:tree?`<b>${esc(tree.name)}</b>`:''
+    total.innerHTML=`<i>${star}</i><strong>+${amount}<small> XP</small></strong>${detail}${bonus?`<em>${bonus} rested</em>`:''}`
     total.classList.remove('leaving')
     total.hidden=false
     if(!moving){from=fill;deposit=clock;moving=true}
@@ -115,6 +125,7 @@ export function createProgression(G,{hud,el,esc,pic,glyph}){
   function guide(n,t){note('guide',n,'','study','#ade3a0',['','Field guide updated','Damage against this beast +8%','Fully studied'][t])}
 
   function rank(level,up,got){
+    session.ranks+=up;session.points+=rankRewards(up,got).points
     const merge=event&&(!event.started||clock-event.start<1.2)
     event={level,up:up+(merge?event.up:0),got:merge?[...event.got,...got]:got,started:false}
     roll=true
@@ -141,14 +152,15 @@ export function createProgression(G,{hud,el,esc,pic,glyph}){
       <div class="rank-caption">${eyebrow}</div><h2>${esc(heading)}</h2>
       <div class="rank-gifts">${rewards.map(x=>`<span>${x}</span>`).join('')}</div>
       ${r.points?`<div class="rank-next">${key}Skills</div>`:''}`
+    stage.dataset.tier=rankTier(level)
     stage.classList.toggle('milestone',major)
     stage.classList.toggle('at-cap',cap)
     stage.hidden=false
     stage.classList.remove('leaving')
     event.start=clock;event.started=true
     event.until=clock+(cap?5.4:major?4.45:3.25)
-    sound(major?'rank-milestone':'rank-up')
-    if(!calm()&&!G.rooms?.active)(fx??=createRankFX(G)).play(true,major)
+    sound(cap?'rank-cap':major?'rank-milestone':'rank-up')
+    if(!calm()&&!G.rooms?.active)(fx??=createRankFX(G)).play(true,major,cap)
   }
   const reveal=hud.querySelector('#reveal'),boss=hud.querySelector('#boss')
   function tick(dt){
@@ -198,5 +210,5 @@ export function createProgression(G,{hud,el,esc,pic,glyph}){
     }
     fx?.update(dt,still||G.rooms?.active)
   }
-  return {sync,tick,gain,mastery,rank,guide,talent,companion}
+  return {sync,tick,gain,mastery,rank,guide,talent,companion,journey:()=>({...session})}
 }

@@ -1,0 +1,85 @@
+/* Hunter rank, reached from the medallion in Skills. */
+#menu .growth:has(.rj){min-width:0;overflow:hidden}
+#menu .growth:has(.rj) .rail{width:clamp(173px,16vw,220px)}
+#menu .rj{container-type:inline-size;display:flex;gap:0;padding:0;background:#071a19;overflow:auto}
+#menu .rj-vista{
+  position:relative;overflow:hidden;padding:clamp(15px,3vh,32px) 5% 22px;text-align:center;
+  background:linear-gradient(180deg,#132e3099,#09232336 50%,#041818ed 99%),url(./firmament.svg) center 73%/cover
+}
+#menu .rj-back{position:absolute;top:10px;left:12px;z-index:2;padding:6px 10px;background:#061b1a98;border-radius:3px;font-size:12px}
+#menu .rj .rank-event{--seal:min(80cqw,47vh,472px);position:relative;display:grid;justify-items:center}
+#menu .rj .rank-wings:before{opacity:.42}
+#menu .rj-label,#menu .rj-what>span{color:#9de4cc;font:700 11px/1.4 inter;letter-spacing:.19em;text-transform:uppercase}
+#menu .rj h2{
+  margin:4px auto 14px;color:#ffe6a8;font:700 clamp(22px,5.1cqw,38px)/1.16 cinzel;
+  text-shadow:0 2px 2px #042018,0 1px 18px #f4be5344
+}
+#menu .rj-xp,#menu .rj-rail{position:relative;width:min(85%,485px);margin-inline:auto}
+#menu .rj-xp{display:flex;justify-content:space-between;margin-bottom:6px;font:600 12px inter;color:#e9ffe9}
+#menu .rj-rail{height:8px;transform:skewX(-20deg);background:#041313;box-shadow:0 0 0 1px #b5b68790}
+#menu .rj-rail span{display:block;height:100%;background:linear-gradient(90deg,#158f80,#8efbe3 85%,#ffe8a9);box-shadow:0 0 10px #83ffbf50}
+#menu .rj-rail:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#02151377 calc(10% - 1px) 10%)}
+#menu .rj-focus{
+  display:flex;align-items:center;flex-wrap:wrap;gap:7px 18px;padding:14px 4%;border-block:1px solid #e4ba705c;
+  background:linear-gradient(110deg,#72583142,#33635439 64%,transparent)
+}
+#menu .rj-what{display:grid;gap:3px}
+#menu .rj-what>span{font-size:10px;letter-spacing:.14em}
+#menu .rj-what>strong{font:700 clamp(15px,2.6cqw,19px) cinzel;color:#ffe7a8}
+#menu .rj-loot{display:flex;align-items:center;gap:6px 13px;flex-wrap:wrap}
+#menu .rj-distance{display:flex;align-items:center;gap:5px;margin-left:auto;color:#a3f0dc;font:600 13px inter}
+#menu .rj-distance .glyph{width:16px;height:16px}
+#menu .rj-route{padding:18px 4%}
+#menu .rj-line{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+#menu .rj-line h3,#menu .rj-summary h3{font:650 18px cinzel;margin:0;color:#f6e6c4}
+#menu .rj-line span,#menu .rj-help{font:500 12px/1.5 inter;color:#b3c8bd}
+#menu .rj-help{margin:14px 0 0}
+#menu .rj-milestones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#menu .rj-mile{
+  display:flex;align-items:center;justify-content:flex-start;text-align:left;position:relative;min-height:45px;gap:10px;
+  padding:7px 10px;white-space:normal;color:#b2c4c0;background:linear-gradient(120deg,#16413a61,#23434134);
+  border:1px solid #8caa9835;border-radius:2px;box-shadow:none;font:550 13px/1.2 inter
+}
+#menu .rj-mile>b{
+  position:relative;display:grid;place-items:center;width:28px;height:28px;flex:none;
+  border:1px solid #72837c;border-radius:50%;font:650 13px inter;color:#b0c6be
+}
+#menu .rj-mile.earned{background:linear-gradient(110deg,#2d755e61,#12372c6e);color:#e0ffea}
+#menu .rj-mile.earned>b{border-color:#8bdfbb;color:#9afad7;box-shadow:inset 0 0 0 2px #0b3634,inset 0 0 0 3px #627c65}
+#menu .rj-mile.next{border-color:#ac954a;background:linear-gradient(115deg,#79532f70,#42352c27);color:#ffe4a3}
+#menu .rj-mile.next>b{border-color:#f9d490;color:#ffdf95}
+#menu .rj-mile:hover,#menu .rj-mile[aria-pressed=true]{border-color:#f2da91;color:#fff8d6;background:#755f2f61}
+#menu .rj-mile[aria-pressed=true]:after{content:'';position:absolute;inset:0 auto 0 0;width:2px;background:#f7d389}
+#menu .growth .rj-summary{width:clamp(228px,21vw,324px);padding:22px 18px;display:flex;flex-direction:column;align-items:stretch;gap:8px;background:#061714eb;overflow:auto}
+#menu .rj-summary>*{flex:none}
+#menu .rj-summary .rj-earned{font:700 40px/1.15 cinzel;color:#ffda8e}
+#menu .rj-earned span{font-size:19px}
+#menu .rj-summary p{margin:0;font:500 13px/1.45 inter;color:#d4e3d9}
+#menu .rj-summary p.rj-rest{color:#a7dded}
+#menu .rj-summary h3{padding-top:15px;border-top:1px solid var(--line);margin-top:8px}
+#menu .rj-summary dl{display:grid;grid-template-columns:1fr auto;gap:6px 9px;font:500 13px/1.45 inter;margin:0}
+#menu .rj-summary dt{display:flex;gap:6px;align-items:center}
+#menu .rj-summary dt .glyph{width:16px;height:16px}
+#menu .rj-summary dd{margin:0;color:#fbefd4;text-align:right;font-variant-numeric:tabular-nums}
+#menu .rj-mix{display:flex;gap:2px;overflow:hidden;height:7px;border-radius:2px;margin:2px 0 5px}
+#menu .rj-mix i{min-width:3px}
+@container(max-width:520px){
+  #menu .rj-milestones{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #menu .rj-mile{padding:6px;gap:6px;font-size:12px}
+  #menu .rj-distance{margin-left:0}
+  #menu .rj-vista:has(.rj-back){padding-top:36px}
+}
+@media(max-width:990px),(max-height:575px){
+  #menu.p-skills .growth:has(.rj){
+    display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:58px auto auto;overflow-y:auto;align-content:start
+  }
+  #menu .growth:has(.rj) .rail{width:100%;flex-direction:row;overflow-x:auto;padding:4px;gap:6px}
+  #menu .growth:has(.rj) .rail :is(h5,.me span+span){display:none}
+  #menu .growth:has(.rj) .rail .me .medal{width:35px;height:35px}
+  #menu .growth:has(.rj) .rail button{flex:none;padding:4px 7px}
+  #menu .growth .rj,#menu .growth .rj-summary{overflow:visible;width:100%;max-width:100%}
+  #menu .rj-vista{padding-block:10px 16px}
+  #menu .rj .rank-event{--seal:min(72cqw,275px)}
+  #menu .rj-focus{padding-block:10px}
+  #menu .growth .rj-summary{border-top:1px solid var(--line)}
+}
