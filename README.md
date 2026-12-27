@@ -102,6 +102,10 @@ The host can press **E** at a war standard to start Castle Wars or at an ember b
 
 ## Tame, level and grow
 
+- **Set the rhythm.** In the bell drill select **Patient** for 35% more time and 15% slower trust gain, **Steady** for normal timing, or **Bold** for a 25% shorter cue and 25% faster gain. The setting applies to practice and wild tames. Two precise releases earn a shield against one miss.
+- **Plan a mounted fight.** Under **Beasts → Riding → Battle**, select a move to preview its animation, reach and timing. Choose **Shockwave** to strike nearby wild enemies within 7 m or **Lifebloom** to heal rider and mount by 25% of their maximum health. Each mount remembers its call.
+- **Fight from the saddle.** Use **Tab** to lock a wild target, **[** or **]** to switch and **Q** to dash on land or in flight. Face the attacker and hold **X** to block 60% of a hit for 8 stamina. Brace within 0.24 seconds of impact to block the whole hit and earn 40 resolve. Landed hits build 25 resolve up to once per 0.6 seconds. Press **Z** at 100 resolve to use the selected call. The HUD shows controls for your current input device.
+
 - **Change the look.** Moonrise puts the menus and HUD under a night sky. Uncheck **Settings → Interface → Moonrise theme** for the original palette. This choice saves with the character.
 - **Try the bell.** In **O → Stable** before your first tame, or in a tameable species’ field guide, expand **Practice the bell**. Hold the practice button and release on the signal. Aim for three precise releases. Practising costs no bait.
 - **Make a steady approach.** Track your intended tame, face it from within 19 m and stand still for 1.8 seconds before throwing. When the bar fills, bait starts you eight percentage points closer to full trust. Moving or changing targets resets the bar.
@@ -166,6 +170,7 @@ node tools/test-castle-coop.mjs
 node tools/test-adventure.mjs
 node tools/test-motion.mjs
 node tools/test-keeper.mjs
+node tools/test-outrider.mjs
 node --test tools/test-ride-handling.mjs
 node tools/test-tide.mjs
 node tools/test-skies.mjs

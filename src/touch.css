@@ -142,7 +142,20 @@
 .using-touch #ui #hud #chat .log{grid-column:1/-1}
 .using-touch #ui #hud #chat :is(input,#touch-send){pointer-events:auto;min-height:46px;min-width:0;width:100%;margin:0}
 .using-touch #ui #hud #chat #touch-send{background:#f6d796;color:#17231d;border-radius:7px;border:none}
-.using-touch #ui #hud #flight{max-width:34vw;top:calc(var(--tt) + 49px);bottom:auto}
+.using-touch #ui #hud #flight{max-width:34vw;top:calc(var(--tt) + var(--radar) + 6px);bottom:auto;right:var(--rt)}
+.using-touch #ui #hud #flight .flight-line>.glyph{display:none}
+.using-touch #ui #hud #flight .flight-line{gap:5px}
+.using-touch #ui #hud #flight :is(.stride-line,.power){margin-block:3px 0}
+@media(min-width:611px){
+ .using-touch #ui #hud:has(#flight:not([hidden])) #feed{right:calc(var(--rt) + min(34vw,235px) + 6px);top:calc(var(--tt) + var(--radar) + 14px)}
+ .using-touch #ui #hud #flight{width:min(34vw,235px);padding:5px 8px}
+ .using-touch #ui #hud #flight .ride-clock{margin-top:3px;padding:0}
+ .using-touch #ui #hud #flight .ride-clock>div{margin:2px 0}
+}
+@media(min-width:611px) and (max-height:370px){
+ .using-touch #ui #hud #flight{transform:scale(.8);transform-origin:top right}
+ .using-touch #ui #hud #flight:has(.ride-clock:not([hidden])) .saddle-panel{display:none}
+}
 .using-touch #ui #hud #flight :is(kbd,small){display:none}
 .using-touch #ui #hud #tame{bottom:calc(var(--bt) + 64px);max-width:40vw}
 .using-touch #ui #hud #sk-helm .sk-panel{bottom:calc(var(--bt) + 38px);width:min(40vw,340px)}
@@ -174,6 +187,8 @@
  .using-touch:has(.mirror) #ui #hud #prompt:not(:empty){left:var(--lt);right:auto}
  .using-touch #ui #hud #feed{top:calc(var(--tt) + 121px);max-width:47vw}
  .using-touch #ui #hud #boss,.using-touch #ui #hud #flight{top:calc(var(--tt) + 181px);max-width:90vw;width:90vw}
+ .using-touch #ui #hud #flight{left:5vw;right:auto;transform:none}
+ .using-touch #ui #hud:has(#boss.on) #flight{top:calc(var(--tt) + 245px)}
  .using-touch #ui #hud #buildbar,.using-touch #ui #hud #tame{bottom:calc(var(--bt) + 313px);max-width:92vw}
  .using-touch #ui #hud #sk-helm .sk-panel{width:88vw;bottom:calc(var(--bt) + 235px)}
  .using-touch #ui #toast{bottom:calc(var(--bt) + 315px);max-width:92vw}

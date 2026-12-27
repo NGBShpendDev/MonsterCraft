@@ -1,5 +1,8 @@
 # Mirewild release notes
 
+- Keep the mounted actions in `src/outrider.js` with the hooks in pets, input, survival, UI and networking. The character saves `tameMethod` and each pet saves its chosen `call`. Charge, dash and brace are temporary. Only the rider resolves a call. Peers play the animation. Run `node tools/test-outrider.mjs` with Playwright and Chrome. Set `GAME_URL` to a trailing-slash game URL and `SHOTS` to an output directory to check a hosted build in an isolated profile.
+- Adaptive resolution in `gfx.js` changes the canvas dimensions before drawing the next frame. Changing them after a draw clears the frame. Keep the first draw under the loading screen and retain the live portrait canvas on menu updates.
+
 - The Moonrise palette lives in `src/moonrise.css` and `src/moonrise.svg`. Load it after the menu styles and before touch controls. Keep it loaded for the riding and practice layouts even if `settings.moonrise` is false. The default is on.
 - Companion practice, the optional steady bait bonus and measured rides use `src/ride-handling.js`, `src/riding-book.js`, the Menagerie tabs and hooks in pets, keeper-hud and player. Keep the unrelated cart module `handling.js` intact in SwampDock. Only `pace` and `rides` save on each pet. There are no new network operations. Run `node --test tools/test-ride-handling.mjs` and `node tools/test-tide.mjs` alongside keeper and flight tests. The browser test accepts `GAME_URL` pointing to a trailing-slash game root and an optional `SHOTS` directory.
 - Hunts uses `lodge.js`, `lodge.css`, `lodge-pass.svg` and `hunt-route.js`. The optional `huntNext` and `huntStars` arrays live on the character. `survive.js` advances the route within the existing bounty rule.

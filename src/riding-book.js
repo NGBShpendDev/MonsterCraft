@@ -95,7 +95,7 @@ export function ridingBook(G,ui){
       <button data-do="rideTab" data-v="battle" aria-pressed="${battle}">${glyph('shield')} Battle</button></nav>
     ${battle?tactics:travel}
     </aside>`
-  return `<div class="den-grid riding-book">${list}${centre}${notes}</div>`
+  return `<div class="den-grid riding-book" data-scroll="ride-grid-${id}">${list}${centre}${notes}</div>`
 }
 
 export function ridingActions(G,sel){
