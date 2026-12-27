@@ -19,6 +19,7 @@ import {createCombat} from './combat.js'
 import {createGrowth} from './growth.js'
 import {createPets} from './pets.js'
 import {createSurvival,fresh,upgrade,lookOf} from './survive.js'
+import {createSiege} from './siege-table.js'
 import {createBuild} from './build.js'
 import {createWorldState,freshWorld} from './world-state.js'
 import {createNet} from './net.js'
@@ -80,7 +81,7 @@ async function boot(){
   step(6,'Raising the land');const [s]=await Promise.all([loadSurfaces(),loadWorld()])
   step(24,'Growing the swamp');[G.terrain,G.water,G.flora]=await Promise.all([createTerrain(G.gfx,s),createWater(G.gfx),createFlora(G.gfx,s)]);G.flora.near=treesNear
   step(48,'Opening the market');G.town=await createTown(G,s);G.overlay.userData.lit=G.scene;G.fx=effects(G.overlay)
-  step(60,'Waking the ape');G.input=createInput(document.querySelector('#view'));createUI(G);createNet(G)
+  step(60,'Waking the ape');G.input=createInput(document.querySelector('#view'));G.siege=createSiege(G);createUI(G);createNet(G)
   G.hero=await createHero(load,lookOf(G.save));G.scene.add(G.hero.root);createPlayer(G);G.player.reset(start.x,start.z,start.yaw)
   // a soft halo sprite for sparks and spells
   const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.25,'#fff8');r.addColorStop(1,'#0000');g.fillStyle=r;g.fillRect(0,0,64,64);const halo=new T.CanvasTexture(c)
@@ -157,6 +158,7 @@ G.tick=dt=>{
   I.end()}
 let orbit=.6
 G.draw=dt=>{
+  if(G.siege?.active)return
   if(paused())dt=0
   const c=G.camera
   if(!G.playing&&!G.hold){orbit+=dt*.012;const r=74;c.position.set(Math.sin(orbit)*r,21,Math.cos(orbit)*r);c.lookAt(Math.sin(orbit+2.6)*30,7,Math.cos(orbit+2.6)*30);G.hero.root.visible=false}
@@ -177,6 +179,6 @@ boot().then(async()=>{
       if(flight||q.has('taming'))await G.pets.practice(flight)
     }
   }
-  G.ui.ready()}else G.ui.title();G.draw(.1);window.ready=true;if(q.has('hold'))return
+  G.ui.ready();if(q.has('siege'))G.siege.open()}else G.ui.title();G.draw(.1);window.ready=true;if(q.has('hold'))return
   let l=performance.now();(function f(n){requestAnimationFrame(f);const ms=n-l,dt=min(.05,max(.001,ms/1000));l=n;G.tick(dt);G.draw(dt);if(G.save.settings.pace!==false&&!document.hidden)G.gfx.pace(ms)})(l)
 }).catch(e=>{console.error(e.stack);step(100,'Something went wrong: '+e.message);window.ready='error'})

@@ -4,6 +4,9 @@ import * as T from 'three'
 import {createSpellFx} from '../ape/spellfx.js'
 import {createStyleFx} from '../ape/stylefx.js'
 import {createSchools,schools,styles,tint,melee,poseOf} from '../ape/styles.js'
+import {linkMove,extraBeat,accent,rewardAccent,followBeats} from './combat-links.js'
+import {combatCues} from './combat-cues.js'
+import {battleEffects} from './battle-fx.js'
 import {contactEffects} from './contact-fx.js'
 import {createArrows,loft} from './arrows.js'
 import {spells,manaCost,cooldown,damageFor,reaction,markDuration,hasStarfall,starfall,onSpellHit} from '../ape/magic.js'
@@ -31,6 +34,9 @@ export async function createCombat(G){
   function drawBolts(dt){bc.fill(0);const e=camera.position,s=V(),d=V();bolts.forEach((b,k)=>{b.t+=dt;const f=max(0,1-b.t/b.d)*(.6+.4*random());for(let i=0;i<N;i++){const A=b.pts[i],B=b.pts[i+1];d.subVectors(B,A);s.subVectors(e,A).cross(d).normalize().multiplyScalar(b.w*(1+(1-f)));const o=(k*N+i)*18,v=[A.x+s.x,A.y+s.y,A.z+s.z,A.x-s.x,A.y-s.y,A.z-s.z,B.x+s.x,B.y+s.y,B.z+s.z,B.x+s.x,B.y+s.y,B.z+s.z,A.x-s.x,A.y-s.y,A.z-s.z,B.x-s.x,B.y-s.y,B.z-s.z];bp.set(v,o);for(let q=0;q<6;q++)bc.set([b.c.r*6+1.5,b.c.g*6+1.5,b.c.b*6+1.5,f],(k*N+i)*24+q*4)}});for(let i=bolts.length-1;i>=0;i--)if(bolts[i].t>bolts[i].d)bolts.splice(i,1);boltMesh.visible=bolts.length>0;boltG.attributes.position.needsUpdate=boltG.attributes.color.needsUpdate=true}
   const spellFx=G.spellFx=createSpellFx(overlay,camera,hero,G.fx,breath,calm)
   const contacts=G.contactFx=contactEffects(G)
+  const effects=G.battleFx=battleEffects(G)
+  const cues=combatCues(G)
+  let dodgeTarget=null,linkAt=-Infinity
   const visual=createStyleFx(overlay,hero,p,G.fx,{lightning},forms,finishers,shapes,calm,spellFx.impacts,combo,flow,insignia)
   // ---- progress
   save.schools??={};save.skills??={magic:{xp:0,learned:[]}};save.style=save.school=schoolOf(save)
@@ -44,7 +50,7 @@ export async function createCombat(G){
   const foes=()=>G.foes(),alive=e=>e&&!e.dead&&!e.gone
   const C=G.combat={weaponTint:id=>sparkOf[weapons[id]?.element],get action(){return action},get locked(){return C.lock},get target(){return C.lock||C.soft},get ranged(){return save.school==='magic'||save.school==='bow'},get drawing(){return drawing},get draw(){return draw},get combo(){return chain},get storm(){return storm},lock:null,soft:null,charge,ready,book,skills,styles,schools,spells,visual,trainMagic,
     guarding:()=>P.guarding||guardUntil>G.t,primed:()=>answer>G.t,
-    cancel(){action=null;pending=null;castAt=null;P.cast=0;drawing=false;draw=0},reset(){C.cancel();chain=0;P.guarding=false;P.bow=null;hero.held.clash=null;contacts.clear();visual.clear()},
+    cancel(){action=null;pending=null;castAt=null;P.cast=0;drawing=false;draw=0},reset(){C.cancel();chain=answer=0;linkAt=-Infinity;dodgeTarget=null;cues.hide();effects.clear();P.guarding=false;P.bow=null;hero.held.clash=null;contacts.clear();visual.clear()},
     train:(id,n)=>id==='magic'?trainMagic(n):book.train(id,n)}
   C.toggleLock=()=>{if(C.lock)C.lock=null;else{C.lock=pick();if(!C.lock)G.hud.toast('No target ahead')}}
   function pick(){let b=null,s=1e9;const f=aim;for(const e of foes()){if(!alive(e)||e.state==='calm'||e.state==='bait')continue;const dx=e.pos.x-p.x,dz=e.pos.z-p.z,d=hypot(dx,dz)-(e.r||.5);if(d>30)continue;const c=(dx*f.x+dz*f.z)/max(.1,hypot(dx,dz));if(d>5&&c<.55)continue;const q=d*(1.7-c)-(e===C.soft?1.5:0);if(q<s){s=q;b=e}}return b}
@@ -78,17 +84,16 @@ export async function createCombat(G){
     if(e.boss){e.stag=(e.stag||0)+h.n*h.w;if(e.stag>e.max*.12&&!(e.down>G.t-6)){e.stag=0;e.down=G.t+2.4;e.act=null;G.event('topple',e)}}
     if(e.hp<=0)G.beastsys.die(e,h.by)}
   C.block=(e,dmg=0)=>{if(!(P.guarding||guardUntil>G.t))return false;const perfect=P.guarding&&G.t-P.guardAt<.24||guardUntil>G.t;const cost=perfect?0:8+dmg*.45;S.stamina=max(0,S.stamina-cost);S.rest=.8;contacts.defend(e,perfect,S.stamina<=0);techniqueSound('warden','block')
-    if(perfect){answer=G.t+3;P.parry=1;gainCharge(save.school,18);G.hud.number(V(p.x,p.y+2.2,p.z),'Perfect guard','good');if(e&&!e.pvp&&!e.boss&&G.net)C.damage(e,18,{school:save.school,stun:1.2,name:'Riposte'})}
+    if(perfect){dodgeTarget=null;answer=G.t+3;P.parry=1;gainCharge(save.school,18);G.hud.number(V(p.x,p.y+2.2,p.z),'Perfect guard','good');if(e&&!e.pvp&&!e.boss&&G.net)C.damage(e,18,{school:save.school,stun:1.2,name:'Riposte'})}
     if(S.stamina<=0){P.guarding=false;P.hurt=.46;G.hud.toast('Guard broken');return false}return true}
-  C.evade=()=>{
+  C.evade=attacker=>{
+    dodgeTarget=attacker||C.lock||pick()
+    effects.evade(hero)
+    if(G.net.online)G.net.send('act',{s:'cadence',i:0})
     answer=G.t+2
     gainCharge(save.school,10)
     G.hud.number(V(p.x,p.y+2.15,p.z),'Perfect dodge','good')
-    if(!calm()){
-      G.fx.seal(V(p.x,p.y+.12,p.z),0x94fce2,2.4)
-      G.fx.emit(p,0x89ffdb,.8,12)
-      stop=max(stop,.045)
-    }
+    if(!calm())stop=max(stop,.045)
   }
   C.counterLeft=()=>max(0,answer-G.t)
   function gainCharge(id,n){const B=bonus(),a=charge[id];charge[id]=min(100,a+n*(B.charge||1));if(a<100&&charge[id]===100&&id===save.school){sound('relic');G.hud.toast('Finisher ready · Z')}}
@@ -121,35 +126,63 @@ export async function createCombat(G){
     if(full&&a.i===0){if(m.full?.slow)q.slow=m.full.slow;q.crit=.08+(m.full?.crit||0)}if(m.burn)q.burn=m.burn;if(el==='fire')q.burn=max(q.burn||0,4);const enchant=weapons[a.bow]?.element;if(el==='poison'||enchant==='poison')q.burn=max(q.burn||0,5);if(enchant==='gloom')q.mark=5
     q.point=at;if(!C.damage(t,power,q))return;bowSound('hit');if(full||m.great)G.fx.flash(at,spark,1.2);P.shake=max(P.shake,m.great?.4:.05)
     credit(a,full&&a.i===0?m.full:null)}
+  // The timed second press gives back part of the meter, once, only
+  // after the last beat and a confirmed hit (even on a delayed arrow).
+  function refund(a){
+    if(!a.finalSent||!rewardAccent(a))return
+    gainCharge(a.school,12)
+    G.hud.number(V(p.x,p.y+2.1,p.z),'Encore +12','good')
+  }
   // the first blow of an action that lands pays for all of it
-  function credit(a,extra){const {m,school:id}=a;if(m.each&&a.paid!==a.beat){a.paid=a.beat;boon(m.on,id)}if(a.landed)return;a.landed=true;gainCharge(id,m.ultimate?0:a.i?14:7);xp(id,m.ultimate?20:a.i?12:6);if(!m.each)boon(m.on,id);boon(extra,id)}
+  function credit(a,extra){const {m,school:id}=a;if(m.each&&a.paid!==a.beat){a.paid=a.beat;boon(m.on,id)}if(a.landed)return;a.landed=true
+    if(a.timed){
+      S.stamina=min(S.maxStamina,S.stamina+4)
+      gainCharge(id,3);effects.link(hero,a)
+      G.hud.number(V(p.x,p.y+1.95,p.z),'In rhythm','good')
+    }
+    refund(a);gainCharge(id,m.ultimate?0:a.i?14:7);xp(id,m.ultimate?20:a.i?12:6);if(!m.each)boon(m.on,id);boon(extra,id)}
   function boon(o,id){if(!o)return;if(o.heal)G.heal(o.heal);if(o.stam)S.stamina=min(S.maxStamina,S.stamina+o.stam);if(o.refresh!=null)ready[id][o.refresh]=0;if(o.prime&&id===save.school){chain=2;until=G.t+2.4}}
   // ---- techniques
   const stuck_=()=>P.climb||P.swing||P.swim.active||P.work||P.dodge>0||P.travel.active
-  function press(i,pull=null){
+  function press(i,pull=null,tapped=-Infinity){
+    // Store the input timestamp, not the eventual animation start time.
+    // Recovery retries must not prolong the buffer or generate free hits.
+    if(P.dodge>0&&melee(save.school)){
+      if(P.dodge<=.5||P.evaded)pending={i,pull,tapped,end:G.t+P.dodge*.46+.16,roll:true}
+      return
+    }
     const id=save.school;if(id==='magic'&&i<5)return cast(i)
     let m=book.moveFor(id,i);const st=styles[id];if(stuck_())return
-    const wait=max((ready[id][i]||0)-G.t,action?linkTime(action)-action.age:0);if(wait>0){if(max((ready[id][i]||0)-G.t,action?linkTime(action,true)-action.age:0)<=.26)pending={i,end:G.t+.32,pull};return}
+    const wait=max((ready[id][i]||0)-G.t,action?linkTime(action)-action.age:0);if(wait>0){if(max((ready[id][i]||0)-G.t,action?linkTime(action,true)-action.age:0)<=.26)pending={i,end:G.t+.32,pull,tapped};return}
     pending=null;if(m.ultimate&&charge[id]<100)return fail('Finisher charge '+floor(charge[id])+'%')
     if(id==='bow'&&!m.ultimate){
       if(!quiver())return fail('No arrows. Craft some with J.')
       if(G.count(save.arrow)<m.ammo)return fail(m.name+' needs '+m.ammo+' arrows. Craft more with J.')
     }
     const res=st.resource,cost=m.cost*(res==='mana'&&G.buff('mind')?.7:1);if(S[res]<cost)return fail('Not enough '+res)
+    if(G.t>until)chain=0
+    const timed=chain>0&&melee(id)&&!m.ultimate&&tapped>=linkAt&&tapped-linkAt<=.21
+    m=linkMove(m,id,i,chain===2)
     const step3=i===0&&melee(id)?chain:0;if(m.combo?.[step3])m={...m,...m.combo[step3]};m.color=tint(id)
-    const shot=id==='bow'||m.shot,e=C.lock||(shot?null:pick()),d=e?gap(e.pos,p)-(e.r||.5)*.75:1e9;let ghost=null
+    const chase=i===0&&melee(id)&&answer>G.t&&alive(dodgeTarget)&&dodgeTarget.pos&&!dodgeTarget.pvp&&
+      (!C.lock||C.lock===dodgeTarget)&&gap(p,dodgeTarget.pos)<m.reach+3.25&&Math.abs(p.y-dodgeTarget.pos.y)<2.5
+    const shot=id==='bow'||m.shot,e=chase?dodgeTarget:C.lock||(shot?null:pick()),d=e?gap(e.pos,p)-(e.r||.5)*.75:1e9;let ghost=null
     if(m.form==='rain'){const t=aimAt(),l=hypot(t.to.x-p.x,t.to.z-p.z),k=min(1,m.reach/max(1,l)),x=p.x+(t.to.x-p.x)*k,z=p.z+(t.to.z-p.z)*k;ghost={pos:V(x,max(0,height(x,z)),z),h:1.4,dead:false,gone:true,ghost:true}}
     else if(m.remote&&(!alive(e)||d>m.reach)){const r=min(m.reach,11),q=V(p.x+aim.x*r,0,p.z+aim.z*r);q.y=max(0,height(q.x,q.z));ghost={pos:q,h:1.4,dead:false,gone:true,ghost:true}}
     const T_=ghost||e,face=alive(e)&&d<m.reach+5||ghost?T_:null,dir=face?V(face.pos.x-p.x,0,face.pos.z-p.z):!shot&&P.moveDir?.lengthSq()?P.moveDir.clone():aim.clone();if(dir.lengthSq()<.001)dir.copy(aim);dir.normalize()
     const step=alive(e)&&!m.travel&&['cut','bash','smash','cross','thrust','flurry'].includes(m.form)&&d<m.reach+1.2,travel=m.travel<0?m.travel:m.travel?(alive(e)&&d<m.reach+4?min(m.travel,max(0,d-1.3)):m.travel*.75):step?min(1.1,max(0,d-m.reach+.9)):0
     const we=id==='bow'?null:weapons[save.weapon]?.element
     action={id:poseOf(id,m),school:id,plain:id!=='magic',spark:melee(id)?sparkOf[we]:undefined,i,m,ticket:{},branch:null,age:0,beat:0,dir,center:(m.remote?T_.pos:p).clone(),e:T_||{pos:p.clone().addScaledVector(dir,3),h:1.6,dead:false},remote:!!m.remote,travel,offset:0,airborne:P.falling||m.form==='leap',chain:step3||(i===2&&melee(id)?chain:0),landed:false,beats:m.beats||[m.contact],stride:0,freedom:0,draw:pull??undefined,weapon:save.weapon,bow:save.bow}
+    action.timed=timed;action.chase=!!chase
+    if(chase||m.route==='spear'&&alive(e)&&d<m.reach+2)
+      action.travel=max(action.travel,clamp(d-1.45,0,chase?3.25:2.1))
+    if(m.route){chain=0;linkAt=-Infinity}
     if(id==='spear')arrows.ready(hero)
     P.idle=0;if(m.ultimate){charge[id]=0;G.player.shake=.2;if(id==='magic')sound('gate')}else ready[id][i]=G.t+m.cd*(1-(bonus().haste||0));if(cost){S[res]-=cost;if(res==='stamina')S.rest=.5}
     if(id==='bow'){action.shaft=m.ultimate?'arrow':save.arrow;action.paidArrows=m.ammo||0;if(action.paidArrows){G.pay({[action.shaft]:action.paidArrows});G.hud.quiver?.()}if(m.contact>.1)bowSound('draw');aimEnd=G.t+m.duration+.9}
     if(m.form==='leap')P.launch(10.5);if(m.form==='hop'&&!P.falling)P.launch(4.6)
     if(!action.plain)visual.begin(action);if(id!=='bow')techniqueSound(id,m.ultimate&&id==='magic'?'rise':'swing',i);if(m.ultimate&&melee(id))techniqueSound(id,'rise',1)
-    const packet={i,s:id,y:+atan2(dir.x,dir.z).toFixed(2),e:e?.id,c:action.chain,v:m.variant};if(shot){const t=aimAt().to;packet.n=m.n;packet.target=[+t.x.toFixed(1),+t.y.toFixed(1),+t.z.toFixed(1)];packet.k=action.shaft||'arrow'}if(ghost)packet.target=[+ghost.pos.x.toFixed(1),+ghost.pos.y.toFixed(1),+ghost.pos.z.toFixed(1)];G.net.send('act',packet)}
+    const packet={i,s:id,route:m.route,pace:timed||undefined,chase:chase||undefined,y:+atan2(dir.x,dir.z).toFixed(2),e:e?.id,c:action.chain,v:m.variant};if(shot){const t=aimAt().to;packet.n=m.n;packet.target=[+t.x.toFixed(1),+t.y.toFixed(1),+t.z.toFixed(1)];packet.k=action.shaft||'arrow'}if(ghost)packet.target=[+ghost.pos.x.toFixed(1),+ghost.pos.y.toFixed(1),+ghost.pos.z.toFixed(1)];G.net.send('act',packet)}
   function hurl(a){
     const from=hero.staff.getWorldPosition(V()),{to,e}=aimAt(),aimed=to.clone();if(e?.vel&&!e.pvp)aimed.addScaledVector(e.vel,min(.5,from.distanceTo(to)/46)*.7);const w=weapons[a.weapon]?.element;bowSound('loose',1)
     arrows.shoot({from,vel:loft(from,aimed,46),kind:'spear',owner:hero,weapon:a.weapon,tint:a.spark,hit:(t,s,at)=>{const q={school:'spear',weapon:a.weapon,element:w,weight:.7,heavy:1,name:'Hurl',point:at,burn:a.m.on?.burn};touch(q,w,true);if(C.damage(t,a.m.power,q)){visual.contact({...a,m:{...a.m,form:'thrust'}},at,1,[t],false);techniqueSound('spear','hit',3);credit(a)}}})}
@@ -158,31 +191,34 @@ export async function createCombat(G){
   function contact(a){
     const {school:id,m,beat,dir}=a,f=m.form,last=beat===a.beats.length-1;if(id==='bow'){if(f==='rain'){rains.push({at:a.e.pos.clone(),r:m.radius,t:0,n:0,a,shaft:items[a.shaft]});bowSound('loose',1);return}loose(a);return}
     if(m.shot)return hurl(a)
+    const bonusHit=extraBeat(a)
     const at=a.remote?a.center.copy(a.e.pos):a.center.copy(p);let radius=m.radius||m.reach;if(f==='wheel'&&!m.variant)radius*=.7+.1*beat
+    if(m.route==='brawn'&&bonusHit)radius+=1.85
     if(f==='cry'){G.heal(15);G.buffs.cry=G.t+m.cry;gainCharge(id,10);xp(id,6);visual.contact(a,at,3,[],false);fieldRoar();P.shake=max(P.shake,.25);for(const o of foes())if(alive(o)&&!o.boss&&!o.pvp&&gap(o.pos,p)<8)o.wait=max(o.wait||0,.8);return}
     const third=a.i===0&&a.chain===2&&melee(id),harvest=f==='spin'&&a.chain>=2,round=m.round||m.around||['spin','wheel','leap','orrery'].includes(f)||third&&f==='cut',path=m.travel>0&&f!=='leap',victims=[]
-    if(m.power)for(const o of foes()){if(!alive(o))continue;const dx=o.pos.x-p.x,dz=o.pos.z-p.z,fwd=dir.x*dx+dir.z*dz,off=abs(dx*dir.z-dz*dir.x),R=(o.r||.5)*.85
+    if(m.power)for(const o of foes()){if(!alive(o)||bonusHit&&o.pvp)continue;const dx=o.pos.x-p.x,dz=o.pos.z-p.z,fwd=dir.x*dx+dir.z*dz,off=abs(dx*dir.z-dz*dir.x),R=(o.r||.5)*.85
       if(path){if(fwd<-a.offset-R||fwd>m.reach-m.travel+R||off>(m.narrow||1.4)+R)continue}
       else{if(gap(o.pos,at)>radius+R)continue;if(!round&&!a.remote&&(fwd<.16*hypot(dx,dz)-R||m.narrow&&off>m.narrow+R))continue}
       if(abs(o.pos.y-p.y)>max(3,o.h||0)+(m.ultimate?5:1)&&!a.remote)continue
-      let n=m.power,name='';const we=weapons[a.weapon]?.element,q={school:id,weapon:a.weapon,element:id==='magic'?'gloom':we,beats:a.beats.length,weight:f==='smash'||f==='leap'?.9:id==='brawn'?.6:m.ultimate?.6:.4,heavy:1,bare:m.bare}
-      if(third||harvest){q.multiplier=2;name=third?'Flourish':'Reap';q.weight=.8;if(harvest)q.multiplier*=1+(m.reapPow||0)}if(m.last&&last){q.multiplier=m.last;q.weight=1;name=m.name}
-      if(m.stun&&last)q.stun=m.stun;if(m.slow)q.slow=m.slow;if(m.burn||m.on?.burn)q.burn=m.burn||m.on.burn;if(f==='orrery'){
+      let n=m.power,name='';const we=weapons[a.weapon]?.element,q={school:id,weapon:a.weapon,element:id==='magic'?'gloom':we,beats:m.shares||a.beats.length,weight:f==='smash'||f==='leap'?.9:id==='brawn'?.6:m.ultimate?.6:.4,heavy:1,bare:m.bare}
+      if(bonusHit){q.multiplier=bonusHit;q.weight=m.route==='brawn'?.76:.22;name=m.name}
+      if(third||harvest){q.multiplier=2;name=third?'Flourish':'Reap';q.weight=.8;if(harvest)q.multiplier*=1+(m.reapPow||0)}if(m.last&&(m.route?beat===m.lastBase:last)){q.multiplier=m.last;q.weight=1;name=m.name}
+      if(m.stun&&(m.route?beat===m.lastBase:last))q.stun=m.stun;if(m.slow)q.slow=m.slow;if(m.burn||m.on?.burn)q.burn=m.burn||m.on.burn;if(f==='orrery'){
         if(m.variant===18){if(o.charged>G.t)n*=1.5}
         else{q.mark=5;if(m.variant===19)q.freeze=3}
       }
       if(id!=='magic'){touch(q,we,third||harvest||m.ultimate);if(we==='lightning'&&(third||f==='smash'||m.ultimate&&last))lightning(V(o.pos.x,o.pos.y+14,o.pos.z),V(o.pos.x,o.pos.y+o.h*.5,o.pos.z),0xffe28a)}
-      if(!o.pvp&&melee(id)&&a.i===0&&answer>G.t){
-        answer=0;n*=1.35;name='Counter'
+      if(!o.pvp&&melee(id)&&a.i===0&&answer>G.t&&(!a.chase||o===a.e)){
+        answer=0;dodgeTarget=null;n*=1.35;name='Counter'
         G.fx.seal(V(o.pos.x,o.pos.y+.15,o.pos.z),0xffe29a,2)
       }
       if(C.damage(o,n,{...q,name}))victims.push(o)}
     visual.contact(a,at,round?radius:min(radius,4.4),victims,false);if(f==='smash'||f==='leap'||m.ultimate&&last){contacts.ground(a);G.fx.dust?.(at,m.ultimate?18:7);if(at.y<.1)G.water.ripple(at.x,at.z,2.4);P.shake=max(P.shake,m.ultimate?.7:.3);if(m.ultimate)G.breakNear?.(at,radius)}
-    if(!victims.length){if(m.ultimate)techniqueSound(id,last?'crash':'hit',a.i);if(!P.falling&&melee(id)&&!m.ultimate)G.chop?.(p,dir,m.reach,f);return}
+    if(!victims.length){if(m.ultimate)techniqueSound(id,last?'crash':'hit',a.i);if(!bonusHit&&!P.falling&&melee(id)&&!m.ultimate)G.chop?.(p,dir,m.reach,f);return}
     techniqueSound(id,m.ultimate&&last?'crash':'hit',a.i);stop=max(stop,m.ultimate?.05:third||harvest||f==='smash'?.06:id==='brawn'?.035:.022);P.shake=max(P.shake,id==='brawn'?.18:.12)
     if(f==='orrery'&&m.variant===19)S.mana=min(S.maxMana,S.mana+40)
     const first=!a.landed;credit(a,third?m.third:null);if(!first)return
-    if(a.i===0){if(!m.on?.prime){chain=third?0:a.chain+1;until=G.t+2}}else if(f==='spin'){if(harvest)boon(m.reap,id);chain=0}}
+    if(a.i===0){if(!m.on?.prime){chain=third?0:a.chain+1;until=G.t+2;linkAt=third?-Infinity:G.t}}else if(f==='spin'){if(harvest)boon(m.reap,id);chain=0}}
   const fieldRoar=()=>sound('promotion')
   function weather(dt){for(let i=rains.length-1;i>=0;i--){const r=rains[i],x=r.a;r.t+=dt;r.fx=(r.fx||0)+dt*34;while(r.fx>1&&r.t<2.1){r.fx--;const a=random()*PI*2,d=Math.sqrt(random())*r.r,q=V(r.at.x+cos(a)*d,0,r.at.z+sin(a)*d);q.y=height(q.x,q.z)+15;arrows.shoot({from:q,vel:V((random()-.5)*2,-34,(random()-.5)*2),kind:x.shaft,show:true})}
       while(r.n<8&&r.t>.42+r.n*.24){r.n++;for(const o of foes())if(alive(o)&&!r.ghost&&gap(o.pos,r.at)<r.r+(o.r||.5)*.7){const el=r.shaft?.element||weapons[x.bow]?.element;struck(x,o,V(o.pos.x,o.pos.y+o.h*.7,o.pos.z),x.m.power,el,r.shaft?.power||0,6)}}
@@ -223,13 +259,20 @@ export async function createCombat(G){
     if(I.hit('lock'))C.toggleLock()
     if(bow&&I.hit('guard'))C.nextArrow()
     const g=!bow&&(I.down('guard')||melee(id)&&I.down('aim'))&&!action&&!P.busy()&&!P.falling&&S.stamina>1;if(g&&!P.guarding)P.guardAt=G.t;P.guarding=g
-    const go=i=>{drawing=false;draw=0;return press(i)}
+    const go=i=>{drawing=false;draw=0;return press(i,null,G.t)}
+    if(I.hit('ult')&&action?.m.ultimate){
+      if(accent(action)){
+        effects.link(hero,action)
+        if(G.net.online)G.net.send('act',{s:'cadence',i:1})
+      }
+      return
+    }
     if(I.hit('ult'))return go(5);for(let i=1;i<=4;i++)if(I.hit('m'+i))return go(i)
     if(bow){
       if(drawing){if(!I.down('light')){const k=draw;drawing=false;draw=0;press(0,k)}else if(stuck_()){drawing=false;draw=0}}
       else if((I.hit('light')||I.down('light'))&&!stuck_()&&!action&&(ready.bow[0]||0)<=G.t){if(!quiver()){if(I.hit('light'))fail('No arrows. Craft some with J.')}else{drawing=true;draw=0;bowSound('draw')}}
       return}
-    if(I.hit('light')){light=G.t;return press(0)}
+    if(I.hit('light')){light=G.t;return press(0,null,G.t)}
     if(I.down('light')&&G.t-light>.34&&!action&&!castAt)press(0)}
   // what the arms should be doing with the bow
   const hold_={aim:false,draw:0,nocked:false,arrow:'arrow',pitch:0}
@@ -245,12 +288,26 @@ export async function createCombat(G){
   C.tick=dt=>{
     if(C.lock&&(!alive(C.lock)||gap(C.lock.pos,p)>46))C.lock=alive(C.lock)?null:(()=>{const n=foes().filter(e=>alive(e)&&e.state!=='idle'&&gap(e.pos,p)<14).sort((a,b)=>gap(a.pos,p)-gap(b.pos,p))[0];return n||null})()
     if(G.ui.modal||G.talking||P.dead||P.mount||G.build?.active){P.guarding=false;pending=null}
-    if(P.dead)answer=0
-    C.soft=C.lock||pick();if(pending){if(pending.end<G.t)pending=null;else{const q=pending;pending=null;press(q.i,q.pull);if(pending)pending.end=q.end}}
+    if(P.dead){chain=answer=0;dodgeTarget=null}
+    if(answer<=G.t)dodgeTarget=null
+    C.soft=C.lock||pick();if(pending){
+      if(pending.end<G.t)pending=null
+      else if(!pending.roll||P.dodge<=0){
+        const q=pending;pending=null;press(q.i,q.pull,q.tapped)
+        if(pending)pending.end=q.end
+      }
+    }
     if(G.t>until)chain=0;if(G.t>stormEnd)storm=0
-    if(action){const a=action,{m}=a;a.age+=dt;const o=progress(m.form,a.age,m.contact)*a.travel;a.stride=(o-a.offset)/max(dt,1e-3);a.offset=o;a.freedom=steer(a);while(a.beat<a.beats.length&&a.age>=a.beats[a.beat]){contact(a);a.beat++;if(!action)break}visual.tick(dt,a.school==='bow'?null:a);if(a.age>=m.duration)action=null}else visual.tick(dt,null)
+    if(action){const a=action,{m}=a;a.age+=dt;followBeats(a,p,dt);const o=progress(m.form,a.age,m.contact)*a.travel;a.stride=(o-a.offset)/max(dt,1e-3);a.offset=o;a.freedom=steer(a);while(a.beat<a.beats.length&&a.age>=a.beats[a.beat]){
+      a.finalSent=a.beat===a.beats.length-1
+      effects.contact(a,hero)
+      contact(a);refund(a);a.beat++;if(!action)break
+    }visual.tick(dt,a.school==='bow'?null:a);if(a.age>=m.duration)action=null}else visual.tick(dt,null)
     if(castAt&&G.t>=castAt.at){release(castAt);castAt=null}P.cast=max(0,P.cast-dt*2.6);P.parry=max(0,P.parry-dt*2)
     S.manaRest=max(0,(S.manaRest||0)-dt);if(!S.manaRest)S.mana=min(S.maxMana,S.mana+dt*(5.5+skills.level()*.4)*(1+(G.aura?.mana||0)))
+    cues.update(action,chain,until,linkAt,pending)
+    effects.pose(hero,action,P.dodge,P.steps.quick,dt)
+    effects.tick(dt)
     contacts.tick(dt);bowState(dt);weather(dt);arrows.tick(dt);flight(dt);spellFx.tick(dt);drawBolts(dt)}
   C.freeze=()=>{const s=stop;stop=0;return calm()?0:s}
   return C

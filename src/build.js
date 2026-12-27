@@ -123,6 +123,7 @@ export function createBuild(G,surfaces){
       if(lift===(q.open?2.18:0))gates.delete(q)
     }
     B.war.tick(dt)
+    B.house.watch()
   }
   B.practice=()=>{
     // Only boot calls this in a temporary solo game. No character or

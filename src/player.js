@@ -1,6 +1,7 @@
 // The ape: OpenApe's traversal, stride and chase camera, plus trunk climbing,
 // liana swings and a leaf glider.
 import * as T from 'three'
+import {dodgePath} from './combat-links.js'
 import {steerFlight} from './flight.js'
 import {createTraversal,cameraBlocked} from '../ape/parkour.js'
 import {stride,steer} from '../ape/stride.js'
@@ -24,6 +25,7 @@ export function createPlayer(G){
   const look=V(),goal=V(),q=V(),kick=V()
   const gear=traversalGear(G.scene),effects=movementEffects(G)
   const hitDirection=V()
+  const path=dodgePath(),rollVelocity=V()
   let dodgeRequest=-1
   P.reset=(x,z,yaw=0,y)=>{G.rooms?.leave();p.set(x,y??max(height(x,z),0),z);vel.set(0,0,0);P.yaw=yaw
     aim.set(sin(yaw),0,-cos(yaw));hero.root.rotation.y=PI-yaw
@@ -122,6 +124,7 @@ export function createPlayer(G){
       dodgeRequest=-1;P.dodgeAt=t;P.evaded=false
       // A lateral or retreating dodge under lock keeps the target in view.
       steps.quick=!!locked&&!P.falling&&fx<=0
+      path.begin(locked,steps.quick,sx,fx)
       P.dodge=1;P.dodgeFree=.3;P.iframes=.32+(st.dodgeBonus||0);dash.copy(dir.lengthSq()?dir:q.set(-aim.x,0,-aim.z));stam(16);G.combat?.cancel();tech=null;sound('roll');P.guarding=false}
     // Integrate the whole first and fractional last frame exactly once.
     const remaining=P.dodge-dt/.46
@@ -169,7 +172,7 @@ export function createPlayer(G){
     else if(P.swing){swing(dt,dir);ground=floor(p.x,p.z)}
     else{
       const inp={flightSpeed,x:dir.x,z:dir.z,plunge,glide:P.glide,rank:3,leap:(run>.65||ride&&sprint)&&st.stamina>=8,windstep:!ride&&!P.glide&&st.stamina>=12,jump:jump&&!tech&&!swim.active&&!P.work,cut:!flying&&I.up('jump'),drop:live&&I.down('low'),sprint,
-        enabled:!ride&&!swim.active&&!tech&&P.dodge<=0&&!P.work&&!P.guarding&&live,dash:roll?q.set(dash.x*roll,0,dash.z*roll).clone():null}
+        enabled:!ride&&!swim.active&&!tech&&P.dodge<=0&&!P.work&&!P.guarding&&live,dash:roll?path.velocity(rollVelocity,dash,dir,p,locked,steps.quick,P.dodge,roll,dt):null}
       if(kick.lengthSq()>.05){p.x+=kick.x*dt;p.z+=kick.z*dt}
       const r=travel.advance(dt,p,vel,solids,inp)
       impact=r.impact

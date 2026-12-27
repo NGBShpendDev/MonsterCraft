@@ -31,7 +31,7 @@ try{
     window.press=a=>{G.input.pressed.add(a);G.tick(1/60)}
     window.use=k=>{const o=B.house.offer(one(k).station);check(o,'missing '+k);o[1]()}
     G.run(80)
-    check(B.pieces.length===52&&one('nightfire')&&one('wardrum'),'practice area')
+    check(B.pieces.length===55&&one('nightfire')&&one('wardrum'),'practice area')
     for(const {g} of B.made.values())check(Number.isFinite(g.boundingSphere.radius),'invalid geometry')
     press('build');press('lock')
   })
@@ -79,7 +79,7 @@ try{
     G.camera.updateMatrixWorld();G.player.arm=1.8
     press('aim');check(B.pieces[B.index].id==='wardrum','copy piece '+B.pieces[B.index].id)
     B.toggle(false)
-    console.log('Passed 52 choices, model rotation, interior view, search, filters, tracking, copy and four window sizes')
+    console.log('Passed 55 choices, model rotation, interior view, search, filters, tracking, copy and four window sizes')
     const y=one('nightfire').y
     for(const [plan,x] of [['feast',42],['bower',54],['outpost',66]]){
       const n=B.list.size

@@ -1,5 +1,6 @@
 // Plans are sent by name and anchor. The server and all players expand the
 // same versioned pattern into ordinary pieces that can be edited afterwards.
+import {fortPlans} from './siege-plans.js'
 import {guild,guildPlans} from './guild.js'
 export const extras=[
   {id:'runner',name:'Reed runner',cat:'Decor',free:1,cost:{fibre:3},desc:'A turquoise woven rug. Furniture can stand on top.'},
@@ -11,7 +12,7 @@ export const extras=[
   {id:'bastion',name:'Ward tower',cat:'Castle',cost:{stone:7,wood:2,fibre:1},desc:'A lantern tower with a firing platform. Snaps to foundation corners and stands on open ground.'},
   {id:'gate',name:'Portcullis',cat:'Castle',cost:{stone:6,wood:3,ore:1},desc:'Press E to lift or lower the iron grille. Stops raiders and missiles.'},
   {id:'parapet',name:'Battlements',cat:'Castle',cost:{stone:4},desc:'Fire between the high merlons. Snaps to floors and wall tops.'},
-  {id:'ballista',name:'Ballista',cat:'Castle',free:1,cost:{wood:8,ore:2,fibre:4},desc:'Press E to fire two basic arrows as one heavy bolt at the nearest visible hostile within 32 m.'},
+  {id:'ballista',name:'Ballista',cat:'Castle',free:1,cost:{wood:8,ore:2,fibre:4},desc:'Press E to fire two basic arrows as one heavy bolt at the nearest visible hostile within 32 m. In a raid, the host can use Shift+E to guard for three shots.'},
   {id:'standard',name:'War standard',cat:'Castle',free:1,cost:{wood:3,fibre:4},desc:'Host a three-wave Castle Wars siege with E. Protect the standard to earn coins and XP.'}
 ]
 const tile=(k,x=0,z=0,r=0,y=0)=>({k,x,z,r,y})
@@ -41,7 +42,7 @@ export const plans=[
   {id:'cottage',name:'Reed cottage',cat:'Plans',tiles:cottage,desc:'3 × 3 m · A furnished cabin with a bed, lamp, rug and window.'},
   {id:'workshop',name:'Craft shed',cat:'Plans',tiles:workshop,desc:'6 × 3 m · An open workshop with a bench, chest and herb planter.'},
   {id:'court',name:'Marsh keep',cat:'Plans',tiles:court,desc:'9 × 9 m · Four towers, a gate, a ballista and a war standard. Bring arrows.'},
-  ...guildPlans(tile)
+  ...guildPlans(tile),...fortPlans(tile)
 ]
 export function expand(plan,{x,y,z,r,id}){
   const c=[1,0,-1,0][r],s=[0,1,0,-1][r],fix=n=>+n.toFixed(2)

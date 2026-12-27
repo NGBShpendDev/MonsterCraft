@@ -93,9 +93,9 @@ export function createCastleWars(G,B){
         else {confirmUntil=G.t+3;G.hud.toast('Press E again within 3s to end the siege')}
       }]
     }
-    if(!G.net.auth)return [mode+' · Only the host can start',()=>G.hud.toast('Ask the host to start a siege')]
+    if(!G.net.auth)return [mode+' · Only the host can start · Shift+B for PvP',()=>G.hud.toast('Ask the host to start a siege')]
     if(G.t<readyAt)return ['Regroup · '+ceil(readyAt-G.t)+'s',()=>{}]
-    return [elite(b)?'Start Nightwatch · 3 elite waves':'Start Castle Wars · 3 waves',()=>start(b)]
+    return [elite(b)?'Start Nightwatch · 3 elite waves · Shift+B for PvP':'Start Castle Wars · 3 waves · Shift+B for PvP',()=>start(b)]
   }
   function wave(b){
     const kinds=(elite(b)?nightwatch:waves)[local.wave-1].slice()

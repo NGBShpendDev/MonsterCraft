@@ -40,7 +40,9 @@ export function meleeRig(rig,root,body,staff,grasp){
         const b=beats[i],u=t-b
         const lead=i?(b-beats[i-1])*.5:min(.31,b)
         const post=i+1<beats.length?(beats[i+1]-b)*.5:min(.32,duration-b)
-        const thrust=f==='thrust'||f==='flurry',high=f==='smash'||f==='leap'
+        const thrust=f==='thrust'||f==='flurry'
+        const chop=(a.m.route==='blade'||f==='wheel'&&a.m.variant===19)&&i===beats.length-1
+        const high=f==='smash'||f==='leap'||chop
         side=(i+(a.chain||0))%2?-1:1
         const weight=s(t,0,min(.12,beats[0]*.65))*(1-s(t,end+(duration-end)*.28,duration))
         const load=1-s(u,-lead*.64,0)
@@ -88,6 +90,29 @@ export function meleeRig(rig,root,body,staff,grasp){
           if(spin){turn=.54;x=-.34;z=.45;tip=1.52+.22*sin(PI*2*t/duration)}
           if(heavy){act.sink+=.064*weight*reach;act.lean+=weight*(.14*reach-.1*load)}
           slide=.31
+        }
+        // A returning counter starts below guard and drives upward. The
+        // drill alternates elbows before the fully extended final thrust.
+        if(a.chase){
+          act.sink+=.115*load*weight;act.lean+=.17*drive*weight
+          y-=.36*load;z+=.12*drive;tip-=.27*through
+        }
+        if(a.m.route==='spear'||f==='flurry'){
+          const final=i===beats.length-1
+          act.twist+=weight*side*.22*(drive-load)
+          z+=final?.135*drive:-.13;turn+=.115*side*(1-drive)
+          if(final)act.lean+=.17*weight*drive
+        }
+        if(chop){
+          x+=.14*load;y+=.27*drive;tip-=.53*drive
+          act.twist+=.32*weight*through
+        }
+        if(a.m.route==='brawn'&&i===1){
+          act.bank+=.21*weight*load;act.sink+=.102*drive*weight
+          x+=.3*load
+        }
+        if(a.accent&&i===beats.length-1){
+          act.lean+=.1*drive*weight;act.sink+=.052*drive*weight
         }
       }else if(guard>.001||ready>.001||raise||catching){
         mix=max(guard,ready*.68,raise,catching)

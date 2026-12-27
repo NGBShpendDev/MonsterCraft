@@ -80,11 +80,36 @@ export function createHouse(G,B){
     if(vel.lengthSq()>56*56||!vel.lengthSq())return
     launch(b,vector(b.x,b.y+1.59,b.z),vel,true)
   }
-  function fire(b){
+  // Optional host-controlled guard fire. Reserve no inventory. A shot spends
+  // two arrows only once a live raider has a clear trajectory.
+  const sentries=new Map()
+  let scan=0
+  function watch(){
+    if(!sentries.size)return
+    if(!G.net.auth||G.player.dead||!B.war.active){sentries.clear();return}
+    if(G.t<scan)return
+    scan=G.t+.5
+    for(const [b,left] of sentries){
+      if(B.list.get(b.id)!==b||b.piece.hidden){sentries.delete(b);continue}
+      if(G.t<b.reload)continue
+      if(G.count('arrow')<2){sentries.clear();toast('Sentries stopped · Out of arrows');return}
+      if(!fire(b,true))continue
+      if(left>1)sentries.set(b,left-1)
+      else {sentries.delete(b);toast('Ballista volley complete')}
+    }
+  }
+  function toggleGuard(b){
+    if(sentries.delete(b))return toast('Sentry stopped')
+    if(!G.net.auth||!B.war.active||G.player.dead)return
+    if(sentries.size>=2)return toast('Two sentries already armed')
+    if(G.count('arrow')<2)return toast('Need two arrows per bolt')
+    sentries.set(b,3);toast('Guarding · Up to 3 bolts · 2 arrows each')
+  }
+  function fire(b,guard=false){
     if(G.t<b.reload)return toast('Reloading')
     if(G.count('arrow')<2)return toast('Craft two basic arrows with J')
     const from=vector(b.x,b.y+1.59,b.z)
-    const targets=G.beasts.filter(m=>!m.dead&&!m.gone&&!m.s.flee&&!['calm','bait'].includes(m.state)&&from.distanceTo(m.pos)<=32)
+    const targets=G.beasts.filter(m=>(!guard||m.spot==='siege')&&!m.dead&&!m.gone&&!m.s.flee&&!['calm','bait'].includes(m.state)&&from.distanceTo(m.pos)<=32)
     targets.sort((a,c)=>a.pos.distanceToSquared(from)-c.pos.distanceToSquared(from))
     const sample=vector(),solids=nearby(from.x,from.z,34)
     for(const e of targets){
@@ -99,9 +124,9 @@ export function createHouse(G,B){
       G.pay({arrow:2})
       launch(b,from,vel,false)
       G.net.send('act',{s:'ballista',i:0,station:b.id,velocity:vel.toArray()})
-      return
+      return true
     }
-    toast('No clear shot · Find a hostile within 32 m')
+    if(!guard)toast('No clear shot · Find a hostile within 32 m')
   }
   function offer(s){
     const b=B.list.get(s.built)
@@ -110,9 +135,14 @@ export function createHouse(G,B){
       case 'gate':return [b.open?'Lower gate':'Raise gate',()=>gate(b)]
       case 'bed':return [(G.night>.4&&!B.war.active&&!G.danger?'Sleep':'Set home')+' · Comfort '+comfort(s)+'/4',()=>rest(s)]
       case 'table':return [meal()?'Serve '+items[meal()].name+' · Comfort '+comfort(s)+'/4':'Table · Needs a cooked meal',()=>dine(s)]
-      case 'ballista':return [G.t<b.reload?'Reloading · '+ceil(b.reload-G.t)+'s':'Fire ballista · 2 arrows',()=>fire(b)]
+      case 'ballista':{
+        const canGuard=G.net.auth&&B.war.active
+        const hint=!canGuard?'':sentries.has(b)?' · Shift+E stop sentry ('+sentries.get(b)+')':' · Shift+E guard ×3'
+        const text=G.t<b.reload?'Reloading · '+ceil(b.reload-G.t)+'s':'Fire ballista · 2 arrows'
+        return [text+hint,()=>canGuard&&G.input.down('sprint')?toggleGuard(b):fire(b)]
+      }
       case 'standard':return B.war.offer(b)
     }
   }
-  return {offer,syncBed,comfort,ghostBolt}
+  return {offer,syncBed,comfort,ghostBolt,watch}
 }

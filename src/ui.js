@@ -19,7 +19,7 @@ import {createPages,ring,heartRow} from './pages.js'
 import {settlements,dens,temple,size,start,roads,biomes,biomeAt} from './layout.js'
 import {chests,stations} from './town.js'
 import {sound,toggleAudio,audioEnabled} from '../ape/foley.js'
-import {iconOrder,wearIcons} from './icon-order.js'
+import {iconOrder,wearIcons,planIcons} from './icon-order.js'
 const {min,max,round,floor,hypot,sin,cos,PI,abs}=Math
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const el=(html)=>{const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstElementChild}
@@ -27,7 +27,7 @@ const glyphs={blade:'M20 2 9 12.500l2.500 2.500L22 4zM6.500 11l6.500 6.500M8 15 
   pack:'M9 5q0-6 6 0M5 10q0-5 5-5h4q5 0 5 5v11H5zM5 10l5 3m4 0 5-3M10 12h4v4h-4z',map:'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15',skills:'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z',hunt:'M12 3a9 9 0 1 0 .1 0M12 7v10M7 12h10M12 1v4m0 14v4M1 12h4m14 0h4',gear:'M10 2h4l.6 2.8 2 .9 2.5-1.4 2 3.5-2 2 .3 2.2 2.6 1.5-1.3 4-3-.2-1.5 1.4.1 2.7-4.3.6-1-2.6-2.3-.7-2.3 1.4-2.9-3 1.3-2.6-.7-2.1-2.4-1.2.9-4 3-.1 1.6-1.5L7 3.3zM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',craft:'M4 20 13 10M7 5l5-4 11 11-5 5zM3 14l7 7',home:'M2 12L12 3l10 9M5 10v11h14V10M10 21v-7h4v7',folk:'M12 3a4.500 4.500 0 1 0 .1 0M3.500 21q0-8 8.500-8t8.500 8z',lock:'M6 11V7a6 6 0 0 1 12 0v4M4 11h16v11H4zM12 15v3'}
 export const glyph=n=>`<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="${glyphs[n]||glyphs.star}"/></svg>`
 const cols=10,rows=Math.ceil(iconOrder.length/cols)
-export const pic=id=>{if(gear[id]&&!wearIcons.includes(id))return `<i class="pic" data-art="${esc(id)}" style="background-image:url(${gear[id].icon});background-size:cover"></i>`;const i=iconOrder.indexOf(id);return i<0?`<i class="pic none">${glyph('star')}</i>`:`<i class="pic atlas" data-art="${esc(id)}" style="background-size:${cols*100}% ${rows*100}%;background-position:${(i%cols)/(cols-1)*100}% ${rows>1?floor(i/cols)/(rows-1)*100:0}%"></i>`}
+export const pic=id=>{if(planIcons.has(id))return `<i class="pic" data-art="${id}" style="background-image:url(icons/${id}.webp);background-size:cover"></i>`;if(gear[id]&&!wearIcons.includes(id))return `<i class="pic" data-art="${esc(id)}" style="background-image:url(${gear[id].icon});background-size:cover"></i>`;const i=iconOrder.indexOf(id);return i<0?`<i class="pic none">${glyph('star')}</i>`:`<i class="pic atlas" data-art="${esc(id)}" style="background-size:${cols*100}% ${rows*100}%;background-position:${(i%cols)/(cols-1)*100}% ${rows>1?floor(i/cols)/(rows-1)*100:0}%"></i>`}
 const cost=(G,c,coins)=>Object.entries(c||{}).map(([i,n])=>`<span class="cost ${G.count(i)>=n?'':'short'}" title="${esc(items[i].name)}">${pic(i)}${G.count(i)}/${n}</span>`).join('')+(coins?`<span class="cost coin ${G.save.coins>=coins?'':'short'}">${coins}</span>`:'')
 export function createUI(G){
   const root=document.querySelector('#ui'),S=G.stats,I=()=>G.input
@@ -107,7 +107,7 @@ export function createUI(G){
   const fieldTools=G.field=createFieldTools(G,menu,pic,glyph)
   const pack=createPack(G,{esc,glyph,pic,ring,menu,draw,craft:showRecipe})
   U.open=(page,a)=>{if(G.player?.dead&&page!=='settings')return;if(page==='craft')sel.craft=null;if(page==='map')sel.chart=a==='city';U.page=page;arg=a??null;U.modal=true;I().free();I().clear();menu.hidden=false;hud.classList.add('dim');draw();sound('take')}
-  U.close=()=>{fieldTools.leave();polish.close();pack.reset();U.modal=false;U.page=null;menu.hidden=true;menu._open=false;who();talk.hidden=true;hud.classList.remove('dim');if(G.talking){G.talking=null;if(G.folk)G.folk.talking=null}I().clear();slow=0;if(G.playing&&!G.player.dead){document.querySelector('#view').focus({preventScroll:true});I().grab()}}
+  U.close=()=>{G.siege?.dismiss();fieldTools.leave();polish.close();pack.reset();U.modal=false;U.page=null;menu.hidden=true;menu._open=false;who();talk.hidden=true;hud.classList.remove('dim');if(G.talking){G.talking=null;if(G.folk)G.folk.talking=null}I().clear();slow=0;if(G.playing&&!G.player.dead){document.querySelector('#view').focus({preventScroll:true});I().grab()}}
   const row=(p,h,d='')=>`<div class="row">${p}<div class="grow">${h}</div>${d}</div>`
   // The marker belongs to this world. A pinned recipe travels with the pack.
   const distance=o=>round(hypot(o.x-G.p.x,o.z-G.p.z))
@@ -435,6 +435,7 @@ export function createUI(G){
   const w2s=v=>{V.copy(v).project(G.camera);return V.z<1&&abs(V.x)<1.1&&abs(V.y)<1.1?[(V.x*.5+.5)*innerWidth,(.5-V.y*.5)*innerHeight]:null}
   const projectTag=(x,y,z)=>w2s(V.set(x,y,z))
   U.tick=(dt,I)=>{
+    if(G.siege?.active)return
     if(G.net.online)lobby.placeTags(projectTag)
     for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.t+=dt;if(f.t>1){f.e.remove();floats.splice(i,1);continue}const s=w2s(f.at);if(!s){f.e.style.opacity=0;continue}f.e.style.opacity=min(1,(1-f.t)*3);f.e.style.transform=`translate(${s[0]+f.dx*f.t}px,${s[1]-60*Math.sqrt(f.t)}px) scale(${1.35-.35*min(1,f.t*7)})`}
     if(!G.playing)return

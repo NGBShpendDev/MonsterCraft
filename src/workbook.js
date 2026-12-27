@@ -87,6 +87,7 @@ export function book(G,category,pic,descriptions){
     root.onclick=e=>{
       const b=e.target.closest('button');if(!b)return
       const d=b.dataset
+      if('sieges' in d)return G.siege.open()
       if(d.inspect!==undefined){
         selected=pieces[+d.inspect];qty=1
         for(const el of grid.children){
@@ -113,7 +114,7 @@ export function book(G,category,pic,descriptions){
   }
   queueMicrotask(mount)
   return `<div class="workbook">
-    <nav class="shelves" aria-label="Building categories"><b>Builder’s book</b>${Object.entries(shelves).map(([k,title])=>
+    <nav class="shelves" aria-label="Building categories"><b>Builder’s book</b><button data-sieges title="Siege table · Shift + B">${icon('Castle')}Sieges · PvP</button>${Object.entries(shelves).map(([k,title])=>
       `<button data-do="bcat" data-v="${k}" class="${k===key?'current':''}">${icon(k)}${title}</button>`).join('')}</nav>
     <section class="catalogue"><div class="search-line"><label>${icon('Search')}<input type="search" placeholder="Search all designs" aria-label="Search all designs" maxlength="56"></label><button data-ready aria-pressed="false">Buildable</button></div>
       <div class="shelf-title"><h2 class="selection-title"></h2><small class="match-count"></small></div>
