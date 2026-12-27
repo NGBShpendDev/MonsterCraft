@@ -8,7 +8,7 @@ import {bowSound} from '../ape/foley.js'
 const {min,max,hypot,random,floor,PI}=Math,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),FWD=V(0,1,0),drop=13
 const trailTint={arrow:0xe9e2cc,'arrow-bone':0xf4efe0,'arrow-iron':0xcfe2ee,'arrow-fire':0xff8a3a,'arrow-venom':0xb6f03a}
 // The launch that carries a shaft from a to b at a given speed, along the low arc.
-export function loft(a,b,speed,out=V()){out.subVectors(b,a);const flat=hypot(out.x,out.z),t=max(.02,out.length()/speed);out.divideScalar(t);out.y+=.5*drop*t;return flat<.01?out:out}
+export function loft(a,b,speed,out=V()){out.subVectors(b,a);const t=max(.02,out.length()/speed);out.divideScalar(t);out.y+=.5*drop*t;return out}
 export function createArrows(G){
   const kinds=['arrow','arrow-bone','arrow-iron','arrow-fire','arrow-venom'],M=72,sets={},flying=[],stuck=[],q=new T.Quaternion(),m4=new T.Matrix4(),one=V(1,1,1),big=V(2.4,1.7,2.4),dir=V(),at=V(),near=[]
   for(const k of kinds){const i=new T.InstancedMesh(arrowGeometry(k),armMaterial(),M);i.count=0;i.frustumCulled=false;i.castShadow=true;G.scene.add(i);sets[k]=i}
@@ -20,14 +20,15 @@ export function createArrows(G){
     shoot(o){const a={p:o.from.clone(),v:o.vel.clone(),kind:o.kind,t:0,seen:new Set(),...o};if(o.kind==='spear'){a.mesh=weaponMesh(o.weapon);G.scene.add(a.mesh)}flying.push(a);if(flying.length>60)end(flying[0],0);return a},
     clear(){while(flying.length)end(flying[0],0);stuck.length=0}}
   function end(a,i=flying.indexOf(a)){flying.splice(i,1);if(a.mesh)G.scene.remove(a.mesh)}
-  function lodge(a,p,v,foe){if(a.show||a.mesh)return;const keep=(a.keep||0)*(foe?.6:1.1);if(random()>keep)return;stuck.push({p:p.clone(),d:v.clone().normalize(),kind:a.kind,t:0});if(stuck.length>90)stuck.shift()}
+  function lodge(a,p,v,foe){if(a.show||a.mesh)return;const keep=(a.keep||0)*(foe?.6:1.1);if(!keep||random()>keep)return;stuck.push({p:p.clone(),d:v.clone().normalize(),kind:a.kind,t:0});if(stuck.length>90)stuck.shift()}
   function place(i,p,d,s=one){q.setFromUnitVectors(FWD,d);m4.compose(p,q,s);i.setMatrixAt(i.count++,m4)}
   A.tick=dt=>{
     for(const k of kinds)sets[k].count=0
     sc.fill(0);let n=0;G.camera.getWorldPosition(eye)
+    const targets=flying.length?G.foes():[]
     for(let i=flying.length-1;i>=0;i--){const a=flying[i];a.t+=dt;const steps=max(1,Math.ceil(a.v.length()*dt/.35)),h=dt/steps;nearby(a.p.x,a.p.z,3,near);let done=a.t>4
       for(let j=0;j<steps&&!done;j++){a.v.y-=(a.flat?.35:1)*drop*h;a.p.addScaledVector(a.v,h);const g=height(a.p.x,a.p.z)
-        if(!a.show)for(const e of G.foes()){if(e.dead||e.gone||a.seen.has(e))continue;const r=(e.r||.5)*.95+(a.great?.7:.16);if(hypot(e.pos.x-a.p.x,e.pos.z-a.p.z)<r&&a.p.y>e.pos.y-.25&&a.p.y<e.pos.y+(e.h||1.8)+.25){a.seen.add(e);a.hit?.(e,a,a.p.clone());if(!a.pierce){at.set(e.pos.x+(random()-.5)*e.r,0,e.pos.z+(random()-.5)*e.r);at.y=height(at.x,at.z)+.25;if(at.y>.1)lodge(a,at,V((random()-.5)*.6,-1,(random()-.5)*.6),true);done=true;break}}}
+        if(!a.show)for(const e of targets){if(e.dead||e.gone||a.seen.has(e))continue;const r=(e.r||.5)*.95+(a.great?.7:.16);if(hypot(e.pos.x-a.p.x,e.pos.z-a.p.z)<r&&a.p.y>e.pos.y-.25&&a.p.y<e.pos.y+(e.h||1.8)+.25){a.seen.add(e);a.hit?.(e,a,a.p.clone());if(!a.pierce){at.set(e.pos.x+(random()-.5)*e.r,0,e.pos.z+(random()-.5)*e.r);at.y=height(at.x,at.z)+.25;if(at.y>.1)lodge(a,at,V((random()-.5)*.6,-1,(random()-.5)*.6),true);done=true;break}}}
         if(done)break
         if(a.p.y<0&&g<0){G.water.ripple(a.p.x,a.p.z,.8);done=true}
         else if(a.p.y<g+.02){a.p.y=g+.04;land(a);done=true}

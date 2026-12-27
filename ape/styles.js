@@ -108,6 +108,16 @@ export const milestones=styleXP
 export const paths=roots
 const list=fx=>!fx?[]:Array.isArray(fx)?fx:[fx]
 export const talentsOf=id=>id==='magic'?[]:[...styles[id].talents,...pathNodes[id]]
+// Remote players need the same timing and projectile counts as the local move.
+export function baseMove(id,i,variant){
+ const m={...styles[id].moves[i]}
+ if(m.ultimate&&(variant===18||variant===19)){
+   const [name,icon,description,power,radius,fx]=ultimates[id][variant-18]
+   Object.assign(m,{variant,name,icon,description,power,radius},fx)
+   if(!m.remote)m.reach=radius
+ }
+ return m
+}
 export function createSchools(save,skills,persist){
  const data=save.schools??={}
  for(const id of schools)if(id!=='magic')data[id]??={xp:0,learned:[]}
@@ -142,8 +152,7 @@ export function createSchools(save,skills,persist){
  const equipped=id=>chosen(record(id))
  const equip=(id,n)=>schools.includes(id)&&equipUltimate(record(id),n,persist)
  function moveFor(id,i){
-   const m={...styles[id].moves[i]},variant=m.ultimate&&equipped(id)
-   if(variant){const [name,icon,description,power,radius,fx]=ultimates[id][variant-18];Object.assign(m,{variant,name,icon,description,power,radius},fx);if(!m.remote)m.reach=radius}
+   const m=baseMove(id,i,equipped(id))
    if(id==='magic')return m
    if(has(id,0))m.power*=1+trainingBonus(id)*(m.ultimate?.4:1)/100
    m.on={...m.on}

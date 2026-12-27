@@ -3,7 +3,7 @@
 import * as T from 'three'
 import {createHero} from '../ape/hero.js'
 import {load} from '../ape/scene.js'
-import {styles,schools,poseOf,tint,melee} from '../ape/styles.js'
+import {baseMove,schools,poseOf,tint} from '../ape/styles.js'
 import {weapons,vests,ammo} from './items.js'
 import {lookOf} from './survive.js'
 import {spells} from '../ape/magic.js'
@@ -14,7 +14,7 @@ export function createNet(G){
   const peers=new Map();let ws=null,petT=0,petN=0,sendT=0,monT=0,clockT=0
   const N=G.net={pid:1,auth:true,peers,code:null,online:false,others:()=>peers.size>0,
     look(){N.send('look',{look:mine()})},
-    send(t,m={}){if(ws?.readyState===1)ws.send(JSON.stringify(t==='op'?{t,o:m}:{t,...m}))},
+    send(t,m={}){if(ws?.readyState===1)ws.send(JSON.stringify(t==='op'?{t,o:m}:{...m,t}))},
     leave(){ws?.close();ws=null}}
   const peerBow=(q,d,dt)=>{const a=q.act?.school==='bow'?q.act:null,b=q.bow??={aim:false,draw:0,nocked:false,arrow:'arrow',pitch:0};b.aim=!!a||!!d[25];b.draw=a?(a.i&&a.age<a.m.contact?a.age/a.m.contact:0):+d[25]||0;b.nocked=b.draw>.02;b.arrow=a?.kind||'arrow';return b}
   const mine=()=>({...lookOf(G.save),gear:{...G.save.gear},level:G.save.level,hush:G.growth?.rank('scent')||0})
@@ -34,8 +34,12 @@ export function createNet(G){
     pets(m,q){G.pets.unpack(q,m.l)},
     hit(m){if(!N.auth)return;if(m.tame)return G.pets.host({...m,by:m.from});G.combat.applyHit({...m,by:m.from})},clock(m){Object.assign(G.world,{clock:m.clock,day:m.day,rainAim:m.rainAim})},
     op(m){G.world.receive(m.o)},pvp(m,q){G.hurt(m.n,'pvp',{from:q.pos,kb:4+6*(m.kb||0),elem:{fire:'fire',ice:'ice'}[m.e],by:q.name})},
-    act(m,q){if(m.s==='pet')return G.pets.ghostAct(q,m);q.actT=G.t;if(m.s==='magic'&&m.i<5){q.cast=1;q.spell=m.i;const o=q.hero?.tip.getWorldPosition(V())||q.pos.clone(),e=G.foes(true).find(e=>e.id===m.e),to=e?V(e.pos.x,e.pos.y+(e.h||2)*.5,e.pos.z):V(q.pos.x+sin(q.yaw)*20,q.pos.y+1.4,q.pos.z+cos(q.yaw)*20);G.combat.ghostCast(m.i,o,e,to);sound('cast',m.i);return}
-      const base=styles[m.s]?.moves[m.i];if(!base)return;const c=[0,1,2].includes(m.c)?m.c:0,mv={...base,...(base.combo?.[c]||{}),color:tint(m.s)},shot=Array.isArray(m.t)&&m.t.length===3&&m.t.every(Number.isFinite)?m.t:null;const y=m.y||0,dir=V(sin(y),0,cos(y));q.act={id:poseOf(m.s,mv),school:m.s,shot,kind:ammo.includes(m.k)?m.k:'arrow',i:m.i,m:mv,ticket:{},branch:null,age:0,beat:0,dir,center:q.pos.clone(),e:{pos:q.pos.clone().addScaledVector(dir,3),h:2},travel:0,offset:0,chain:c,beats:mv.beats||[mv.contact]}},
+    act(m,q){if(m.s==='pet')return G.pets.ghostAct(q,m);q.actT=G.t;if(!schools.includes(m.s)||!Number.isInteger(m.i)||m.i<0||m.i>5)return;if(m.s==='magic'&&m.i<5){q.cast=1;q.spell=m.i;const o=q.hero?.tip.getWorldPosition(V())||q.pos.clone(),e=G.foes(true).find(e=>e.id===m.e),to=e?V(e.pos.x,e.pos.y+(e.h||2)*.5,e.pos.z):V(q.pos.x+sin(q.yaw)*20,q.pos.y+1.4,q.pos.z+cos(q.yaw)*20);G.combat.ghostCast(m.i,o,e,to);sound('cast',m.i);return}
+      const base=baseMove(m.s,m.i,m.v),c=[0,1,2].includes(m.c)?m.c:0
+      const mv={...base,...(base.combo?.[c]||{}),color:tint(m.s)}
+      if(mv.form==='fan'&&m.n===5)mv.n=5
+      const shot=Array.isArray(m.target)&&m.target.length===3&&m.target.every(Number.isFinite)?m.target:null
+      const y=Number.isFinite(m.y)?m.y:0,dir=V(sin(y),0,cos(y));q.act={id:poseOf(m.s,mv),school:m.s,plain:m.s!=='magic',shot,kind:ammo.includes(m.k)?m.k:'arrow',i:m.i,m:mv,ticket:{},branch:null,age:0,beat:0,dir,center:q.pos.clone(),e:{pos:q.pos.clone().addScaledVector(dir,3),h:2},travel:0,offset:0,chain:c,beats:mv.beats||[mv.contact]}},
     chat(m,q){G.hud.chat(m.from===N.pid?G.save.name:q?.name||'?',m.text)},ping(m,q){G.hud.ping(m.x,m.z,q?.name)},down(m,q){q.dead=true;G.hud.toast(q.name+' is down. Hold E beside them to help.')},up(m,q){q.dead=false},help(m,q){if(G.player.dead){G.revive(true);G.hud.toast(q.name+' helped you up')}},sleep(m){N.sleepy(m.from)}}
   N.join=({code,create,world})=>new Promise((done,fail)=>{
     ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/world');let ok=false;const t=setTimeout(()=>{if(!ok){ws.close();fail(Error('The server did not answer'))}},9000)

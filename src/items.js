@@ -27,7 +27,7 @@ export const gear={}
 for(const [k,s] of Object.entries(sets))for(const slot of slots){const big=slot==='chest'?1.6:slot==='ring'||slot==='amulet'?.6:1,cost=Object.fromEntries(Object.entries(s.mats).map(([m,n])=>[m,Math.max(1,Math.round(n*big))]));if(s.rare&&slot==='chest')cost[s.rare]=1
   gear[k+'-'+slot]={id:k+'-'+slot,set:k,slot,name:s.name+' '+names[slot],armour:Math.round(s.armour*share[slot]*10)/10,health:slot==='amulet'?8*s.tier:0,mana:slot==='ring'?10*s.tier:0,cost,coins:20*s.tier*s.tier,icon:`icons/icon-${k}-${slot}.webp`,color:s.color,tier:s.tier}}
 // Weapons. school decides the moves, at says where it can be made.
-const W=(name,school,power,desc,cost,o={})=>({name,school,power,desc,cost,coins:0,tier:1,...o})
+const W=(name,school,power,desc,cost,o={})=>({name,school,power,desc,cost,at:cost?'bench':null,coins:0,tier:1,...o})
 export const weapons={
   fists:W('Bare hands','brawn',0,'Better than nothing.',null),
   club:W('Knotted Club','brawn',4,'A heavy branch with bone set into it.',{wood:4,fibre:1},{at:'hand'}),
@@ -41,9 +41,9 @@ export const weapons={
   ironsword:W('Iron Sword','blade',20,'Plain, straight and sharp.',{ore:6,wood:2,hide:1},{coins:50,tier:2}),
   ironaxe:W('Iron Axe','brawn',20,'Fells trees twice as fast.',{ore:6,wood:4,hide:1},{coins:50,tier:2,chop:2}),
   ironspear:W('Iron Spear','spear',20,'A leaf blade on a long shaft.',{ore:5,wood:5,hide:1},{coins:50,tier:2}),
-  cleaver:W('Jungle Cleaver','blade',24,'Hits poison for 3s.',{ore:6,venom:4,fibre:8},{coins:90,tier:3,element:'poison'}),
+  cleaver:W('Jungle Cleaver','blade',24,'Hits poison for 3s.',{ore:6,venom:4,fibre:8,'trophy-toad':1},{coins:90,tier:3,element:'poison'}),
   vinebow:W('Vine Bow','bow',25,'Every arrow carries a little poison.',{fibre:12,silk:5,venom:3,'trophy-spider':1},{coins:160,tier:3,element:'poison'}),
-  rimespear:W('Rime Trident','spear',27,'Hits slow what they touch.',{shell:6,crystal:3,wood:5,'trophy-turtle':1},{coins:160,tier:3,element:'ice'}),
+  rimespear:W('Rime Spear','spear',27,'Hits slow what they touch.',{shell:6,crystal:3,wood:5,'trophy-turtle':1},{coins:160,tier:3,element:'ice'}),
   broadsword:W('Broadsword','blade',29,'Wide, heavy and well balanced.',{ore:12,hide:3,crystal:1},{coins:150,tier:3}),
   cinderblade:W('Cinderblade','blade',30,'Doubled hits and finishers set foes alight.',{ore:8,ember:5,'trophy-gatorking':1},{coins:160,tier:3,element:'fire'}),
   tidespear:W('Tide Glaive','spear',33,'Hits soak, which readies lightning.',{scale:8,crystal:3,wood:5,'trophy-serpent':1},{coins:200,tier:4,element:'water'}),

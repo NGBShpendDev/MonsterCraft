@@ -90,7 +90,7 @@ export function createPlayer(G){
     const wet=bed<-.05&&p.y<.05&&!travel.supported,deep=wet&&!swim.active&&!(ride&&ride.t.swim)
     // ---- what the ape wants to do
     let jump=live&&I.hit('jump'),fromX=p.x,fromZ=p.z,parkour=null,airstep=false
-    const sprintKey=live&&I.down('sprint'),sprint=!tech&&dir.lengthSq()>0&&!P.guarding&&steps.sprint(sprintKey,st.stamina)&&!P.work
+    const sprintKey=live&&I.down('sprint'),sprint=!tech&&!G.combat?.drawing&&dir.lengthSq()>0&&!P.guarding&&steps.sprint(sprintKey,st.stamina)&&!P.work
     if(live&&!ride&&I.hit('dodge')&&!P.busy()&&st.stamina>=14&&!(tech&&tech.m.ultimate)){
       P.dodge=1;P.dodgeFree=.3;P.iframes=.32+(st.dodgeBonus||0);dash.copy(dir.lengthSq()?dir:q.set(-aim.x,0,-aim.z));stam(16);G.combat?.cancel();sound('roll');P.guarding=false}
     if(P.dodge>0)P.dodge=max(0,P.dodge-dt/.46)

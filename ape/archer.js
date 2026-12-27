@@ -20,7 +20,8 @@ export function archer(rig,root,body,bow,string,plant){
   function fist(s,out){rig.bones['middle_01_'+s].getWorldPosition(out);rig.bones['middle_03_'+s].getWorldPosition(f);out.lerp(f,.5);rig.bones['thumb_03_'+s].getWorldPosition(f);return out.lerp(f,.4)}
   return (dt,b,held)=>{
     const on=held.hand==='bow'&&held.bow;bow.visible=!!on;if(!on)return 0
-    up=damp(up,b?.aim?1:0,b?.aim?20:9,dt);const draw=b?.draw||0,yaw=root.rotation.y
+    // The first frame after switching back to the bow has no pose yet.
+    up=b?damp(up,b.aim?1:0,b.aim?20:9,dt):0;const draw=b?.draw||0,yaw=root.rotation.y
     root.updateMatrixWorld(true)
     if(up>.01){
       const p=MathUtils.clamp(b.pitch||0,-1.1,1.2);dir.set(Math.sin(yaw)*Math.cos(p),Math.sin(p),Math.cos(yaw)*Math.cos(p))
