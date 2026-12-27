@@ -5,6 +5,7 @@ import {city,villages,dens,temple,start,plan,half,settlementAt,denAt,weights} fr
 import {height,addSolid,slopeAt,maskAt} from './world.js'
 import {hash,random} from './noise.js'
 import {wall} from '../ape/parkour.js'
+import {buildWaterfront} from './waterfront.js'
 import {createPieces} from './pieces.js'
 const {sin,cos,PI,hypot,atan2,min,max,round}=Math,Y=new T.Vector3(0,1,0)
 export const lamps=[],spots=[],smokes=[],chests=[],pois=[],stations=[]
@@ -20,7 +21,9 @@ export async function createTown(G,surfaces){
   const made=new Map()
   function type(key,fn,o={}){const b=new Builder(o.seed||key.length*31+key.charCodeAt(0)),r=fn(b)||{solids:[],lamps:[]};let far=null;if(o.lite!==false){const f=new Builder(o.seed||key.length*31+key.charCodeAt(0),true);fn(f);far=[[f.geometry(),kit]]}
     const t=P.define(key,[[b.geometry(),kit]],far,{lod:o.lod||95,range:o.range||640,shadow:o.shadow});made.set(key,{...r,t});return t}
-  function put(key,x,z,yaw=0,y=height(x,z),extra){const r=made.get(key);if(r){for(const l of r.lamps||[]){const c=cos(yaw),s=sin(yaw);lamps.push({...l,x:x+l.x*c+l.z*s,y:y+l.y,z:z-l.x*s+l.z*c})}placeSolids(r.solids||[],x,y,z,yaw,extra)}
+  function put(key,x,z,yaw=0,y=height(x,z),extra){const r=made.get(key);if(r){
+      for(const [u,h,v] of r.smoke||[])smokes.push([x+u*cos(yaw)+v*sin(yaw),y+h,z-u*sin(yaw)+v*cos(yaw),.74])
+      for(const l of r.lamps||[]){const c=cos(yaw),s=sin(yaw);lamps.push({...l,x:x+l.x*c+l.z*s,y:y+l.y,z:z-l.x*s+l.z*c})}placeSolids(r.solids||[],x,y,z,yaw,extra)}
     else{const g=P.types.get(key).grid;if(g){const c=cos(yaw),s=sin(yaw),a=wall(x+g.cx*c+g.cz*s,z-g.cx*s+g.cz*c,g.w,g.d,y+g.top,yaw);a.grid=g;a.bottom0=y;addSolid(a)}}
     return P.add(key,mat4(x,y,z,yaw))}
   const polar=(r,a)=>[cos(a)*r,sin(a)*r],inward=a=>atan2(-cos(a),-sin(a)),outward=a=>atan2(cos(a),sin(a))
@@ -28,7 +31,7 @@ export async function createTown(G,surfaces){
     .map(([k,h,o])=>P.defineModel(k,h,k==='gorilla'?{colour:new T.MeshStandardMaterial({color:0x6d6a5c,roughness:.92})}:o)))
   // ---- house types
   const styles=[['a',{style:'plaster',floors:2,w:8.2,d:6.8,awning:1,sign:1}],['b',{style:'plaster',floors:2,w:7.2,d:7.2}],['c',{style:'mixed',floors:3,w:7.4,d:6.6,sign:1}],['d',{style:'stone',floors:2,w:9,d:7,awning:1,sign:1,roof:'thatch'}],['e',{style:'plank',floors:1,w:8.4,d:6.4,awning:1}],['f',{style:'plaster',floors:3,w:8.4,d:7,awning:1}],['g',{style:'mixed',floors:2,w:9.2,d:7.4,sign:1}],['h',{style:'stone',floors:1,w:7.8,d:6.6}],['i',{style:'plaster',floors:1,w:8.8,d:6.6,awning:1,sign:1}],['j',{style:'mixed',floors:2,w:7,d:6.4,awning:1}]]
-  styles.forEach(([k,o],i)=>type('home-'+k,b=>house(b,o),{seed:41+i*17}))
+  styles.forEach(([k,o],i)=>type('home-'+k,b=>{const smoke=[];return {...house(b,{...o,smoke}),smoke}},{seed:41+i*17,lod:75}))
   for(let i=0;i<4;i++)type('stilt-'+i,b=>house(b,{style:i%2?'plank':'mixed',floors:i===3?2:1,w:6.6+i*.5,d:5.8,stilt:[1.3,1.6,2.4,1.5][i],roof:'thatch',balcony:i===3}),{seed:301+i*13})
   for(let i=0;i<3;i++)type('stone-'+i,b=>house(b,{style:'stone',floors:i===2?2:1,w:7.4+i*.6,d:6.4,roof:i?'shingle':'thatch',porch:i===1}),{seed:501+i*13})
   type('hall',b=>hall(b,{}),{seed:7});type('hall-small',b=>hall(b,{w:9,d:6.4,h:3.5}),{seed:9})
@@ -54,17 +57,25 @@ export async function createTown(G,surfaces){
   {const b=new Builder(5),l=[];for(let k=0;k<8;k++){const a=(k+.5)*tau/8,p=polar(9,a),q=polar(37.4,a+.0);garland(b,[p[0],12.5,p[1]],[q[0],6.6,q[1]],l,{sag:2.6})}for(let k=0;k<16;k++){const p=polar(37.4,k*tau/16),q=polar(37.4,(k+1)*tau/16);if(k%2===0){b.cyl(q[0],1,q[1],.12,.09,5.9,{l:L.bark,c:0x9c7c5a,n:7})}garland(b,[p[0],k%2?6.4:5.4,p[1]],[q[0],k%2?5.4:6.4,q[1]],l,{sag:.9})}
     for(let k=0;k<8;k++){const a=k*tau/8;for(const r of [45,53]){const p=polar(r,a),d=[-sin(a)*4.6,cos(a)*4.6];garland(b,[p[0]-d[0],6.4,p[1]-d[1]],[p[0]+d[0],6.4,p[1]+d[1]],l,{sag:.8})}}
     P.define('garlands',[[b.geometry(),kit]],null,{range:260,shadow:0,cast:false});P.add('garlands',new T.Matrix4())}
+  buildWaterfront({G,type,put,spots,stations,smokes,lamps})
   const special={1:['townhall',PI],4:['conservatory',PI],7:['barracks',PI],10:['wayhouse',PI],13:['hall'],16:['shop',PI/2],19:['hall-small'],22:['shipyard',PI]}
   let n=0;for(let s=0;s<8;s++){
     for(let i=0;i<3;i++){const id=s*3+i,a=(s+.5)*tau/8+(i-1)*.235,[x,z]=polar(i===1?50.5:48.5,a),sp=special[id];if(sp)put(sp[0],x,z,inward(a)+(sp[0]==='shop'?-PI/2:0));else put('home-'+'abcdefghij'[(n++*7+s)%10],x,z,inward(a))}
-    for(let i=0;i<4;i++){const a=(s+.5)*tau/8+(i-1.5)*.168,[x,z]=polar(84.6,a);put(i===2&&s%3===0?'shop':'home-'+'abcdefghij'[(n++*7+s)%10],x,z,inward(a)+(i===2&&s%3===0?-PI/2:0))}
-    for(let i=0;i<5;i++){const a=(s+.5)*tau/8+(i-2)*.140,[x,z]=polar(101.5,a);put(i===2&&s%2?'hall-small':'home-'+'abcdefghij'[(n++*7+s*3)%10],x,z,inward(a))}
+    for(let i=0;i<5;i++){
+      const a=(s+.5)*tau/8+(i-2)*.134,shop=i===2&&s%3===0
+      const key=shop?'shop':i===(s%2?1:3)?'loft-'+s:'home-'+'abcdefghij'[(n++*7+s)%10]
+      put(key,...polar(84.6,a),inward(a)-(shop?PI/2:0))
+    }
+    for(let i=0;i<6;i++){
+      const a=(s+.5)*tau/8+(i-2.5)*.117
+      const key=i===2&&s%2?'hall-small':i===1||i===4?'loft-'+s:'home-'+'abcdefghij'[(n++*7+s*3)%10]
+      put(key,...polar(101.5,a),inward(a))
+    }
     for(const r of [58.5,79,93])for(const i of [-1,1]){const a=s*tau/8+i*(r<60?.075:.055),[x,z]=polar(r,a);put(r===93&&i>0?'banner-'+s%5:'post',x,z,outward(a)+(i<0?PI:0))}
     for(let i=0;i<3;i++){const a=(s+.22+i*.28)*tau/8,[x,z]=polar(77.6,a);put(['bench','planter','table'][(i+s)%3],x,z,inward(a));if((i+s)%3===0)spots.push({town:'city',role:'sit',x,z,yaw:inward(a)});if((i+s)%3===2)for(let q=0;q<2;q++){const b=q*PI+.5+inward(a);spots.push({town:'city',role:'chat',x:x+sin(b)*1.35,z:z+cos(b)*1.35,yaw:b+PI})}}
-    for(let i=0;i<3;i++){const a=(s+.18+i*.31)*tau/8,[x,z]=polar(i%2?91.2:39.6,a);put('clutter-'+i%2,x,z,inward(a))}
-    const [x,z]=polar(57.8,(s+.5)*tau/8+.12);put('planter',x,z)}
+    for(let i=0;i<3;i++){const a=(s+.18+i*.31)*tau/8,[x,z]=polar(i%2?95.4:39.6,a);put('clutter-'+i%2,x,z,inward(a))}
+  }
   for(const r of [64.2,75])for(let i=0,m=round(tau*r/5.45);i<m;i++){const a=i/m*tau,[x,z]=polar(r,a);P.add('quay',mat4(x,1.55,z,(r<70?outward:inward)(a)))}
-  for(let i=0;i<9;i++){const a=(i+.5)*tau/9+.14,[x,z]=polar(69.6+(i%2?1.2:-1.2),a);put('boat',x,z,outward(a),-.55)}
   {const b=new Builder(6);const s=[];for(let k=0;k<8;k++){const a=k*tau/8;bridge(b,polar(62.6,a),polar(76.6,a),1.72,1.72,k%2?4.2:6,s,lamps,{lift:.95})}P.define('bridges',[[b.geometry(),kit]],null,{range:400});P.add('bridges',new T.Matrix4());s.forEach(o=>{const a={...wall(o.x,o.z,o.w,o.d,o.top,o.yaw),ramp:o.ramp,bottom0:o.bottom0,bottom:o.bottom,deck:true};addSolid(a)})}
   {const m=round(tau*114/6);for(let i=0;i<m;i++){const a=(i+.5)/m*tau,g=a/(PI/2),near=Math.abs(g-round(g))*PI/2*114;if(near<9)continue;const [x,z]=polar(114,a);put('rampart',x,z,outward(a),1.7)}
     for(let k=0;k<4;k++){const a=k*PI/2,[x,z]=polar(114,a);put('arch',x,z,outward(a)-PI/2,1.6);for(const i of [-1,1]){const b=a+i*.083,[X,Z]=polar(113.4,b);put('tower',X,Z,inward(b)-PI/2);const [R,Q]=polar(108.6,a+i*.13);put('ramp',R,Q,outward(a)+i*-PI/2,1.7)}for(const i of [-1,1])for(const r of [119,126,133]){const [X,Z]=polar(r,a+i*3.6/r);if(height(X,Z)>.3)put('post',X,Z,outward(a)+(i<0?PI:0))}

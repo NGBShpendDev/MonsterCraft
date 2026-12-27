@@ -76,13 +76,14 @@ export function kitMaterial(gfx,surfaces,o={}){
       .replace('#include <project_vertex>',`#include <project_vertex>\nmat4 mm=modelMatrix;\n#ifdef USE_INSTANCING\nmm=modelMatrix*instanceMatrix;\n#endif\nvPos3=(mm*vec4(position,1.)).xyz;vN3=normalize(mat3(mm)*normal);`)
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec4 vKit;varying vec3 vTint3,vPos3,vN3;varying vec2 vU;uniform highp sampler2DArray surf,surfN;uniform float wetness,lampGlow,time;uniform vec4 ghost;${noiseGLSL}`)
       .replace('#include <map_fragment>',`float ly=floor(vKit.x+.5);vec3 kc=texture(surf,vec3(vU,ly)).rgb,kn=texture(surfN,vec3(vU,ly)).xyz;kn.xy=kn.xy*2.-1.;vec3 gN=normalize(vN3);
+        if(ly==5.)kc=mix(kc,vec3(.76),.48);
         if(ly==7.)kc=vec3(.62)*(.35+.65*dot(kc,vec3(.33))/.12);kc*=vTint3*mix(.78,1.22,vKit.w);float big=vfbm(vPos3.xz*.7+vPos3.y*.9);kc*=mix(.74,1.14,big);
         float moss=smoothstep(.56,.80,big*.75+gN.y*.30+vnoise(vPos3.xz*5.+vPos3.y*4.)*.12)*(ly==5.||ly==9.?.12:.8)*(1.-step(.01,vKit.y));vec3 mc=mix(vec3(.05,.08,.014),vec3(.115,.16,.034),vnoise(vPos3.xz*17.+vPos3.y*11.));kc=mix(kc,mc,moss);
         diffuseColor.rgb=mix(kc,ghost.rgb,ghost.a);`)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(ly==9.?.42:.88,.34,wetness*smoothstep(-.2,.6,gN.y)*.9);').replace('#include <metalnessmap_fragment>','float metalnessFactor=ly==9.?.75:0.;')
       .replace('#include <normal_fragment_begin>',`vec3 q0=dFdx(vPos3),q1=dFdy(vPos3);vec2 s0=dFdx(vU),s1=dFdy(vU);float det=s0.x*s1.y-s1.x*s0.y;vec3 tt=(q0*s1.y-q1*s0.y)*sign(det),bb=(q1*s0.x-q0*s1.x)*sign(det);float tl=max(dot(tt,tt),dot(bb,bb));float ks=tl==0.?0.:inversesqrt(tl);
         gN=normalize(gN*.8+(tt*kn.x+bb*kn.y)*ks*(1.-moss*.5));vec3 normal=normalize((viewMatrix*vec4(gN,0.)).xyz);vec3 nonPerturbedNormal=normal;`).replace('#include <normal_fragment_maps>','')
-      .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=vTint3*vKit.y*lampGlow*(.9+.1*sin(time*9.+vPos3.x*3.));')
+      .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=vTint3*vKit.y*lampGlow*(vKit.y>3.5?(.94+.06*sin(time*9.+vPos3.x*3.)):(.52+.42*smoothstep(.1,.9,vnoise(floor(vPos3.xz*.32)+floor(vPos3.y*.33)))));')
       .replace('#include <aomap_fragment>','float kao=vKit.z*mix(.5,1.,kn.z);reflectedLight.indirectDiffuse*=kao;reflectedLight.indirectSpecular*=kao*.6;')
   }
   m.customProgramCacheKey=()=>'kit'+(o.ghost?1:0);return m

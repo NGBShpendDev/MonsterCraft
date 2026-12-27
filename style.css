@@ -275,3 +275,20 @@ kbd{font:600 11px/1 inter;display:inline-block;padding:4px 6px;border:1px solid 
   .room-pane .room-actions{margin-top:10px}
   .room-pane .dock-link{padding:2px 0}
 }
+
+
+/* Lanternrest street atlas */
+.mapwrap aside{overflow-y:auto;min-width:0}
+.mapwrap.chart aside{flex:1;gap:9px;align-self:stretch}
+.chart h3 small{float:right;color:var(--gold)}
+.chart-key{display:flex;gap:16px;color:#fff;font:600 12px inter}
+.chart-key span:before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#fff}
+.chart-key span:nth-child(2):before{background:#8fe3ff}
+.chart-key span:nth-child(3):before{background:#ff997b}
+.ward-list{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(237px,100%),1fr))}
+.ward-list button{display:flex;align-items:center;text-align:left;gap:10px;padding:6px 9px}
+.ward-list b{flex:none;width:29px;height:29px;background:var(--guild);color:#fff;border-radius:50%;display:grid;place-items:center;text-shadow:0 1px 3px #000b;border:1px solid #ffe3ad88}
+.ward-list span{flex:1}
+.ward-list small{display:block;font-size:12px;font-weight:500}
+.chart .acts{position:sticky;bottom:0;background:#12241e;padding:4px 0;display:flex;justify-content:flex-start;gap:8px;flex-wrap:wrap}
+.mapwrap canvas{max-width:68%;object-fit:contain;height:auto;align-self:center;max-height:100%}

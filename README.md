@@ -33,6 +33,12 @@ Characters save in each player's own browser. Menu, Settings has graphics qualit
 - **Masteries (1 to 20):** Hunter, Beastkeeper, Survivor, Maker and Wayfinder rise as you do those things, and open deeper skills.
 - **Field guide:** hunting and taming a kind teaches you about it and makes you better against it.
 
+## Lanternrest and the eight guild piers
+
+Press **M** and choose **Lanternrest** for the street map. Select a pier to mark it, then press **E** under the guild sign to collect its seal. Each character can earn 120 coins once by visiting all eight. Cooking fires, workbenches and herb planters line the waterfront. Trail guides can mark the nearest settlement.
+
+The map shows friends in blue and downed teammates in coral. Everyone in a shared world sees the same resident assignments, harvested planters and opened chests. Your seals travel with your ape.
+
 ## Townsfolk by number
 
 Press **P** and pick a face or enter a resident number from 1 to 20,000. Invite up to 24 reedfolk to move into Lanternrest, give them names and jobs, and find them on the map. Each number generates the same appearance locally. Older worlds keep their resident numbers, names and jobs.

@@ -100,7 +100,10 @@ G.play=async({fresh:again,code,create,pvp}={})=>{
   s.spawn=camp?.spawn||null;s.pos=camp?.pos||null
   const p=s.pos||s.spawn
   // Peer IDs increase as people leave and rejoin. Keep first spawns together.
-  if(!p)G.player.reset(start.x+G.net.peers.size*1.6,start.z,start.yaw)
+  if(q.has('lanternrest')&&q.has('clean')&&!G.net.code){
+    G.player.reset(0,30.5,.32)
+    G.world.clock=.395
+  }else if(!p)G.player.reset(start.x+G.net.peers.size*1.6,start.z,start.yaw)
   else G.player.reset(p.x,p.z,p.yaw||0,p.y)
   G.graceUntil=G.t+5;G.stats.health=max(20,G.stats.health);G.refresh();G.playing=true;G.folk.recast();G.pets.sync();G.persist();G.hud.gear();return true}
 // ---- one step of the game

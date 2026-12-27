@@ -90,6 +90,17 @@ export async function createTerrain(gfx,surfaces){
         vec4 st=vec4(0.);
         if(pave>.01){st=setts(hub,unit);float fade=smoothstep(26.,70.,dist);pave*=smoothstep(.14,.34,vnoise(p*.33+50.)*.7+vnoise(p*1.7)*.3+.10*fade);st.z=mix(st.z,.82,fade);st.xy*=1.-fade;
           vec3 stone=mix(vec3(.105,.098,.085),vec3(.225,.205,.17),st.w)*mix(.8,1.2,n1)*(.86+.28*n3);stone=mix(stone,vec3(.05,.075,.028),smoothstep(.56,.8,vnoise(p*.55+12.))*.55);
+          // Dark basalt borders, brass inlays and turquoise lozenges.
+          if(R<113.){
+            float ring=min(min(abs(R-24.2),abs(R-28.6)),min(abs(R-34.8),abs(R-17.6)));
+            float band=min(ring,min(abs(R-57.2),abs(R-95.)));
+            float edge=max(.03,fwidth(R));
+            float border=1.-smoothstep(.38,.38+edge,band);
+            float gold=1.-smoothstep(.055,.055+edge,abs(band-.29));
+            float motif=abs(fract(atan(p.y,p.x)*15.27887+.5)-.5)+band*1.65;
+            vec3 tile=mix(vec3(.035,.055,.059),vec3(.025,.235,.202),1.-smoothstep(.40,.46+edge,motif));
+            stone=mix(stone,mix(tile,vec3(.59,.318,.092),gold),border*(1.-smoothstep(38.,85.,dist)));
+          }
           float k=pave*st.z;cs=mix(cs*mix(1.,.62,pave),stone*mix(1.,.62,damp_),k);landC=cs;landRough=mix(landRough,mix(.78,.34,wetness),k*(1.-puddle));landAO=mix(landAO,.55+.45*st.z,pave);ns.xy=mix(ns.xy,ns.xy*.35,k);}
         landN=normalize(N*max(.2,sqrt(max(0.,1.-dot(ns.xy,ns.xy))))+(T_*ns.x-B_*ns.y)*s+vec3(st.x,0.,st.y)*.55*pave*(1.-puddle));
       }`)

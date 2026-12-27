@@ -226,7 +226,9 @@ export function createGraphics(canvas){
     const fade=night>.5?T.MathUtils.smoothstep(night,.5,.95):1-T.MathUtils.smoothstep(night,.08,.5)
     const I=(night>.5?.6:5.4)*fade*(1-.86*overcast)*(1-.35*gloom)
     for(const l of suns){l.color.copy(sky.sunTint.value).multiplyScalar(.36);l.intensity=I*(night>.5?3.2:1)}
-    fogU.density.value.set((.0042+.0075*twilight+.004*night+.007*overcast)*(1+1.8*gloom),.13,(.0007+.0016*overcast)*(1+gloom),1)
+    // Hold onto the mist outside the palisade while keeping the market legible.
+    const street=Math.max(0,Math.min(1,(158-Math.hypot(camera.position.x,camera.position.z))/48))
+    fogU.density.value.set((1-.46*street)*(.0042+.0075*twilight+.004*night+.007*overcast)*(1+1.8*gloom),.13,(.0007+.0016*overcast)*(1+gloom),1)
     scene.environmentIntensity=(.95+.35*night)*(1-.2*overcast)
     if(t-envAt>6||t<envAt){envAt=t;const next=pmrem.fromScene(envScene,0,1,3000);scene.environment=next.texture;overlay.environment=next.texture;env?.dispose();env=next}
   }

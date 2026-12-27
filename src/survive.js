@@ -5,6 +5,7 @@ import {items,gear,weapons,tools,recipes,loot,pieces,boards,jobsFor,price,sets,s
 import {plantsNear,pick_,trees,wood} from './flora.js'
 import {height,removeSolid,normalAt} from './world.js'
 import {settlementAt,denAt,weights,settlements,dens,temple,start,biomeAt} from './layout.js'
+import {wards,stamps} from './wards.js'
 import {spots,chests,stations,pois} from './town.js'
 import {names,cast} from './folk.js'
 import {sound,fieldSound} from '../ape/foley.js'
@@ -111,7 +112,15 @@ export function createSurvival(G){
     const dm=G.net.peers?[...G.net.peers.values()].find(q=>q.dead&&hypot(q.pos.x-p.x,q.pos.z-p.z)<3):null;if(dm)return {label:'Help '+dm.name+' up',hold:1.6,run:()=>{G.net.send('help',{to:dm.id})}}
     for(const m of G.beasts)if(m.dead&&m.carves>0&&m.deadT>.8)add(hypot(m.pos.x-p.x,m.pos.z-p.z)-m.r,m.boss?4:1.4,{label:'Carve '+m.s.name,hold:m.boss?1.1:.7,type:'craft',x:m.pos.x,z:m.pos.z,run:()=>{m.carves--;drop(m);if(m.boss&&!m.trophy){m.trophy=1;G.give('trophy-'+m.kind,1)}else if(m.boss&&random()<.5)G.give('trophy-'+m.kind,1,true);if(!m.carves){m.carved=true;if(!m.boss)m.deadT=max(m.deadT,2)}}})
     const n=G.folk?.nearest(p,2.7);if(n)c.push({s:-.8,label:(n.role==='vendor'?'Trade with ':'Talk to ')+n.name,run:()=>G.ui.talk(n)})
-    for(const s of stations){const d=hypot(s.x-p.x,s.z-p.z);if(d>s.r+.6)continue;const o={cook:['Cook',()=>G.ui.open('craft','fire')],board:['Read the notice board',()=>G.ui.open('board',s.town)],bench:['Use the workbench',()=>G.ui.open('craft','bench')],store:['Open storage',()=>G.ui.open('store',s.built)],bed:[G.night>.4?'Sleep until morning':'Set this as home',()=>rest(s)],planter:['Pick herbs',()=>plant(s)],shrine:['Rest at the shrine',()=>shrine(s)]}[s.kind];if(o)c.push({s:d-s.r*.6,label:o[0],run:o[1]})}
+    for(const s of stations){const d=hypot(s.x-p.x,s.z-p.z);if(d>s.r+.6)continue
+      if(s.kind==='seal'){
+        if(abs(p.y-1.78)<1.6){
+          const w=wards[s.ward],done=save().seen.includes(w.id)
+          c.push({s:d-3,label:done?'View guild map':'Collect the seal of '+w.name,run:()=>collectSeal(w)})
+        }
+        continue
+      }
+      const o={cook:['Cook',()=>G.ui.open('craft','fire')],board:['Read the notice board',()=>G.ui.open('board',s.town)],bench:['Use the workbench',()=>G.ui.open('craft','bench')],store:['Open storage',()=>G.ui.open('store',s.built)],bed:[G.night>.4?'Sleep until morning':'Set this as home',()=>rest(s)],planter:['Pick herbs',()=>plant(s)],shrine:['Rest at the shrine',()=>shrine(s)]}[s.kind];if(o)c.push({s:d-s.r*.6,label:o[0],run:o[1]})}
     for(const q of chests){const d=hypot(q.x-p.x,q.z-p.z);if(d<2.2&&!G.world.chests[q.id])c.push({s:d-1.5,label:'Open the chest',hold:.5,type:'foraging',x:q.x,z:q.z,run:()=>openChest(q)})}
     const l=[];plantsNear(p.x+G.aim.x*.8,p.z+G.aim.z*.8,2.4,variants(),l);for(const o of l)if(abs(o.y-p.y)<2.2)add(hypot(o.x-p.x-G.aim.x*.5,o.z-p.z-G.aim.z*.5),{herb:.8,flower:.7,rock:.8,log:.8,root:.7}[o.kind]||-.3,{label:{herb:'Pick Bogmint',reed:'Cut reeds',rock:'Break the rock',log:'Split the log',flower:'Pick Lantern Petals',root:'Tap the root for resin',tuft:'Pull fibre'}[o.kind],hold:{rock:1.3,log:1.2}[o.kind]||.45,type:{rock:'construction',log:'chop'}[o.kind]||'foraging',x:o.x,z:o.z,run:()=>pickPlant(o)})
     const t=G.flora.near(p.x,p.z,3.4).filter(t=>t.r<2.6&&!t.gone&&!settlementAt(t.x,t.z,4)).map(t=>[hypot(t.x-p.x,t.z-p.z)-t.r,t]).filter(t=>t[0]<1.25).sort((a,b)=>a[0]-b[0])[0];if(t)c.push({s:t[0]+.35,label:'Chop the '+{cypress:'cypress',kapok:'kapok',broad:'tree',mangrove:'mangrove',palm:'palm',dead:'dead tree'}[t[1].kind],hold:.62,type:'chop',repeat:true,x:t[1].x,z:t[1].z,run:()=>chopTree(t[1])})
@@ -119,6 +128,18 @@ export function createSurvival(G){
     if(P.idle>1&&!P.falling&&!P.swim.active)return null;return null}
   function rest(s){save().spawn={x:s.x+1.3,z:s.z+1.3,yaw:0,y:height(s.x+1.3,s.z+1.3)};G.persist();if(G.night>.4){if(G.net.others())return G.net.send('sleep',{}),G.net.sleepy(G.net.pid),undefined;G.sleep()}else G.hud.toast('Home set. You will wake up here.')}
   G.sleep=()=>{G.hud.fade(()=>{const w=G.world;if(w.clock>.5)w.day++;w.clock=.27;S.health=S.maxHealth;S.hunger=max(20,S.hunger-15);G.growth.rest();G.hud.banner('Day '+w.day,'Well rested. The next stretch of XP comes 50% faster.')})}
+  function collectSeal(w){
+    const s=save()
+    if(s.seen.includes(w.id)){G.ui.open('map','city');return}
+    s.seen.push(w.id)
+    const n=stamps(s)
+    if(G.marker?.id===w.id)G.marker=null
+    G.fx.seal(V(w.x,1.95,w.z),w.color,4);sound('relic')
+    G.xp(15,'wayfinder')
+    if(n===wards.length){G.coins(120);G.hud.banner('Guild circuit complete','All eight seals · 120 coins')}
+    else G.hud.banner(w.name,n+' of 8 seals · Find the other piers on the map')
+    G.persist()
+  }
   function shrine(){S.health=S.maxHealth;S.mana=S.maxMana;for(const k in ail)ail[k]=0;save().spawn={x:p.x,z:p.z,yaw:P.yaw,y:p.y};G.fx.seal(V(p.x,p.y+.1,p.z),0x7dffd0,5);sound('relic');G.hud.toast('Restored. You will wake up here.');G.persist()}
   function plant(s){const w=G.world.plots;if((w[s.built]||0)>G.world.day+G.world.clock)return G.hud.toast('Still growing. Try again tomorrow.');G.world.op({k:'plot',id:s.built,d:+(G.world.day+G.world.clock+.7).toFixed(2)});G.give('herb',4);G.give('petal',2,true)}
   function openChest(q){G.world.op({k:'chest',id:q.id});sound('relic');G.fx.seal(V(q.x,height(q.x,q.z)+.4,q.z),0xffd98a,3);G.coins(round((25+random()*30)*q.tier*(K('sense')?1.5:1)));const pool=[['salve','tonic','ore','silk','resin'],['crystal','elixir','draught','ember','scale'],['crystal','core','gloom','elixir','ember']][q.tier-1];for(let i=0;i<2+q.tier;i++)G.give(pool[floor(random()*pool.length)],1+floor(random()*q.tier*1.5),true);G.xp(20*q.tier,'wayfinder');G.stat('chests')}
