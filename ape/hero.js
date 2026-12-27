@@ -38,7 +38,7 @@ export async function createHero(load,look={}){
   const quiver=new T.Group();quiver.position.set(-.09,.02,-.02);quiver.rotation.set(-.12,PI,-.42);holster.add(quiver)
   const string=bowString();bow.add(string.group)
   const animate=heroMotion(rig,root,body,staff,bow,string,(t,cast,spell)=>{const k=smoothstep(cast,.2,.83);glow.material.color.setHex(palette[spell]??palette[0]);glow.material.opacity=k;glow.scale.setScalar(.3+1.3*k)})
-  let worn='',held={}
+  let worn='',held={},sheathed=null
   const pin=(name,mesh,x=0,y=0,z=0)=>{mesh.position.set(x,y,z);mesh.userData.armour=1;at(name).add(mesh);return mesh}
   function dress(gear,show){
     const key=show?['helmet','chest','gloves','boots'].map(k=>gear?.[k]||'').join():'';if(key===worn)return;worn=key
@@ -55,16 +55,35 @@ export async function createHero(load,look={}){
     const hand=q.hand||'melee',weapon=q.weapon||'fists',school=q.school||'brawn',b=q.bow||'',key=[hand,weapon,b].join()
     if(held.key!==key){
       staff.remove(...staff.children.filter(o=>o!==tip));bow.remove(...bow.children.filter(o=>o!==string.group));holster.remove(...holster.children.filter(o=>o!==quiver))
+      sheathed=null
       const w=weapon==='fists'?null:weaponMesh(weapon),k=kinds[school]||kinds.brawn
       if(w){if(hand==='melee'){w.position.x=-.026;staff.add(w)}else{const [x,y,r]=k.back;w.position.set(x+.05,y+(school==='spear'?.3:-.1),-.03);w.rotation.z=r;holster.add(w)}}
       if(b){const o=weaponMesh(b);if(hand==='bow'){o.rotation.y=PI;bow.add(o)}else{const [x,y,r]=kinds.bow.back;o.position.set(x,y-.06,-.075);o.rotation.set(0,PI/2,0);const g=new T.Group();g.rotation.z=r;g.add(o);holster.add(g)}}
+      // Traversal frees both hands. Keep the weapon visible in the back
+      // harness, sharing its geometry and materials with the held instance.
+      if(hand==='melee'&&w){
+        sheathed=weaponMesh(weapon)
+        const [x,y,r]=k.back
+        sheathed.position.set(x+.05,y+(school==='spear'?.3:-.1),-.03)
+        sheathed.rotation.z=r
+      }else if(hand==='bow'&&b){
+        sheathed=new T.Group()
+        const o=weaponMesh(b)
+        o.position.set(-.03,-.06,-.075);o.rotation.set(0,PI/2,0)
+        sheathed.rotation.z=kinds.bow.back[2];sheathed.add(o)
+      }
+      if(sheathed){sheathed.name='Harness';holster.add(sheathed);sheathed.visible=false}
       tip.position.set(-.026,hand==='melee'?reachOf[weapon]??.6:.05,0);string.tie(nocks[b]);quiver.visible=!!b;if(b&&!quiver.children.length)quiver.add(quiverMesh())
       held={key,hand,weapon,bow:b,school,empty:hand!=='melee'||!w,rest:k.rest,two:hand==='melee'&&!!k.two||['ironaxe','stormhammer','broadsword','judgeblade'].includes(weapon)&&hand==='melee'}
     }
     const c=vests[q.vest];for(const [m,base] of cloth){m.color.copy(base);if(c)m.color.multiply(new T.Color(c).multiplyScalar(1.5))}
     dress(q.gear,q.armour)
   }
-  const update=(dt,t,state)=>animate(dt,t,state,held)
+  const update=(dt,t,state)=>{
+    const contact=animate(dt,t,state,held)
+    if(sheathed)sheathed.visible=held.hand==='bow'?!bow.visible:!staff.visible
+    return contact
+  }
   equip(look);update(0,0,{})
   return {root,tip,staff,bow,string,update,equip,rig,get held(){return held}}
 }

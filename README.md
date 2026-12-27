@@ -25,10 +25,42 @@ Characters save in each player's own browser. Menu, Settings has graphics qualit
 - Press **G** to cycle through melee, bow and magic. Use **1–4** for moves, **Z** for a charged finisher and **Q** to dodge.
 - Press **I** to equip weapons and toggle visible armour. Open **K** to train your skills or change your finisher. Press **H** for all controls.
 
+## Pack and HUD
+
+- Open the Pack with **I**. Press **/** to search, then **Enter** and the arrow keys to browse. Filter by category, sort by quantity or stack value, or star items to find them later. Choose a recipe in the item details to open it in Craft.
+- Choose an equipment slot, then a piece to preview. Drag the hunter to turn. Check the stat changes and set bonuses before you equip it.
+- Select a potion for **R** or food for **V**. When you run out, the belt uses a fallback if one is available. Restocking brings back your preferred item. Choose auto-select to clear the preference.
+- Press **Esc** to change the HUD size, contrast, resource values or starter tips. The combat bar shows the active weapon, finisher charge and missing stamina, mana or arrows.
+
+## Build a home and defend it
+
+Press **B** then **Tab** to open the builder’s book. Under **Plans**, choose a furnished cottage, a craft shed or a Marsh keep. Use **R** to turn it and click to build when the preview is green. Press **B** to put the tools away.
+
+The host can press **E** at a war standard to start Castle Wars. All four players can build, operate gates and fire the ballista. Try the [practice keep](https://www.theswampdock.com/mirewild/?solo&clean&castle) on the game server with a temporary character and supplies. See the [building and siege guide](BUILDING.md) for furniture, repairs, rewards and co-op rules.
+
+## Out in the mire
+
+- Press **Shift + M** for the Field journal. Track chapters, find wandering lights, try a timed route or travel to a settlement you have visited.
+
+- Solo play pauses in menus and when you leave the window. Shared worlds keep running. Continuing restores your vitals, timed effects and world marker. Reopening after a death returns you home at the usual coin cost.
+- Press **M** to mark a town, home, nearby station or any point on the map. Follow the arrow and distance at the upper right. The dashed line shows the direct bearing, including across water.
+- Press **J** to show craftable items, pin a recipe or make up to five batches. The buttons show how many items you get before cooking bonuses. Hover over the larger batch for its total material cost.
+- Press **L** to find the board that owes you a reward, or abandon an unfinished job. Gathering jobs count resources harvested in the field.
+- Tap **E** once to gather, hold it to keep gathering or carving, and move or dodge to stop. Hold **E** beside a fallen friend until the revive finishes.
+- Face the water and press **E** to cast. When the float dips, press **E** again. Reel within 0.38 seconds for four extra XP.
+- Watch the ground and the countdown. Evading a beast hit in the first 0.16 seconds of a dodge gives ten finisher charge and a two-second counter window. A perfect guard opens a three-second window. Your next basic melee hit against a beast gains 35% base damage.
+- Hold **Space** during a long fall to open the glider. Steer with your movement keys and release to fold it.
+
 ## Tame, level and grow
 
-- **Tame:** wear a beast down, look at it and press T to throw its favourite bait. Walk up and hold E while it is calm. Let go when it bristles. A Moss Stag only needs bait.
-- **Companions:** T gives an order, Y calls them or sends them home, U rides, O opens the Beasts menu. Riding needs a saddle and two hearts. The Stormwing flies while you hold jump.
+- **Find a beast.** Open **O → Field guide**, select a species you have seen and choose **Track for taming**. A paw on the compass marks a nearby sighting. Your companions leave that species alone. The guide lists bait, missing ingredients and a shortcut to the recipe.
+- **Earn trust.** Throw Sweet Bait with **T** from within 19 m of a Moss Stag before approaching. Other beasts need their preferred bait and low health. Stand close, hold **E** during green, release at the bell and wait for green again. A well-timed release earns extra trust and two starting bond points, up to six. Three misses end the attempt.
+- **Look after your companions.** Open **O → Companions** to feed them, check bond and preview movement. Hold **E** nearby to pet one. **T** gives orders when you have no eligible bait target. **Y** calls your team or sends them home.
+- **Ride.** A rideable companion needs two hearts and a Mire Saddle. Press **U** nearby or choose **Ride now** in the stable. Land before dismounting with **U**.
+- **Fly.** On Stormwing, hold **Space** to climb and **W** to move forward. Release Space to glide. **F** extends the glide, **C** dives and **Shift** adds speed. Use the flight gauge to judge speed and height above the ground.
+
+[Practise taming a golden stag](http://127.0.0.1:4310/?solo&clean&taming) or [ride Stormwing](http://127.0.0.1:4310/?solo&clean&stormwing) with the local server running. Both links start temporary solo worlds and leave your saves alone. [Read the ten creature updates](BEASTS.md).
+
 - **Hunter rank (1 to 40):** everything you do gives XP. Each rank gives a skill point.
 - **Masteries (1 to 20):** Hunter, Beastkeeper, Survivor, Maker and Wayfinder rise as you do those things, and open deeper skills.
 - **Field guide:** hunting and taming a kind teaches you about it and makes you better against it.
@@ -61,14 +93,22 @@ There is no build step. `node serve.js` serves the folder on port 4310, or set `
 
 The SwampDock client at /mirewild/ connects to the same host at /api/mirewild/ for online play. A static copy on its own only supports solo play. For local multiplayer, run serve.js at the root with its /world WebSocket. Keep models/meebits, saves, and server files out of static exports.
 
-## Combat checks
+## Browser tests
 
-Use Node 24 and run the following from the project root. The test uses Chromium, a local server and a throwaway world.
+Use Node 24 and run the following from the project root. The tests use Chromium, a local server and temporary worlds.
 
 ```sh
 npm install --no-save playwright
 npx playwright install chromium
 node tools/test-combat.mjs
+node tools/test-building.mjs
+node tools/test-castle-coop.mjs
+node tools/test-adventure.mjs
+node tools/test-motion.mjs
+node tools/test-keeper.mjs
+node tools/test-flight-coop.mjs
+node tools/test-trails.mjs
+node tools/test-interface.mjs
 ```
 
 ## Equipment artwork

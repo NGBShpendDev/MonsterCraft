@@ -16,7 +16,7 @@ export function saddleMotion(){
    const pulse=(t,peak,end)=>smoothstep(t,0,peak)*(1-smoothstep(t,peak,end))
    const kick=pulse(launch,.115,.45),push=pulse(launch,.34,.76)
    const brace=force*pulse(land,.103,.36),rebound=force*pulse(land,.32,.62)
-   const wing=sin(stroke*17)*Math.exp(-stroke*7)*f.air
+   const wing=sin(stroke*17)*Math.exp(-stroke*7)*f.air+.52*(f.stroke||0)
    const approach=smoothstep(-f.vertical,3,15)*(1-smoothstep(f.alt,.5,6))
    const pull=smoothstep(f.vertical,-12,-1)*dive
    turn=damp(turn,clamp(f.bank/.61,-1,1),14,dt)
@@ -25,12 +25,13 @@ export function saddleMotion(){
    rush=damp(rush,f.boost,7,dt)
    lift=damp(lift,f.climb,8,dt)
    load=damp(load,max(approach,pull),13,dt)
-   pose.lean=.075*f.air+.172*lift+.205*rush+.41*dive+.088*abs(roll)+.10*push-.12*kick+.285*brace-.09*rebound-.12*load+.034*wing
-   pose.tilt=.295*roll+.094*(turn-roll)
+   const stride=f.stride||0,current=f.current||0
+   pose.lean=.043*stride+.105*f.air+.185*lift+.23*rush+.42*dive+.088*abs(roll)+.10*push-.12*kick+.285*brace-.09*rebound-.12*load+.034*wing
+   pose.tilt=.235*roll+.13*(turn-roll)
    pose.twist=-.17*turn
    pose.eyes=-.29*turn
-   pose.nod=.23*lift-.26*dive+.116*brace-.045*wing+.115*load
-   pose.sink=.063*brace-.016*rebound+.017*rush-.019*push+.014*kick+.013*wing
+   pose.nod=-.016*current-.03*stride+.21*lift-.36*dive+.116*brace-.045*wing+.115*load
+   pose.sink=-.01*current+.022*stride+.063*brace-.016*rebound+.017*rush-.019*push+.014*kick+.013*wing
    pose.slide=.045*dive+.027*rush-.027*kick-.04*load
    pose.clamp=min(1,.14+.35*abs(turn)+.52*dive+.42*lift+.78*brace+.19*rush)
    return pose

@@ -6,19 +6,21 @@ export function createInput(canvas){
   const held=new Set(),pressed=new Set(),released=new Set()
   const I={held,pressed,released,dx:0,dy:0,wheel:0,x:0,z:0,locked:false,enabled:true,pad:false,sensitivity:1,invert:false,
     down:a=>held.has(a),hit:a=>pressed.has(a),up:a=>released.has(a),
-    end(){pressed.clear();released.clear();I.dx=I.dy=I.wheel=0},clear(){held.clear();pressed.clear()},
+    end(){pressed.clear();released.clear();I.dx=I.dy=I.wheel=0},clear(){held.clear();I.end();I.x=I.z=0;I.drag=false},
     grab(){if(!I.pad&&canvas.requestPointerLock&&!document.pointerLockElement)canvas.requestPointerLock()?.catch?.(()=>{})},free(){if(document.pointerLockElement)document.exitPointerLock()}}
   const press=a=>{if(!held.has(a))pressed.add(a);held.add(a)},lift=a=>{if(held.delete(a))released.add(a)}
   addEventListener('keydown',e=>{
-    // Leave native focus navigation and button activation to open menus.
     if(I.menuOpen?.())return
     if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName))return
+    // Keep normal keyboard navigation while a menu owns the pointer.
+    if(e.code==='Tab'&&document.querySelector('#title:not([hidden]),#dead:not([hidden])'))return
+    if(e.target.closest?.('button,a')&&['Space','Enter'].includes(e.code))return
     const a=keymap[e.code];if(!a)return
     if(e.code==='Tab'||e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
     if(e.repeat||e.metaKey||e.ctrlKey)return
     I.pad=false;press(a)})
   addEventListener('keyup',e=>{const a=keymap[e.code];if(a)lift(a)})
-  addEventListener('blur',()=>{held.clear()})
+  addEventListener('blur',()=>I.clear())
   document.addEventListener('pointerlockchange',()=>{I.locked=!!document.pointerLockElement;if(!I.locked){held.delete('light');held.delete('aim');I.onfree?.()}})
   canvas.addEventListener('mousedown',e=>{if(!I.enabled)return;if(!I.locked){I.grab();if(I.everLocked!==false&&!I.drag){I.drag=true}}
     press(e.button===2?'aim':e.button===1?'lock':'light')})

@@ -1,6 +1,8 @@
 // Monsters. One client thinks for them; every client plays the attacks and
 // decides for itself whether its own ape was hit.
 import * as T from 'three'
+import {wingTips,beastEffects} from './beast-fx.js'
+import {prepareBeast,bindBeast,animateBeast} from './beast-motion.js'
 import {fit,model,fetchModel} from '../ape/scene.js'
 import {dens,temple,weights,settlementAt,half} from './layout.js'
 import {height,normalAt,nearby} from './world.js'
@@ -46,40 +48,65 @@ export function createBeasts(G){
   // ---- telegraphs: a warning painted on the ground
   const planeG=new T.PlaneGeometry(2,2,26,26);planeG.rotateX(-PI/2)
   const marks=Array.from({length:26},()=>{const g=planeG.clone(),m=new T.Mesh(g,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{age:{value:0},c:{value:new T.Color()},kind:{value:0},arc:{value:1},asp:{value:1}},vertexShader:'varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec2 q;uniform float age,kind,arc,asp;uniform vec3 c;${noiseGLSL}void main(){float r=length(q),a=0.,f;if(kind<1.5){if(r>1.)discard;float an=abs(atan(q.x,-q.y));float side=kind>.5?arc*.5-an:9.;if(side<0.)discard;f=smoothstep(.02,.0,abs(r-.985)-.012)+ (kind>.5?smoothstep(.05,.0,side*r):0.);a=.07+.2*step(r,age)*(.5+.5*r)+f*.9;}
+    fragmentShader:`varying vec2 q;uniform float age,kind,arc,asp;uniform vec3 c;${noiseGLSL}void main(){float r=length(q),a=0.,f;if(kind<1.5){if(r>1.)discard;float an=abs(atan(q.x,-q.y));float side=kind>.5?arc*.5-an:9.;if(side<0.)discard;f=1.-smoothstep(0.,.02,abs(r-.985)-.012)+ (kind>.5?1.-smoothstep(.0,.05,side*r):0.);a=.07+.2*step(r,age)*(.5+.5*r)+f*.9;}
       else{vec2 e=vec2(abs(q.x),-q.y*.5+.5);f=smoothstep(.96,1.,e.x)+smoothstep(.985,1.,abs(q.y));a=.06+.2*step(e.y,age)+f*.8;}
-      a*=.75+.35*vnoise(q*vec2(9.,9.*asp)+age*3.);gl_FragColor=vec4(c*(1.+f*2.),a*smoothstep(0.,.12,age)*.8);}`}));m.frustumCulled=false;m.visible=false;m.renderOrder=4;overlay.add(m);m.userData={t:9,d:0};return m})
+      float progress=kind>1.5?.5-.5*q.y:r;
+      float front=1.-smoothstep(.006,.04,abs(progress-age));
+      float finish=smoothstep(.76,1.,age);
+      vec3 glow=mix(c,vec3(1.,.82,.48),.65*finish);
+      a+=.46*front+.14*finish;
+      a*=.75+.35*vnoise(q*vec2(9.,9.*asp)+age*3.);gl_FragColor=vec4(glow*(1.+f*2.+front),min(.94,a)*smoothstep(0.,.1,age));}`}));m.frustumCulled=false;m.visible=false;m.renderOrder=4;overlay.add(m);m.userData={t:9,d:0};return m})
   function mark(kind,x,z,yaw,w,l,d,c,arc=1){ // 0 circle, 1 cone, 2 lane
     const m=marks.find(m=>!m.visible)||marks[0],p=m.geometry.attributes.position,s=sin(yaw),k=cos(yaw);for(let i=0;i<p.count;i++){const u=planeG.attributes.position.getX(i)*w,v=planeG.attributes.position.getZ(i)*l+(kind===2?l:0),X=x+u*k+v*s,Z=z-u*s+v*k;p.setXYZ(i,X,max(height(X,Z),0)+.10,Z)}p.needsUpdate=true
     // uv.y runs from far to near, so -q.y points forward.
-    m.material.uniforms.kind.value=kind;m.material.uniforms.arc.value=arc;m.material.uniforms.asp.value=l/w;m.material.uniforms.c.value.set(c);m.userData={t:0,d};m.visible=true}
+    m.material.uniforms.kind.value=kind;m.material.uniforms.arc.value=arc;m.material.uniforms.asp.value=l/w;m.material.uniforms.c.value.set(c);m.userData={t:0,d};m.visible=true;return m}
   // ---- bodies
   const heldFog=new T.Color()
   async function dress(m){const s=m.s,raw=await model(s.model||m.kind);if(s.rig)raw.animations=await cloneClips(s.rig,raw);if(m.gone)return;const tone=tints[m.tint]?.c
+    prepareBeast(raw,m.kind)
     const b=fit(raw,s.h,0,bounds);raw.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.envMapIntensity=.9;if(tone){const c=o.material.color;c.setRGB(c.r*tone[0],c.g*tone[1],c.b*tone[2])}(m.mats??=[]).push(o.material);if(m.kind==='sovereign'){o.material.emissive.set(0x5a2090);o.material.emissiveIntensity=.06}}});m.body=b;b.position.copy(m.pos);b.rotation.y=m.yaw;scene.add(b)
-    if(s.proc){m.bones={};raw.traverse(o=>{if(o.isBone)m.bones[o.name]={b:o,q:o.quaternion.clone()}})}}
+    bindBeast(m);wingTips(m)}
   function spawn(kind,x,z,o={}){const s=species[kind],n=max(1,G.players().length),m={id:o.id??(G.net?.pid||1)*1e6+uid++,kind,s,boss:!!s.boss,pos:V(x,height(x,z),z),yaw:o.yaw??random()*6.28,home:{x,z},h:s.h,r:s.r,solid:s.boss?s.r*.62:s.r*.55,hp:0,state:'idle',st:0,cds:{},wait:1+random()*2,lvl:o.lvl??1,threat:new Map(),flash:0,push:V(),vis:1,broken:[],partHp:{...s.parts},spot:o.spot,dy:0,tint:o.tint||0,den:o.den,summoned:o.summoned}
     m.max=round(s.hp*(s.boss?1+.65*(n-1):1+.25*(n-1))*(1+.16*(m.lvl-1)));m.hp=o.hp??m.max;list.push(m);byId.set(m.id,m);dress(m).catch(e=>console.error(m.kind,e));return m}
-  function undress(m){m.gone=true;if(m.body){scene.remove(m.body);m.mats?.forEach(x=>x.dispose())}}
+  function undress(m){m.gone=true;if(m.body){scene.remove(m.body);m.wings?.forEach(w=>w.trail?.dispose());m.body.traverse(o=>o.skeleton?.dispose());m.mats?.forEach(x=>x.dispose())}}
   function drop(m){undress(m);const i=list.indexOf(m);if(i>=0)list.splice(i,1);byId.delete(m.id)}
   // ---- attacks. begin() runs on every client from the same numbers.
   function begin(m,i,tx,tz,yaw,net){
     const a=m.s.moves[i];if(!a)return;m.act={a,t:0,tx,tz,yaw,x0:m.pos.x,z0:m.pos.z,done:false,seed:round((tx*13.7+tz*7.3)*10)};m.state='attack';m.st=0;m.yaw=yaw;if(m.enraged)m.act.rate=1.22
     const c=a.c||(m.boss?0xff5a30:0xff7a48),d=a.wind/(m.act.rate||1),fx_=sin(yaw),fz=cos(yaw)
-    if(a.shape==='cone')mark(1,m.pos.x,m.pos.z,yaw,a.reach+m.r*.3,a.reach+m.r*.3,d,c,a.arc);else if(a.shape==='ring')mark(0,m.pos.x,m.pos.z,0,a.reach,a.reach,d,c);else if(a.shape==='line')mark(2,m.pos.x,m.pos.z,yaw,a.w/2+.3,a.reach/2,d,c)
-    else if(a.shape==='circle'){if(!a.leap){m.act.tx=m.pos.x+fx_*a.ahead;m.act.tz=m.pos.z+fz*a.ahead}mark(0,m.act.tx,m.act.tz,0,a.reach,a.reach,d,c)}
-    else if(a.shape==='rain'){m.act.drops=[];for(let k=0;k<a.n;k++){const q=(k*2.399+m.act.seed),r=k?3+((k*37+abs(m.act.seed))%50)/50*7:0;const x=tx+sin(q)*r,z=tz+cos(q)*r,at=a.wind+k*.10;m.act.drops.push({x,z,at});mark(0,x,z,0,a.reach,a.reach,(at+.05)/(m.act.rate||1),c)}m.act.end=a.wind+a.n*.10+.7}
+    const warn=(...args)=>{const tile=mark(...args);tile.userData.source=m;tile.userData.attack=m.act}
+    if(a.shape==='cone'){
+      const reach=a.reach+m.r*.3+.3
+      warn(1,m.pos.x,m.pos.z,yaw,reach,reach,d,c,a.arc+.24)
+      warn(0,m.pos.x,m.pos.z,0,m.r,m.r,d,c)
+    }else if(a.shape==='ring')warn(0,m.pos.x,m.pos.z,0,a.reach,a.reach,d,c)
+    else if(a.shape==='line'){
+      const charge=a.dash>8,back=charge?m.r+.7:m.r
+      const width=charge?back:a.w/2+.4,end=charge?a.dash+back:a.reach+.4
+      warn(2,m.pos.x-fx_*back,m.pos.z-fz*back,yaw,width,(end+back)/2,d,c)
+    }
+    else if(a.shape==='circle'){if(!a.leap){m.act.tx=m.pos.x+fx_*a.ahead;m.act.tz=m.pos.z+fz*a.ahead}warn(0,m.act.tx,m.act.tz,0,a.reach+.2,a.reach+.2,d,c)}
+    else if(a.shape==='rain'){m.act.drops=[];for(let k=0;k<a.n;k++){const q=(k*2.399+m.act.seed),r=k?3+((k*37+abs(m.act.seed))%50)/50*7:0;const x=tx+sin(q)*r,z=tz+cos(q)*r,at=a.wind+k*.10;m.act.drops.push({x,z,at});warn(0,x,z,0,a.reach,a.reach,(at+.05)/(m.act.rate||1),c)}m.act.end=a.wind+a.n*.10+.7}
     if(m.boss&&(a.clip==='special'||a.rage)){const p=G.p;fieldSound('roar',clamp((m.pos.x-p.x)/30,-1,1),clamp(1.5-m.h*.12,.6,1.3))}
     if(net)G.net?.send('atk',{m:m.id,i,tx:+tx.toFixed(1),tz:+tz.toFixed(1),y:+yaw.toFixed(2),x:+m.pos.x.toFixed(1),z:+m.pos.z.toFixed(1)})}
   function strike(m,a,test,at){ // my own ape only
-    G.pets?.strike(m,a,test,at);const p=G.p;if(G.player.dead||!test(p))return;G.hurt(a.dmg*(1+.14*(m.lvl-1))*(m.enraged?1.15:1)*(m.broken.includes('head')||m.broken.includes('arm')?.88:1),a.id,{from:at||m.pos,kb:a.kb||(m.boss?9:5),elem:a.elem,beast:m})}
+    G.pets?.strike(m,a,test,at)
+    const p=G.p
+    if(G.player.dead||!test(p))return
+    if(!at&&G.build?.war?.blocked(m.pos.clone().setY(m.pos.y+m.h*.6),p.clone().setY(p.y+.95)))return
+    G.hurt(a.dmg*(1+.14*(m.lvl-1))*(m.enraged?1.15:1)*(m.broken.includes('head')||m.broken.includes('arm')?.88:1),a.id,{from:at||m.pos,kb:a.kb||(m.boss?9:5),elem:a.elem,beast:m})}
   const inside={cone:(m,a)=>p=>{const dx=p.x-m.pos.x,dz=p.z-m.pos.z,d=hypot(dx,dz);return d<a.reach+m.r*.3+.3&&p.y<m.pos.y+m.h+.6&&(d<m.r||abs(wrapA(atan2(dx,dz)-m.act.yaw))<a.arc/2+.12)},ring:(m,a)=>p=>hypot(p.x-m.pos.x,p.z-m.pos.z)<a.reach&&p.y<m.pos.y+(m.boss?2.2:1.5),
     line:(m,a)=>p=>{const dx=p.x-m.act.x0,dz=p.z-m.act.z0,s=sin(m.act.yaw),c=cos(m.act.yaw),f=dx*s+dz*c,q=dx*c-dz*s;return f>-m.r&&f<a.reach+.4&&abs(q)<a.w/2+.4&&p.y<m.pos.y+m.h},circle:(m,a)=>p=>hypot(p.x-m.act.tx,p.z-m.act.tz)<a.reach+.2&&p.y<height(m.act.tx,m.act.tz)+2.6}
   function boom(a,x,z,r,big){const y=max(0,height(x,z)),q=V(x,y,z),kind={poison:'ward',fire:'fire',ice:'ice',water:'water',lightning:'storm',gloom:'soul',wind:'wind'}[a.elem]||'dust';G.spellFx.impacts.burst(kind,q.setY(y+.5),min(r,big?6:3.4),!!big);if(a.elem==='lightning')G.lightning(V(x,y+16,z),V(x,y,z),a.c);if(y<=.05)G.water.ripple(x,z,2);const d=hypot(x-G.p.x,z-G.p.z);if(d<34){impactSound(big?1:.6,big);G.player.shake=max(G.player.shake,(big?.55:.28)*(1-d/34))}G.fx.dust?.(q.setY(y),big?18:9)}
   function shoot(m,a){const n=a.n||1,o=m.pos.clone();o.y+=m.h*.62;for(let k=0;k<n;k++){const yaw=m.act.yaw+(n>1?(k/(n-1)-.5)*(a.spread||.3):0),d=V(m.act.tx-m.pos.x,0,m.act.tz-m.pos.z).length(),v=a.v||17,to=V(m.pos.x+sin(yaw)*d,0,m.pos.z+cos(yaw)*d);to.y=max(0,height(to.x,to.z))+.9;const T_=max(.25,hypot(d,to.y-o.y)/v),vel=to.sub(o).multiplyScalar(1/T_);if(a.arc_)vel.y+=4.9*T_*1.4
       const g=new T.Group(),core=new T.Mesh(a.big?rockG:orbG,a.big?rockM:new T.MeshBasicMaterial({color:new T.Color(a.c).multiplyScalar(2.2)}));core.scale.setScalar(a.big?a.big*.55:.24);g.add(core);if(!a.big){const h=G.glow(a.c,2);g.add(h)}g.position.copy(o);(a.big?scene:overlay).add(g);missiles.push({g,vel,a,m,t:0,grav:a.arc_?-13.7:0,home:a.elem==='gloom'&&m.boss?.9:0})}}
   const orbG=new T.IcosahedronGeometry(1,1),rockG=new T.DodecahedronGeometry(1,1),rockM=new T.MeshStandardMaterial({color:0x8d8371,roughness:.95});{const p=rockG.attributes.position;for(let i=0;i<p.count;i++){const k=.82+.3*abs(sin(p.getX(i)*7+p.getY(i)*5+p.getZ(i)*9));p.setXYZ(i,p.getX(i)*k,p.getY(i)*k,p.getZ(i)*k)}rockG.computeVertexNormals()}
-  function flight(dt){for(let i=missiles.length-1;i>=0;i--){const q=missiles[i],a=q.a;q.t+=dt;q.vel.y+=q.grav*dt;if(q.home){const d=V(G.p.x,G.p.y+1,G.p.z).sub(q.g.position).normalize().multiplyScalar(q.vel.length());q.vel.lerp(d,min(1,dt*q.home))}q.g.position.addScaledVector(q.vel,dt);q.g.rotation.x+=dt*4;const p=q.g.position,hitR=(a.big||.4)+.55,mine=q.m.pet,near=!mine&&!G.player.dead&&hypot(p.x-G.p.x,p.z-G.p.z)<hitR&&abs(p.y-G.p.y-.9)<hitR+.6
+  function flight(dt){for(let i=missiles.length-1;i>=0;i--){const q=missiles[i],a=q.a;q.t+=dt;q.vel.y+=q.grav*dt;if(q.home){const d=V(G.p.x,G.p.y+1,G.p.z).sub(q.g.position).normalize().multiplyScalar(q.vel.length());q.vel.lerp(d,min(1,dt*q.home))}const old=q.g.position.clone()
+      q.g.position.addScaledVector(q.vel,dt)
+      if(G.build?.war?.blocked(old,q.g.position)){
+        G.fx.dust(old,5);q.g.removeFromParent();missiles.splice(i,1);continue
+      }
+      q.g.rotation.x+=dt*4;const p=q.g.position,hitR=(a.big||.4)+.55,mine=q.m.pet,near=!mine&&!G.player.dead&&hypot(p.x-G.p.x,p.z-G.p.z)<hitR&&abs(p.y-G.p.y-.9)<hitR+.6
       if(near&&G.combat.guarding()&&!a.big&&G.combat.block(q.m,a.dmg)){q.vel.multiplyScalar(-1.4);q.back=1;q.t=0;continue}
       if(q.back){const e=list.find(e=>!e.dead&&hypot(e.pos.x-p.x,e.pos.z-p.z)<e.r+.6&&p.y<e.pos.y+e.h+.5);if(e){G.combat.damage(e,a.dmg*3,{school:'brawn',name:'Reflected'});q.t=9}}
       const prey=mine&&list.find(e=>!e.dead&&e.state!=='bait'&&e.state!=='calm'&&hypot(e.pos.x-p.x,e.pos.z-p.z)<hitR+e.r*.8&&p.y<e.pos.y+e.h+.5),pal=!mine&&!near&&G.pets?.near(p,hitR);if(prey&&!q.m.ghost)G.pets.missile(q.m,prey,a);if(pal)G.pets.hurt(pal,a.dmg*(1+.14*(q.m.lvl-1)),{beast:q.m})
@@ -91,6 +118,7 @@ export function createBeasts(G){
         if(!k.hitOnce&&hypot(G.p.x-m.pos.x,G.p.z-m.pos.z)<m.r+.7&&G.p.y<m.pos.y+m.h*.8){k.hitOnce=true;strike(m,a,()=>true)}}}
     if(k.drops)for(const d of k.drops)if(!d.hit&&k.t>=d.at+.05){d.hit=1;boom(a,d.x,d.z,a.reach);strike(m,a,p=>hypot(p.x-d.x,p.z-d.z)<a.reach&&p.y<height(d.x,d.z)+3,V(d.x,0,d.z))}
     if(!k.done&&k.t>=a.wind){k.done=true
+      if(k.structure)G.build.war.strike(m,k.structure)
       if(inside[a.shape]&&!(a.dash>8)){strike(m,a,inside[a.shape](m,a),a.shape==='circle'?V(k.tx,m.pos.y,k.tz):null);const f=a.shape==='circle'?[k.tx,k.tz]:a.shape==='ring'?[m.pos.x,m.pos.z]:[m.pos.x+sin(k.yaw)*min(a.reach*.6,6),m.pos.z+cos(k.yaw)*min(a.reach*.6,6)];if(m.boss||a.shape!=='cone')boom(a,f[0],f[1],a.reach*.7,m.boss&&a.shape!=='cone');else impactSound(.4)
         if(a.shape==='line'&&a.elem)for(let i=1;i<6;i++){const f=a.reach*i/6;boom(a,k.x0+sin(k.yaw)*f,k.z0+cos(k.yaw)*f,2)}}
       else if(a.shape==='bolt')shoot(m,a);else if(a.shape==='summon'&&G.net.auth){for(let i=0;i<a.n;i++){const q=i*2.1+k.yaw;if(list.filter(e=>e.summoned===m.id&&!e.dead).length<5)spawn(a.call,m.pos.x+sin(q)*4,m.pos.z+cos(q)*4,{summoned:m.id})}boom({elem:'gloom'},m.pos.x,m.pos.z,3)}
@@ -99,12 +127,18 @@ export function createBeasts(G){
   function choose(m,d){const o=[];m.s.moves.forEach((a,i)=>{if((m.cds[a.id]||0)>G.t||a.rage&&!m.enraged)return;if(d-m.r*.4>=a.range[0]&&d-m.r*.4<=a.range[1])o.push([i,a.cd?2.2:1])});if(!o.length)return -1;let r=random()*o.reduce((s,x)=>s+x[1],0);for(const [i,w] of o)if((r-=w)<=0)return i;return o[0][0]}
   function think(m,dt){ // authority only
     const s=m.s;m.st+=dt;if(m.frozen>G.t||m.stunned>G.t||m.down>G.t)return
+    if(m.spot==='siege'&&G.build?.war?.advance(m,dt,begin))return
     let best=null,bd=1e9;const calm=m.state==='idle',prey=calm?G.players():[...G.players(),...(G.pets?.targets()||[])];for(const p of prey){if(p.dead)continue;const d=calm?hypot(p.pos.x-m.pos.x,p.pos.z-m.pos.z)*(1+(p.hush||0)):hypot(p.pos.x-m.pos.x,p.pos.z-m.pos.z)-min(26,(m.threat.get(p.id)||0)*.02)-(p.pull||0);if(d<bd){bd=d;best=p}}
     const hd=hypot(m.pos.x-m.home.x,m.pos.z-m.home.z),town=best&&settlementAt(best.pos.x,best.pos.z,4)&&!m.boss,sight=m.boss?30:G.night>.5?24:18
     const go=(x,z,v,k=4)=>{const yaw=atan2(x-m.pos.x,z-m.pos.z);m.yaw+=clamp(wrapA(yaw-m.yaw),-dt*k,dt*k);const f=max(0,cos(wrapA(yaw-m.yaw)));m.speed=v*f*(m.slow>G.t?.5:1);m.pos.x+=sin(m.yaw)*m.speed*dt;m.pos.z+=cos(m.yaw)*m.speed*dt}
     m.speed=0
-    if(m.state==='bait'){const l=m.lure||m.pos,q=hypot(l.x-m.pos.x,l.z-m.pos.z);if(q>m.r+.5&&m.st<9)go(l.x,l.z,max(s.walk*1.3,2.2),5);if(m.st>24){m.tamer=0;m.state='idle';m.st=0}return}
-    if(m.state==='calm'){if(G.t-(m.calmAt||0)>5){m.tamer=0;m.wary=G.t+3;m.state=s.flee?'flee':'chase';m.st=0}return}
+    if(m.state==='bait'){const l=m.lure||m.pos,q=hypot(l.x-m.pos.x,l.z-m.pos.z);if(q>m.r+.5&&m.st<9)go(l.x,l.z,max(s.walk*1.3,2.2),5)
+      else if(q>.1)m.yaw+=clamp(wrapA(atan2(l.x-m.pos.x,l.z-m.pos.z)-m.yaw),-dt*2,dt*2)
+      if(m.st>24){m.tamer=0;m.state='idle';m.st=0}return}
+    if(m.state==='calm'){
+      const keeper=G.players().find(p=>p.id===m.tamer)
+      if(keeper)m.yaw+=clamp(wrapA(atan2(keeper.pos.x-m.pos.x,keeper.pos.z-m.pos.z)-m.yaw),-dt*1.55,dt*1.55)
+      if(G.t-(m.calmAt||0)>5){m.tamer=0;m.wary=G.t+3;m.state=s.flee?'flee':'chase';m.st=0}return}
     if(m.state==='idle'){if(best&&bd<sight&&!town&&!(s.flee&&m.hp===m.max&&bd>9)){m.state=s.flee?'flee':'chase';m.st=0;m.wait=.5;if(m.boss){begin.roar=0;m.state='roar'}return}
       m.wander??={x:m.home.x,z:m.home.z,t:0};if(m.wander.t<G.t){const a=random()*6.28,r=random()*(m.boss?12:16);m.wander={x:m.home.x+sin(a)*r,z:m.home.z+cos(a)*r,t:G.t+4+random()*7}}if(hypot(m.wander.x-m.pos.x,m.wander.z-m.pos.z)>1.5)go(m.wander.x,m.wander.z,s.walk,2);if(m.hp<m.max&&m.st>8)m.hp=min(m.max,m.hp+m.max*.03*dt);return}
     if(m.state==='roar'){if(m.st>1.7){m.state='chase';m.st=0}return}
@@ -121,24 +155,20 @@ export function createBeasts(G){
   const solids=[],n0={}
   function body(m,dt){
     m.pos.addScaledVector(m.push,dt);m.push.multiplyScalar(Math.exp(-dt*6))
-    if(!m.act?.a.leap&&!m.dead&&!m.mounted){nearby(m.pos.x,m.pos.z,m.r+2,solids);for(const a of solids){if(a.top!=null&&a.top-m.pos.y<.5||a.bottom!=null&&a.bottom>m.pos.y+m.h||a.deck||m.boss&&a.plant)continue;const R=m.r*.6;if(!a.w){const dx=m.pos.x-a.x,dz=m.pos.z-a.z,d=hypot(dx,dz)||1,q=a.r+R-d;if(q>0){m.pos.x+=dx/d*q;m.pos.z+=dz/d*q}}else{const dx=m.pos.x-a.x,dz=m.pos.z-a.z,u=dx*a.c-dz*a.s,v=dx*a.s+dz*a.c,ou=a.w+R-abs(u),ov=a.d+R-abs(v);if(ou>0&&ov>0){if(ou<ov){m.pos.x+=a.c*ou*sign(u);m.pos.z-=a.s*ou*sign(u)}else{m.pos.x+=a.s*ov*sign(v);m.pos.z+=a.c*ov*sign(v)}}}}
+    if(!m.act?.a.leap&&!m.dead&&!m.mounted){nearby(m.pos.x,m.pos.z,m.r+2,solids);for(const a of solids){if(m.spot==='siege'&&a.built&&['foundation','stairs','ramp'].includes(G.build.list.get(a.built)?.k))continue;if(a.top!=null&&a.top-m.pos.y<.5||a.bottom!=null&&a.bottom>m.pos.y+m.h||a.deck||m.boss&&a.plant)continue;const R=m.r*.6;if(!a.w){const dx=m.pos.x-a.x,dz=m.pos.z-a.z,d=hypot(dx,dz)||1,q=a.r+R-d;if(q>0){m.pos.x+=dx/d*q;m.pos.z+=dz/d*q}}else{const dx=m.pos.x-a.x,dz=m.pos.z-a.z,u=dx*a.c-dz*a.s,v=dx*a.s+dz*a.c,ou=a.w+R-abs(u),ov=a.d+R-abs(v);if(ou>0&&ov>0){if(ou<ov){m.pos.x+=a.c*ou*sign(u);m.pos.z-=a.s*ou*sign(u)}else{m.pos.x+=a.s*ov*sign(v);m.pos.z+=a.c*ov*sign(v)}}}}
       if(m.pet)for(const o of list){if(o.dead)continue;const dx=m.pos.x-o.pos.x,dz=m.pos.z-o.pos.z,d=hypot(dx,dz)||1,q=(o.r+m.r)*.62-d;if(q>0){m.pos.x+=dx/d*q*.5;m.pos.z+=dz/d*q*.5}}else for(const o of list)if(o!==m&&!o.dead&&o.id>m.id){const dx=o.pos.x-m.pos.x,dz=o.pos.z-m.pos.z,d=hypot(dx,dz)||1,q=(o.r+m.r)*.7-d;if(q>0){const w=m.boss?1:.5;o.pos.x+=dx/d*q*w;o.pos.z+=dz/d*q*w}}}
-    let g=height(m.pos.x,m.pos.z);if(m.pet){const R=hypot(m.pos.x,m.pos.z);if(R>62&&R<77){const a=atan2(m.pos.z,m.pos.x)/(PI/4);if(abs(a-round(a))*PI/4*R<2.6)g=max(g,G.town.deck(R))}}const float=m.boss?-m.h*.28:-m.h*.45;m.pos.y=max(g,float)+(m.lift||0)
+    let g=height(m.pos.x,m.pos.z);if(m.spot==='siege')for(const a of solids)if(a.built&&G.build.list.get(a.built)?.k==='foundation'&&abs(m.pos.x-a.x)<=1.5&&abs(m.pos.z-a.z)<=1.5)g=max(g,a.top);if(m.pet){const R=hypot(m.pos.x,m.pos.z);if(R>62&&R<77){const a=atan2(m.pos.z,m.pos.x)/(PI/4);if(abs(a-round(a))*PI/4*R<2.6)g=max(g,G.town.deck(R))}}const float=m.boss?-m.h*.28:-m.h*.45;if(!m.mounted)m.pos.y=max(g,float)+(m.lift||0)
     const b=m.body;if(!b)return;const far=m.pos.distanceTo(G.p);b.visible=far<230;if(!b.visible)return
-    b.position.copy(m.pos);b.rotation.set(0,0,0);normalAt(m.pos.x,m.pos.z,n0);b.rotation.order='YXZ';b.rotation.y+=wrapA(m.yaw-b.rotation.y)*1;const tilt=m.s.rig||m.kind==='witch'||m.kind==='cultist'?.25:.9,c=cos(m.yaw),s=sin(m.yaw);b.rotation.x=atan2(n0.x*s+n0.z*c,n0.y)*tilt;b.rotation.z=-atan2(n0.x*c-n0.z*s,n0.y)*tilt
-    const has=x=>b.clips?.includes(x),frozen=m.frozen>G.t;let name='idle',rate=1
-    if(m.dead)name='death';else if(m.act){name=has(m.act.a.clip)?m.act.a.clip:'attack';if(m.act.a.leap&&has('fly')&&m.lift>.2)name='fly';const D=b.durations?.[name]||1;rate=D*.5/m.act.a.wind*(m.act.rate||1);if(m.act.t>m.act.a.wind)rate=D*.5/max(.4,(m.act.end||m.act.a.end)-m.act.a.wind)}
-    else if(m.hurtT>0&&!m.boss||m.down>G.t)name='hit';else if(m.state==='roar')name=has('special')?'special':'attack';else if(m.speed>.25){name=m.speed>m.s.walk*2&&has('run')?'run':'walk';rate=clamp(m.speed/(name==='run'?m.h*2.2:m.h*.85),.6,2.2);if(m.state==='limp')rate*=.7}
-    m.hurtT=max(0,(m.hurtT||0)-dt);if(m.s.proc)proc(m,b,dt,name);else b.animate?.(name,frozen?0:far>90?dt*.999:dt,rate)
+    b.position.copy(m.pos)
+    normalAt(m.pos.x,m.pos.z,n0)
+    const frozen=m.frozen>G.t
+    m.downNow=m.down>G.t
+    const mood=G.tame?.m===m&&G.tame.on?G.tame.mood:-1
+    if(!frozen||!m.motion)animateBeast(m,frozen?0:dt,n0,m.mounted?null:m.target?.pos||G.p,mood)
+    if(!frozen)beastEffects(G,m,dt,far)
+    m.hurtT=max(0,(m.hurtT||0)-dt)
     m.flash=max(0,m.flash-dt*5);const st=frozen?0x3aa0ff:m.burn>G.t?0xff5010:m.soaked>G.t?0x1f5f88:m.charged>G.t?0x8a40ff:0xffffff;const e=m.flash*.55+(frozen?.5:m.burn>G.t&&!m.dead?.12:m.soaked>G.t||m.charged>G.t?.10:0)+(m.enraged&&!m.dead?.06+.05*sin(G.t*6):0);if(m.mats)for(const q of m.mats){if(m.flash>.02||e||m.lit){q.emissive.set(m.flash>.1?0xffffff:m.enraged&&st===0xffffff?0xff3010:st);q.emissiveIntensity=e+(m.kind==='sovereign'?.03:0)}}m.lit=e>0
-    if(m.dead){m.deadT+=dt;if(m.deadT>(m.boss?110:34))b.position.y-=(m.deadT-(m.boss?110:34))*.5}}
-  const E=new T.Euler(),Q=new T.Quaternion()
-  function proc(m,b,dt,name){ // hand-made motion for the jointed models without clips
-    m.ph=(m.ph||0)+dt*(m.speed>.2?m.speed*2.6/m.h**.5:1.4);const w=b.wrap,ph=m.ph,run=min(1,(m.speed||0)/2),a=m.act?clamp(m.act.t/m.act.a.wind,0,1.6):0,snap=m.act?(a<.75?-.28*smoothstep(a,0,.7):a<1.1?.55*(1-(1.1-a)/.35):.5*(1.6-a)):0;m.hu=damp(m.hu||0,m.hurtT>0?1:0,14,dt);m.dd=damp(m.dd||0,m.dead?1:0,4,dt)
-    w.rotation.set(snap*.6-.12*m.hu,.10*sin(ph)*run,.05*sin(ph*2)*run+m.dd*2.6);w.position.set(0,.035*abs(sin(ph))*run*m.h+m.dd*m.h*.42,snap*m.h*.8)
-    const set=(k,x,y,z)=>{const o=m.bones[k];if(o)o.b.quaternion.copy(o.q).multiply(Q.setFromEuler(E.set(x,y,z)))}
-    if(m.s.proc==='stag'){[['L0',0],['R1',.3],['R0',PI],['L1',PI+.3]].forEach(([k,o])=>{set('Leg'+k,.62*sin(ph*1.3+o)*run,0,0);set('Knee'+k,-.5*max(0,cos(ph*1.3+o))*run,0,0)});set('Neck',.06*sin(G.t*1.2)+snap*.9+(m.state==='bait'?.75:m.speed<.2&&(G.t*.13+m.id%97)%1<.4?.5:0),.2*sin(G.t*.7)*(1-run),0)}
-    else if(m.s.proc==='crab'){for(let i=0;i<4;i++)for(const s of ['L','R'])set('Leg'+s+i,.3*sin(ph*2+i*1.6+(s==='L'?0:PI))*run,.2*cos(ph*2+i*1.6)*run,0);const k=.15*sin(G.t*2)+snap;set('ArmL',0,k,-k*.6);set('ArmR',0,-k,k*.6);set('ClawL',0,.3*abs(sin(G.t*3)),0);set('ClawR',0,-.3*abs(sin(G.t*3)),0)}}
+    if(m.dead){if(m.deadT>(m.boss?110:34))b.position.y-=(m.deadT-(m.boss?110:34))*.5}}
   function die(m,by){if(m.dead)return;m.dead=true;m.hp=0;m.deadT=0;m.act=null;m.lift=0;m.state='dead';m.solid=0;if(m.boss){const b=boss.get(m.spot);if(b){b.ready=G.t+480;b.m=null}fieldSound('roar',0,.7)}else sound('impact',1);G.event('death',m,by)}
   function spawns(dt){
     for(const b of boss.values()){if(b.m&&!b.m.gone)continue;if(b.ready>G.t)continue;const near=G.players().some(p=>hypot(p.pos.x-b.x,p.pos.z-b.z)<150);if(near&&(b.id!=='sovereign'||G.save.trophies?.length>=8))b.m=spawn(b.id,b.x,b.z,{spot:b.id,den:{x:b.x,z:b.z},lvl:1+(G.world?.day>12?1:0)})}
@@ -147,17 +177,52 @@ export function createBeasts(G){
       const a=random()*6.28,r=46+random()*46,x=p.pos.x+sin(a)*r,z=p.pos.z+cos(a)*r,y=height(x,z);if(abs(x)>half*.92||abs(z)>half*.92||y<-1.2||settlementAt(x,z,26)||bossList.some(b=>hypot(b.x-x,b.z-z)<b.r+12)||hypot(x-26,z-262)<38||normalAt(x,z,n0).y<.8)continue
       const w=weights(x,z);let bi=0,t=random();for(let i=0;i<5;i++)if((t-=w[i])<=0){bi=i;break}let tab=wild[bi];if(G.night>.5&&random()<.35)tab=[['ghoul',3],['cultist',1],['imp',2]];if(y<-.2)tab=[['gator',3],['viper',2],['crab',1]];let q=random()*tab.reduce((s,k)=>s+k[1],0),kind=tab[0][0];for(const [k,c] of tab)if((q-=c)<=0){kind=k;break}
       const lvl=1+floor(hypot(x-26,z-262)/330)+(G.save.trophies?.length>4?1:0);const n=['imp','spiderling','ghoul'].includes(kind)?2:1;for(let i=0;i<n;i++)spawn(kind,x+i*2.2,z+i*1.4,{lvl,tint:random()<.045?1+floor(random()*3):0})}}
+  // The same hit tests drive both the dodge prompt and the actual attack.
+  function incoming(){
+    const p=G.p
+    let next=null
+    for(const m of list){
+      const k=m.act
+      if(!k||m.dead||m.frozen>G.t||m.down>G.t||m.stunned>G.t)continue
+      const a=k.a
+      let at=a.wind
+      if(k.drops){
+        const drop=k.drops.find(d=>!d.hit&&hypot(p.x-d.x,p.z-d.z)<a.reach&&p.y<height(d.x,d.z)+3)
+        if(!drop)continue
+        at=drop.at+.05
+      }else if(a.dash>8){
+        const x=p.x-k.x0,z=p.z-k.z0,s=sin(k.yaw),c=cos(k.yaw)
+        const side=x*c-z*s,r=m.r+.7
+        if(k.hitOnce||abs(side)>=r||p.y>=m.pos.y+m.h*.8)continue
+        const f=x*s+z*c,edge=Math.sqrt(r*r-side*side)
+        if(f+edge<(k.d0||0)*a.dash||f-edge>a.dash)continue
+        // Inverse smoothstep gives the instant the leading edge reaches us.
+        const u=clamp((f-edge)/a.dash,0,1)
+        at=a.wind*.82+(.18*a.wind+.55)*(.5-sin(Math.asin(1-2*u)/3))
+      }else if(k.done||!inside[a.shape]?.(m,a)(p))continue
+      const left=max(0,(at-k.t)/(k.rate||1))
+      if(!next||left<next.left)next={name:a.id,left,from:m.pos}
+    }
+    return next
+  }
   let clock=0
-  const B={list,byId,spawn,drop,begin,mark,die,boss,missiles,boom,dress,undress,body,shoot,
+  const B={incoming,list,byId,spawn,drop,begin,mark,die,boss,missiles,boom,dress,undress,body,shoot,
     tick(dt){
       if(G.net.auth)spawns(dt)
       for(let i=list.length-1;i>=0;i--){const m=list[i]
-        if(m.dead){body(m,dt);if(m.deadT>(m.boss?116:40)||m.carved&&m.deadT>6&&!m.boss)drop(m);continue}
+        if(m.dead){m.deadT+=dt;body(m,dt);if(m.deadT>(m.boss?116:40)||m.carved&&m.deadT>6&&!m.boss)drop(m);continue}
         if(m.burnUntil>G.t&&G.net.auth){m.burnT=(m.burnT||0)-dt;if(m.burnT<=0){m.burnT=.7;G.combat.damage(m,m.burnD||6,{dot:1,name:''})}}
         if(m.act&&!(m.frozen>G.t||m.stunned>G.t||m.down>G.t))tickAct(m,dt);else if(m.act&&(m.stunned>G.t||m.down>G.t)){m.act=null;m.lift=0;m.state='chase'}else if(G.net.auth)think(m,dt)
         if(!G.net.auth&&m.net){const n=m.net;n.t+=dt;const k=1-Math.exp(-dt*9);if(!m.act){m.pos.x+=(n.x-m.pos.x)*k;m.pos.z+=(n.z-m.pos.z)*k;m.yaw+=wrapA(n.yaw-m.yaw)*k}m.speed=n.v}
         body(m,dt);if(G.net.auth&&!m.boss&&!G.players().some(p=>hypot(p.pos.x-m.pos.x,p.pos.z-m.pos.z)<165))drop(m);else if(G.net.auth&&m.boss&&!G.players().some(p=>hypot(p.pos.x-m.pos.x,p.pos.z-m.pos.z)<230)){const b=boss.get(m.spot);if(b)b.m=null;drop(m)}}
-      flight(dt);for(const m of marks)if(m.visible){m.userData.t+=dt;m.material.uniforms.age.value=m.userData.t/m.userData.d;if(m.userData.t>m.userData.d+.08)m.visible=false}
+      flight(dt)
+      for(const m of marks)if(m.visible){
+        const u=m.userData
+        if(u.source&&(u.source.gone||u.source.act!==u.attack)){m.visible=false;m.userData={};continue}
+        u.t=u.attack?u.attack.t/(u.attack.rate||1):u.t+dt
+        m.material.uniforms.age.value=min(1,u.t/u.d)
+        if(u.t>u.d+.08){m.visible=false;m.userData={}}
+      }
     },
     pack(){return list.filter(m=>!m.dead).map(m=>[m.id,m.kind,+m.pos.x.toFixed(2),+m.pos.z.toFixed(2),+m.yaw.toFixed(2),round(m.hp),m.max,m.state,+(m.speed||0).toFixed(1),m.enraged?1:0,m.lvl,m.spot||0,m.broken,m.tint])},
     unpack(rows){
@@ -169,6 +234,7 @@ export function createBeasts(G){
         if(m&&m.kind!==kind){drop(m);m=null}
         if(!m)m=spawn(kind,x,z,{id,yaw,lvl,spot:spot||undefined,tint:tints[tint]?tint:0})
         if(m.dead)continue
+        if(spot==='siege')m.summoned='siege'
         m.net={x,z,yaw,v,t:0};m.hp=hp;m.max=mx
         if(!m.act)m.state=state
         m.enraged=!!rage;m.broken=broken||[]

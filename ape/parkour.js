@@ -262,7 +262,9 @@ export function createTraversal(floor){
           let top=heightAt(a,p.x,p.z)
           // Only the feet need to cross the seam to the landing. A torso
           // radius of clearance here would push the ape off the last tread.
-          if(support?.stairs&&a!==support&&a.top===support.top&&distanceTo(a,p.x,p.z)>.06)continue
+          const landing=support?.stairs&&a.top===support.top ||
+            support?.built&&support.ramp&&a.built&&abs(a.top-support.top)<.001
+          if(landing&&a!==support&&distanceTo(a,p.x,p.z)>.06)continue
           // When crossing a stepped wall, collide with the next riser
           // instead of ejecting the player out of the whole wall.
           const step=!airborne&&(input.enabled||a.stairs||a.ramp||support?.stairs)&&!a.home&&!a.person&&top!=null&&top-p.y<=.32
@@ -284,7 +286,12 @@ export function createTraversal(floor){
         if(!airborne&&(support||p.y-base>6&&floor(fromX,fromZ)-base>6)&&p.y>base+.12){launch(0);grace=.105}
         if(airborne){
           const gravity=input.plunge&&dy<0&&dy>-14?44:20
-          p.y+=h*(dy-.5*gravity*h);dy-=gravity*h
+          if(input.flightSpeed!=null){
+            // Converge within the same collision substeps as gravity.
+            const end=mix(dy,input.flightSpeed,1-Math.exp(-h*5.8))
+            p.y+=h*(dy+end)*.5
+            dy=end
+          }else{p.y+=h*(dy-.5*gravity*h);dy-=gravity*h}
           if(input.glide&&dy<-2.3)dy+=(-2.3-dy)*(1-Math.exp(-h*9))
           if(dy>0)for(const a of over)if(distanceTo(a,p.x,p.z)<.3&&p.y+1.66>a.bottom){p.y=a.bottom-1.66;dy=0}
           if(p.y<=base&&dy<=0){impact=-dy;p.y=base;airborne=wallUsed=spent=variable=false;dy=grace=0}

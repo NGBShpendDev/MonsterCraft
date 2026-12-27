@@ -1,0 +1,55 @@
+#trail-radar{
+  position:absolute;top:24px;left:26px;width:clamp(108px,19vh,168px);
+  border-radius:50%;border:2px solid #e9ca86;outline:4px solid #091917de;
+  box-shadow:0 8px 24px #0008
+}
+#hud:has(#party:not(:empty)) #trail-radar{top:259px;width:clamp(98px,16vh,147px)}
+#hud:has(#bearings>div+div+div) #track{top:148px}
+#bearings .rescue{color:#ffa58c}
+#bearings .lost,#bearings .race{color:var(--gold)}
+#menu.p-journal .frame main{min-height:0}
+.journal{display:grid;grid-template-columns:minmax(240px,30%) 1fr;gap:clamp(14px,2.5vw,36px);flex:1;min-height:0;overflow:auto}
+.journal aside,.journal section{display:flex;flex-direction:column;min-height:0;min-width:0}
+.trail-cover{display:flex;flex-direction:column;justify-content:flex-end;flex:1;min-height:172px;
+  padding:clamp(14px,2vw,28px);position:relative;isolation:isolate;overflow:hidden;
+  background:linear-gradient(0deg,#081b19 5%,#081b19ce 50%,#122d2344),url(../data/map.webp) 52% 55%/190% auto;
+  border:1px solid var(--edge);border-radius:4px}
+.trail-cover:before{content:'✦';font-size:60px;color:#ffdf83;position:absolute;left:50%;top:24%;transform:translate(-50%,-50%) rotate(10deg);
+  text-shadow:0 0 32px #ffae4f;z-index:-1}
+.trail-cover small{color:#ffde98;text-transform:uppercase;font:700 11px inter;letter-spacing:.14em}
+.trail-cover h2{font:600 clamp(20px,2.3vw,32px)/1.16 cinzel;color:var(--ink);margin:10px 0}
+.journal p{margin:0;font:14px/1.5 inter;color:#d2e0d7}
+.trail-meter,.trail-actions,.journal nav{display:flex;gap:6px;flex-wrap:wrap}
+.trail-meter{margin-top:16px}
+.trail-meter i{height:4px;flex:1;background:#e8dfc730}
+.trail-meter i.filled{background:var(--jade)}
+.trail-meter i.pending{background:var(--gold)}
+.journal dl{display:grid;grid-template-columns:1fr auto;gap:10px;margin:18px 4px;color:#c9d9d2;font:14px inter}
+.journal dd{margin:0;color:var(--gold)}
+.trail-actions button,.journal nav button{flex:1;white-space:nowrap}
+.journal nav{border-bottom:1px solid var(--line)}
+#menu .journal nav button{background:none;border:none;border-radius:0;padding:12px 6px;font-size:14px;color:var(--dim)}
+#menu .journal nav button:is(.on,:hover){box-shadow:inset 0 -2px var(--gold);color:var(--gold);background:#fee8b50a}
+.journal section>p{margin:14px 0 12px}
+.entries{overflow:auto;min-height:0}
+.trail-row{display:flex;align-items:center;gap:14px;padding:14px 12px 14px 8px;border-bottom:1px solid var(--line);font:14px inter}
+.trail-row i{width:36px;flex:none;text-align:center;color:var(--dim);font:600 16px cinzel}
+.trail-row b{font:600 17px cinzel}
+.trail-row div{flex:1}
+.trail-row small{color:var(--dim);font:13px/1.5 inter;display:block}
+.trail-row span{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--jade)}
+.trail-row.current{background:linear-gradient(90deg,#d5ae4f1c,#efd59404);box-shadow:inset 2px 0 var(--gold)}
+.trail-row.current :is(i,b){color:var(--gold)}
+#menu .trail-row button{font-size:13px;white-space:normal}
+#menu .trail-row button:disabled{opacity:.85;color:var(--dim);background:none;border-color:transparent}
+@media(max-height:680px){
+  #hud:has(#party:not(:empty)) #trail-radar{display:none}
+  .trail-cover:before{display:none}
+}
+@media(max-width:950px),(max-height:590px){
+  .journal{grid-template-columns:1fr;display:block}
+  .journal aside{display:grid;grid-template-columns:1fr auto;gap:10px;margin-bottom:12px}
+  .journal dl{display:none}.trail-cover{min-height:0}
+  .trail-cover:before{display:none}.trail-actions{flex-direction:column}
+  .entries{overflow:visible}.trail-row{gap:6px}.trail-row span{flex-direction:column}
+}

@@ -1,5 +1,9 @@
+import {buildMenu,buildBar} from './build-menu.js'
 // Title, HUD and every menu. Plain DOM over the canvas.
 import * as T from 'three'
+import {keeperHUD} from './keeper-hud.js'
+import {createPack} from './pack.js'
+import {menuHeader,menuKeys,createReadouts,displayOptions} from './interface.js'
 import {createLobby} from './lobby.js'
 import {items,gear,sets,slots,weapons,vests,ammo,tools,recipes,pieces,boards,shops,wares,price,jobsFor} from './items.js'
 import {styles,schools,melee} from '../ape/styles.js'
@@ -13,7 +17,7 @@ import {atlas,drawAtlas,span} from './chart.js'
 import {wards,stamps} from './wards.js'
 import {createPages,ring,heartRow} from './pages.js'
 import {settlements,dens,temple,size,start,roads,biomes,biomeAt} from './layout.js'
-import {chests} from './town.js'
+import {chests,stations} from './town.js'
 import {sound,toggleAudio,audioEnabled} from '../ape/foley.js'
 import {iconOrder,wearIcons} from './icon-order.js'
 const {min,max,round,floor,hypot,sin,cos,PI,abs}=Math
@@ -35,9 +39,9 @@ export function createUI(G){
     <div id="compass"><div class="tape"></div><span class="needle"></span></div><div id="when"></div>
     <div id="boss"><b></b><small></small><div class="bar"><i></i><em></em></div><div class="parts"></div></div>
     <div id="track"></div><div id="party"></div><div id="feed"></div>
-    <div id="hint"></div><div id="tame" hidden></div><div id="reveal"></div><div id="cross"></div><div id="lock"></div><div id="prompt"></div><div id="banner"><b></b><span></span></div>
+    <div id="hint"></div><div id="tame" hidden></div><div id="flight" hidden></div><div id="reveal"></div><div id="cross"></div><div id="lock"></div><div id="prompt"></div><div id="banner"><b></b><span></span></div>
     <div id="skills"></div><div id="quick"></div><div id="buildbar" hidden></div><div id="chat"><div class="log"></div><input maxlength="160" placeholder="Say something" hidden></div><div id="fps" hidden></div></div>
-    <div id="dead" hidden></div><div id="menu" hidden></div><div id="talk" hidden></div><div id="title"></div><div id="toast" role="status"></div><div id="fade"></div>`
+    <div id="dead" hidden></div><div id="menu" role="dialog" aria-modal="true" aria-label="Game menu" tabindex="-1" hidden></div><div id="talk" hidden></div><div id="title"></div><div id="toast" role="status"></div><div id="fade"></div>`
   const $=s=>root.querySelector(s),nums=$('#nums'),hud=$('#hud'),menu=$('#menu'),talk=$('#talk')
   const hosted=/^\/mirewild(?:\/|$)/.test(location.pathname),soloOnly=!hosted&&!/^\/(?:index\.html)?$/.test(location.pathname)
   const dockLink=hosted?'<a class="dock-link" href="/?game=mirewild">← Back to SwampDock</a>':''
@@ -49,11 +53,11 @@ export function createUI(G){
     number(at,n,cls='',name=''){if(G.save.settings.numbers===false&&cls!=='bad')return;const e=el(`<div class="num ${cls}">${name?`<small>${esc(name)}</small>`:''}${esc(n)}</div>`);nums.append(e);floats.push({e,at:at.clone(),t:0,dx:(Math.random()-.5)*46});if(floats.length>36)floats.shift().e.remove()},
     toast(t){const e=$('#toast');e.textContent=t;e.classList.remove('on');void e.offsetWidth;e.classList.add('on')},
     banner(a,b='',bad){const e=$('#banner');e.children[0].textContent=a;e.children[1].textContent=b;e.className='';void e.offsetWidth;e.className='on'+(bad?' bad':'')},
-    school(){bar()},gear(){who()},purse(){},build(){buildbar()},party(){party()},
+    school(){bar()},gear(){who()},quiver(){readouts.quickbar()},purse(){readouts.quickbar()},build(){buildbar()},party(){party()},
     got(id,n){const f=$('#feed'),old=[...f.children].find(c=>c.dataset.id===id&&!c.dataset.old);if(old){old.dataset.n=+old.dataset.n+n;old.querySelector('b').textContent='+'+old.dataset.n;old.style.animation='none';void old.offsetWidth;old.style.animation='';return}
       const e=el(`<div data-id="${id}" data-n="${n}">${pic(id)}<b>+${n}</b> ${esc(items[id]?.name||id)}</div>`);f.append(e);e.addEventListener('animationend',()=>e.remove());if(f.children.length>6)f.firstChild.remove()},
     hurt(n,from){const v=$('#vig');v.classList.remove('hit');void v.offsetWidth;v.classList.add('hit')},
-    dead(by){I().free();$('#dead').hidden=false;$('#dead').innerHTML=`<div><h1>You fell</h1><p>${by?'Brought down by '+esc(by)+'.':''} ${G.net.others()?'A friend can help you up, or you can return home.':'Returning home costs a tenth of your coins.'}</p><button class="big" data-do="respawn">Return home</button></div>`},alive(){$('#dead').hidden=true},
+    dead(by){if(U.modal)U.close();I().free();$('#dead').hidden=false;$('#dead').innerHTML=`<div><h1>You fell</h1><p>${by?'Brought down by '+esc(by)+'.':''} ${G.net.others()?'An ally can revive you for free. ':''}Returning home drops ${floor(G.save.coins*.1)} coins. Return to this spot to recover them before your next loss.</p><button class="big" data-do="respawn">Return home</button></div>`},alive(){$('#dead').hidden=true},
     place(a,b){H.banner(a,b)},slain(s){H.banner(s.name,'Slain. Carve what you can.');sound('promotion')},
     ending(){U.open('ending')},fade(f){const e=$('#fade');e.classList.add('on');setTimeout(()=>{f();setTimeout(()=>e.classList.remove('on'),250)},650)},
     chat(n,t){const l=$('#chat .log');const e=el(`<p><b>${esc(n)}</b> ${esc(t)}</p>`);l.append(e);e.addEventListener('animationend',()=>e.remove());if(l.children.length>6)l.firstChild.remove()},
@@ -72,53 +76,181 @@ export function createUI(G){
     mastery(t,l,x){reveal(`${glyph(t.icon)}<div><small>${t.name} mastery</small><b>${l}</b>${x?`<p>${x}</p>`:''}</div>`,x?3600:2300,'mast').style.setProperty('--c',t.color)},
     rank(l,up,got){who();reveal(`<span class="medal huge">${ring(1,{size:150,w:8})}<b>${l}</b></span><h2>${got.length?got.at(-1).title:'Hunter rank '+l}</h2><p>${up?`${up} new skill ${up>1?'points':'point'}. Press K to spend.`:''}</p>${got.length?`<div class="gifts">${got.map(pages.reward).join('')}</div>`:''}`,got.length?5200:3400,'rankup')},
     guide(n,t){reveal(`${glyph('study')}<div><small>Field guide</small><b>${esc(n)}</b><p>${['','First study complete','You now deal 8% more damage to it','Fully studied'][t]}</p></div>`,3200,'mast').style.setProperty('--c','#8fd67a')},
-    tamed(q,m){const e=reveal(`${pages.art.mug(q.kind,q.tint,'huge')}<small>${q.tint?tints[q.tint].name+' ':''}${esc(m.s.name)} tamed</small><h2>${esc(q.name)}</h2><p>${G.save.team.length<G.pets.slots()||!G.save.team.length?'It will walk with you.':'It is waiting in your stable. Press O.'}</p>`,4600,'rankup tamedc')},
+    tamed(q,m){const e=reveal(`${pages.art.mug(q.kind,q.tint,'huge')}<small>${q.tint?tints[q.tint].name+' ':''}${esc(m.s.name)} tamed</small><h2>${esc(q.name)}</h2><p>${G.save.team.length<G.pets.slots()?'It will walk with you.':'It is waiting in your stable.'} ${m.precise?'+'+min(6,m.precise*2)+' bond · ':''}O to care for it.</p>`,4600,'rankup tamedc')},
     pets(){mates()},tame(t){taming(t)}})
   function mates(){const e=$('#mates'),l=G.pets?.out||[];const h=l.map(p=>`<div class="mateh ${p.fallen?'gone':''}">${pages.art.mug(p.kind,p.q.tint)}<span><b>${esc(p.q.name)}</b><small>${p.mounted?'Riding':p.order==='stay'?'Staying':'Level '+p.q.lvl}</small><i class="thin hpb"><i></i></i></span></div>`).join('')+(l.length&&!G.player.mount?`<p><kbd>T</kbd>${l.some(p=>p.order==='stay')?'Follow':'Command'}${l.some(p=>G.pets.mountable(p))?'<kbd>U</kbd>Ride':''}</p>`:'');if(e._h!==h){e._h=h;e.innerHTML=h}}
-  function taming(t){const e=$('#tame');if(!t){e.hidden=true;return}const m=t.m,s=w2s(new T.Vector3(m.pos.x,m.pos.y+m.h+.7,m.pos.z));e.hidden=!s;if(!s)return;const k=`<div class="tring m${t.mood}">${ring(t.trust,{size:104,w:7})}${glyph(t.mood===2?'bolt':t.mood===1?'bell':'heart')}</div><b>${['Calm','Wary','Let go'][t.mood]}</b><small>${t.mood===2?'Wait until it settles':t.hold?t.mood?'Get ready to let go':'Keep holding':'Hold E'}</small>`;if(e._h!==k){e._h=k;e.innerHTML=k}e.style.transform=`translate(${s[0]}px,${Math.max(150,s[1])}px) translate(-50%,-100%)`}
+  const keeper=keeperHUD(G,root,glyph)
+  const taming=keeper.taming
   const keys=['Click','1','2','3','4','Z']
+  const readouts=createReadouts(G,root,glyph,pic)
   let shown=''
-  function bar(){const mt=G.player?.mount;if(mt){const l=G.pets.rideMoves(mt);$('#skills').style.setProperty('--c','#8fd67a');$('#skills').innerHTML=`<button class="school" title="U">${glyph('paw')}<span>Riding</span><kbd>U</kbd></button>`+l.map((a,i)=>`<div class="sk rm">${glyph({cone:'fang',line:'swift',circle:'dive',ring:'spiral',bolt:'drain',rain:'bolt'}[a.shape]||'fang')}<kbd>${i?i:'Click'}</kbd><i></i><small>${a.id[0].toUpperCase()+a.id.slice(1)}</small></div>`).join('');shown='mount';return}const id=G.save.school,st=styles[id];const list=[0,1,2,3,4,5];$('#skills').style.setProperty('--c',st.color);$('#skills').innerHTML=`<button class="school" data-do="school" title="G">${glyph(st.icon)}<span>${st.name}</span><kbd>G</kbd></button>`+list.map(i=>{const m=G.combat.book.moveFor(id,i);return `<div class="sk${i===5?' ult':''}" title="${esc(m.name)}">${glyph(m.icon)}<kbd>${keys[i]}</kbd><i></i><small>${esc(m.name)}</small></div>`}).join('');shown=id+G.save.weapon}
-  function buildbar(){const B=G.build,e=$('#buildbar');e.hidden=!B.active;$('#skills').hidden=$('#quick').hidden=B.active;if(!B.active)return;const p=pieces[B.index],n=pieces.length
-    e.innerHTML=`<div class="tools">${[['build','Build'],['remove','Take down'],['dig','Dig'],['raise','Raise']].map(([k,t],i)=>`<span class="${B.tool===k?'on':''}"><kbd>${i+1}</kbd>${t}</span>`).join('')}<span><kbd>B</kbd>Done</span></div>`+(B.tool==='build'?`<div class="strip">${[-3,-2,-1,0,1,2,3].map(d=>{const q=pieces[(B.index+d+n)%n];return `<div class="${d?'':'on'}">${pic('b-'+q.id)}<small>${q.name}</small></div>`}).join('')}</div><div class="costs">${cost(G,B.cost(p))}<span class="tip">Scroll to choose · R to turn · Click to place</span></div>`:`<div class="costs"><span class="tip">${{remove:'Click to take a piece down and get most of it back',dig:'Hold click to dig. Scroll changes the size. You may find clay.',raise:'Hold click to raise the ground. Uses clay.'}[B.tool]}</span></div>`)}
+  function bar(){const mt=G.player?.mount;if(mt){const l=G.pets.rideMoves(mt);$('#skills').style.setProperty('--c','#8fd67a');$('#skills').innerHTML=`<button class="school" title="U">${glyph('paw')}<span>Riding</span><kbd>U</kbd></button>`+l.map((a,i)=>`<div class="sk rm">${glyph({cone:'fang',line:'swift',circle:'dive',ring:'spiral',bolt:'drain',rain:'bolt'}[a.shape]||'fang')}<kbd>${i?i:'Click'}</kbd><i></i><small>${a.id[0].toUpperCase()+a.id.slice(1)}</small></div>`).join('');shown='mount';readouts.abilities();return}const id=G.save.school,st=styles[id];const list=[0,1,2,3,4,5];$('#skills').style.setProperty('--c',st.color);$('#skills').innerHTML=`<button class="school" data-do="school" title="G">${glyph(st.icon)}<span>${st.name}</span><kbd>G</kbd></button>`+list.map(i=>{const m=G.combat.book.moveFor(id,i);return `<div class="sk${i===5?' ult':''}" title="${esc(m.name)}">${glyph(m.icon)}<kbd>${keys[i]}</kbd><i></i><small>${esc(m.name)}</small></div>`}).join('');shown=id+G.save.weapon;readouts.abilities();readouts.quickbar()}
+  function buildbar(){
+    const e=$('#buildbar'),on=G.build.active
+    e.hidden=!on;$('#skills').hidden=$('#quick').hidden=on
+    if(on){
+      e.innerHTML=buildBar(G,pic,cost)
+      e.querySelector('.costs').dataset.piece=G.build.tool==='build'?pieces[G.build.index].name:''
+    }
+  }
   const lobby=createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly})
   function party(){lobby.updateParty()}
-  function quickbar(){const s=G.save,q=[s.quick,'salve','elixir'].find(i=>G.count(i))||'salve',f=['stew','chowder','steak','skewer','grilled','fruit','egg','fish'].find(i=>G.count(i))||'steak';const h=`<div class="${G.count(q)?'':'none'}">${pic(q)}<b>${G.count(q)}</b><kbd>R</kbd></div><div class="${G.count(f)?'':'none'}">${pic(f)}<b>${G.count(f)}</b><kbd>V</kbd></div>${s.hand==='bow'?`<div class="${G.count(s.arrow)?'':'none'}">${pic(s.arrow)}<b>${G.count(s.arrow)}</b><kbd>X</kbd></div>`:''}<div class="purse">${s.coins}</div>`;const e=$('#quick');if(e._h!==h){e._h=h;e.innerHTML=h}}
   // ---- menus
   const tabs=[['bag','Pack','I','pack'],['craft','Craft','J','craft'],['skills','Skills','K','skills'],['beasts','Beasts','O','paw'],['hunts','Hunts','L','hunt'],['map','Map','M','map'],['town','Town','P','folk'],['settings','Settings','Esc','gear']]
-  let arg=null,sel={},scroll=0
+  let arg=null,sel={}
+  menuKeys(menu)
+  function showRecipe(tab,id){
+    U.page='craft';arg=null;sel={craft:tab}
+    if(id)queueMicrotask(()=>{
+      const row=menu.querySelector('[data-do="craft"][data-v="'+id+'"],[data-do="forge"][data-v="'+id+'"]')?.closest('.row')
+      if(row){row.scrollIntoView({block:'center'});row.classList.add('from-pack');row.querySelector('button:enabled')?.focus({preventScroll:true})}
+    })
+  }
+  const pack=createPack(G,{esc,glyph,pic,ring,menu,draw,craft:showRecipe})
   U.open=(page,a)=>{if(G.player?.dead&&page!=='settings')return;if(page==='craft')sel.craft=null;if(page==='map')sel.chart=a==='city';U.page=page;arg=a??null;U.modal=true;I().free();I().clear();menu.hidden=false;hud.classList.add('dim');draw();sound('take')}
-  U.close=()=>{U.modal=false;U.page=null;menu.hidden=true;menu._open=false;who();talk.hidden=true;hud.classList.remove('dim');if(G.talking){G.talking=null;if(G.folk)G.folk.talking=null}I().clear();if(G.playing){document.querySelector('#view').focus({preventScroll:true});I().grab()}}
+  U.close=()=>{pack.reset();U.modal=false;U.page=null;menu.hidden=true;menu._open=false;who();talk.hidden=true;hud.classList.remove('dim');if(G.talking){G.talking=null;if(G.folk)G.folk.talking=null}I().clear();slow=0;if(G.playing&&!G.player.dead){document.querySelector('#view').focus({preventScroll:true});I().grab()}}
   const row=(p,h,d='')=>`<div class="row">${p}<div class="grow">${h}</div>${d}</div>`
+  // The marker belongs to this world. A pinned recipe travels with the pack.
+  const distance=o=>round(hypot(o.x-G.p.x,o.z-G.p.z))
+  const destinations=()=>[
+    ...(G.save.spawn?[{...G.save.spawn,name:'Home',icon:'home'}]:[]),
+    ...settlements.map(v=>({...v,name:v.name,icon:'home'})),
+    ...['bench','cook','shrine'].flatMap((kind,i)=>{
+      const at=stations.filter(q=>q.kind===kind||kind==='bench'&&q.kind==='market')
+        .sort((a,b)=>distance(a)-distance(b))[0]
+      return at?[{...at,name:['Nearest workbench','Nearest fire','Nearest shrine'][i],icon:['craft','flame','heart'][i]}]:[]
+    })
+  ]
+  function markAt(o){
+    G.marker=o?{x:o.x,z:o.z,id:o.id,name:o.name||'Map pin'}:null
+    G.persist()
+  }
+  function bearing(o){
+    const a= Math.atan2(o.x-G.p.x,G.p.z-o.z)-G.player.yaw
+    return Math.atan2(sin(a),cos(a))
+  }
+  const targets=()=>{
+    const hunt=G.huntSpot(),l=[],extra=G.trails.target()
+    if(extra)l.push(extra)
+    if(G.marker)l.push({...G.marker,cls:'pin'})
+    if(hunt)l.push({...hunt,name:species[hunt.b.id].name,cls:'quarry'})
+    return l
+  }
+  function mapPage(){
+    if(sel.chart)return atlas(G)
+    return `<div class="mapwrap"><canvas id="mapc" width="1024" height="1024" aria-label="World map. Click to mark a destination."></canvas><aside>
+      <small class="eyebrow">Day ${G.world.day} · ${esc(G.area?.name||biomes[biomeAt(G.p.x,G.p.z)])}</small>
+      <h2>Mirewild</h2><button data-do="page" data-v="journal">Field journal · Shift + M</button><button class="big" data-do="atlas">Lanternrest · ${stamps(G.save)}/8 seals</button>
+      <div class="map-key"><span><i class="dot vil"></i>Town</span><span><i class="dot den"></i>Den</span><span><i class="dot hun"></i>Hunt</span><span><i class="dot hom"></i>Camp</span></div>
+      ${G.marker?`<div class="destination"><b>${esc(G.marker.name)} · ${distance(G.marker)} m</b><button data-do="unmark">Clear marker</button></div>`:'<p class="dim">Click the map or choose a destination.</p>'}
+      <div class="places">${destinations().map((o,i)=>`<button data-do="mark" data-v="${i}">${glyph(o.icon)}${esc(o.name)}<small>${distance(o)} m</small></button>`).join('')}</div>
+    </aside></div>`
+  }
+  function jobPanel(j){
+    const place=settlements.find(t=>t.id===j.town)
+    return `<div class="job"><b>${jobText(j)}</b><small>${place.name} · ${j.coins} coins · ${j.xp} XP</small>
+      <div class="bar xp"><i style="width:${(j.have||0)/j.n*100}%"></i></div>
+      <div class="job-actions"><small class="${j.done?'good':''}">${j.done?'Ready to collect':(j.have||0)+' / '+j.n}</small>
+      ${j.done?`<button data-do="routeJob" data-v="${j.id}">Find board</button>`:`<button data-do="abandon" data-v="${j.id}">${sel.dropJob===j.id?'Confirm abandon':'Abandon'}</button>`}</div></div>`
+  }
+  function plan(key){
+    if(typeof key!=='string')return
+    const [kind,id]=key.split(':')
+    let raw,own=false,icon=id
+    if(kind==='recipe')raw=recipes.find(r=>r.id===id)
+    if(kind==='weapon'){raw=weapons[id];own=G.save.arms.includes(id);icon='arm-'+id}
+    if(kind==='tool'){raw=tools[id];own=G.save.tool>=+id;icon='tool-'+id}
+    if(kind==='gear'){raw=gear[id];own=G.save.owned.includes(id)}
+    if(!raw?.cost)return
+    const def=kind==='recipe'?raw:G.forgeCost(raw)
+    const at=def.at||(kind==='gear'?'bench':'hand')
+    const station=at!=='hand'&&!G.stationNear(at)?at==='fire'?'Campfire':'Workbench or smith':''
+    const missing=Object.entries(def.cost).filter(([i,n])=>G.count(i)<n).map(([i,n])=>`${n-G.count(i)} ${items[i].name}`)
+    if(def.coins>G.save.coins)missing.push((def.coins-G.save.coins)+' coins')
+    return {key,id,kind,def,own,icon,name:def.name||items[id].name,station,missing,ready:!station&&!missing.length}
+  }
+  function pinnedGoal(){
+    const o=plan(G.save.recipePin)
+    if(!o||o.own)return ''
+    return `<div class="goal"><b>${o.name}</b><small class="${o.ready?'good':''}">${o.missing.length?'Need '+o.missing.join(' · '):o.station?'Find a '+o.station.toLowerCase():'Ready to make · J'}</small></div>`
+  }
+  function workshop(){
+    const s=G.save,at=arg||(G.stationNear('bench')?'bench':G.stationNear('fire')?'fire':'hand')
+    const t=sel.craft||(arg==='fire'?'food':s.hand==='bow'?'bows':'arms')
+    const groups=[['arms','Weapons'],['bows','Bows & arrows'],['armour','Armour'],['basics','Tools & supplies'],['food','Cooking']]
+    let count=0
+    function entry(key){
+      const o=plan(key)
+      if(!o||o.own&&o.kind==='tool'||sel.ready&&(o.own||!o.ready))return ''
+      const {kind,id,def:r,own}=o
+      const lock=o.ready?'':'disabled'
+      const pin=`<button data-do="pin" data-v="${key}" aria-pressed="${key===s.recipePin}">${key===s.recipePin?'Unpin':'Pin'}</button>`
+      let detail='',act=''
+      if(kind==='recipe'){
+        detail=items[id].desc+' · In pack '+G.count(id)
+        const batches=G.batches(r),yieldPerBatch=r.n+(id.startsWith('bait-')?2*G.growth.rank('baiter'):0)
+        const total=Object.entries(r.cost).map(([k,n])=>n*batches+' '+items[k].name).join(' · ')
+        act=`${batches>1?`<button data-do="batch" data-v="${id}" title="${batches} batches · ${total}" ${lock}>Make ${batches*yieldPerBatch}</button>`:''}<button data-do="craft" data-v="${id}" ${lock}>Make ${yieldPerBatch}</button>`
+      }else{
+        if(kind==='tool')detail='Gather '+round((r.yield-1)*100)+'% more and work faster.'
+        if(kind==='weapon'){
+          detail=styles[r.school].name+' · Power +'+r.power+' · '+r.desc
+          const held=r.school==='bow'?s.hand==='bow'&&s.bow===id:s.hand==='melee'&&s.weapon===id
+          act=`<button data-do="wield" data-v="${id}" ${held?'disabled':''}>${held?'Held':'Hold'}</button>`
+        }
+        if(kind==='gear'){
+          detail='Armour +'+r.armour+(r.mana?' · Mana +'+r.mana:'')+(r.health?' · Health +'+r.health:'')
+          act=`<button data-do="wear" data-v="${id}">${s.gear[r.slot]===id?'Take off':'Wear'}</button>`
+        }
+        if(!own)act=`<button data-do="forge" data-k="${kind}" data-v="${id}" ${lock}>Make</button>`
+      }
+      count++
+      return row(pic(o.icon),`<b>${o.name}</b><small>${detail}</small>
+        ${own?'':`<div>${cost(G,r.cost,r.coins)}${o.station?`<em class="need">Needs a ${o.station.toLowerCase()}</em>`:''}</div>`}`,
+        `<div class="make-actions">${own?'':pin}${act}</div>`)
+    }
+    function group(label,keys){
+      const body=keys.map(entry).join('')
+      return body?(label?'<h4>'+label+'</h4>':'')+body:''
+    }
+    const kits=recipes.filter(r=>t==='bows'?ammo.includes(r.id):t==='food'?r.at==='fire':r.at!=='fire'&&!ammo.includes(r.id)).map(r=>'recipe:'+r.id)
+    let h=''
+    if(t==='armour')for(const [k,z] of Object.entries(sets)){
+      h+=group(z.name+' <small>2 pieces · '+z.two+' &nbsp; 4 pieces · '+z.four+'</small>',slots.map(x=>'gear:'+k+'-'+x))
+    }
+    if(t==='food')h=group('',kits)
+    if(t==='basics')h=group('Tools',tools.slice(1).map((_,i)=>'tool:'+(i+1)))+group('Supplies',kits)
+    if(t==='arms'||t==='bows'){
+      const arms=group(t==='arms'?'':'Bows',Object.keys(weapons).filter(id=>id!=='fists'&&(weapons[id].school==='bow')===(t==='bows')).map(id=>'weapon:'+id))
+      const shafts=t==='bows'?group('Arrows',kits):''
+      h=s.bow?shafts+arms:arms+shafts
+    }
+    const goal=plan(s.recipePin)
+    return `<nav class="pills">${groups.map(([k,n])=>`<button data-do="ctab" data-v="${k}" class="${t===k?'on':''}">${n}</button>`).join('')}
+      <button data-do="readyOnly" aria-pressed="${!!sel.ready}">Craftable only</button></nav>
+      <div class="worktop"><span>${{fire:'Campfire',bench:'Workbench',hand:'By hand'}[at]} · ${count} shown</span>
+      ${goal&&!goal.own?`<div class="pinned-actions"><button data-do="locateRecipe">Show ${goal.name}</button> <button data-do="pin" data-v="${goal.key}" aria-label="Unpin ${goal.name}">Unpin</button></div>`:'<small>Pin a recipe to track missing materials.</small>'}</div>
+      <div class="list">${h||'<p class="empty">Nothing ready here. Show all recipes to see what you need.</p>'}</div>`
+  }
   const P={
-    bag(){const s=G.save,k=sel.kind||'all',list=Object.keys(s.bag).filter(i=>k==='all'||(k==='food'?['food','potion'].includes(items[i].kind):items[i].kind===k)),it=list.includes(sel.item)?sel.item:list[0],o=items[it]
-      return `<div class="cols bagp"><section class="doll"><h3>${esc(s.name)} <small>Rank ${s.level} · ${titleAt(s.level)}</small></h3><div class="slots">${slots.map(x=>{const g=gear[s.gear[x]];return `<button data-do="slot" data-v="${x}" class="slot ${sel.slot===x?'on':''}" style="--c:${g?sets[g.set].color:'#6b6b58'}">${g?pic(g.id):glyph('shield')}<small>${g?g.name:x}</small></button>`}).join('')}<button data-do="slot" data-v="weapon" class="slot ${sel.slot==='weapon'?'on':''}">${pic('arm-'+s.weapon)}<small>${weapons[s.weapon].name}</small></button><button data-do="slot" data-v="bow" class="slot ${sel.slot==='bow'?'on':''}">${s.bow?pic('arm-'+s.bow):glyph('bow')}<small>${s.bow?weapons[s.bow].name:'bow'}</small></button><button data-do="slot" data-v="arrow" class="slot ${sel.slot==='arrow'?'on':''}">${pic(s.arrow)}<small>${items[s.arrow].name} · ${G.count(s.arrow)}</small></button><button data-do="slot" data-v="vest" class="slot ${sel.slot==='vest'?'on':''}">${pic('vest-'+s.vest)}<small>${vests[s.vest][0]}</small></button></div><label class="tick"><input type="checkbox" data-armour ${s.showArmour?'checked':''}> Show armour on my ape</label>
-        <dl><dt>Health</dt><dd>${round(S.health)} / ${S.maxHealth}</dd><dt>Stamina</dt><dd>${S.maxStamina}</dd><dt>Mana</dt><dd>${S.maxMana}</dd><dt>Armour</dt><dd>${round(S.armour)} (${round(S.armour/(S.armour+90)*100)}% less damage)</dd></dl>
-        ${Object.entries(G.setCount||{}).filter(e=>e[1]>1-(G.setLess||0)).map(([k,n])=>`<p class="set" style="--c:${sets[k].color}"><b>${sets[k].name}</b> ${sets[k].two}${n>3-(G.setLess||0)?' · '+sets[k].four:''}</p>`).join('')}</section>
-      <section class="grow">${sel.slot?`<div class="list">${wardrobe(sel.slot)}</div>`:`<nav class="pills">${[['all','All'],['material','Materials'],['ammo','Arrows'],['bait','Bait'],['food','Food and potions'],['trophy','Trophies']].map(([a,b])=>`<button data-do="kind" data-v="${a}" class="${k===a?'on':''}">${b}</button>`).join('')}</nav><div class="grid">${list.map(i=>`<button data-do="item" data-v="${i}" class="cell ${i===it?'on':''}" title="${esc(items[i].name)}">${pic(i)}<b>${s.bag[i]}</b></button>`).join('')||'<p class="empty">Nothing here yet. Cut some reeds or chop a tree.</p>'}</div>`}</section>
-      ${o&&!sel.slot?`<section class="detail">${pic(it)}<h3>${o.name}</h3><p>${o.desc}</p><p class="dim">You carry ${s.bag[it]}.</p>${['food','potion'].includes(o.kind)?`<button class="big" data-do="eat" data-v="${it}">Use</button>${o.kind==='potion'?`<button data-do="quick" data-v="${it}">${s.quick===it?'On quick slot R':'Put on quick slot R'}</button>`:''}`:''}</section>`:''}</div>`},
-    craft(){const at=arg||(G.stationNear('bench')?'bench':G.stationNear('fire')?'fire':'hand'),t=sel.craft||(arg==='fire'?'food':G.save.hand==='bow'?'bows':'arms');const list=t==='basics'?recipes.filter(r=>r.at!=='fire'&&!ammo.includes(r.id)):recipes.filter(r=>r.at==='fire'),s=G.save
-      const need=a=>a==='hand'||!a?'':G.stationNear(a)?'':`<em class="need">${a==='fire'?'Needs a campfire':'Needs a workbench or the smith'}</em>`
-      let h='';const make=l=>l.map(r=>row(pic(r.id),`<b>${items[r.id].name}${r.n>1?' ×'+r.n:''}</b><small>${items[r.id].desc}</small><div>${cost(G,r.cost)}${need(r.at)}</div>`,`<button data-do="craft" data-v="${r.id}" ${G.can(r.cost)&&!need(r.at)?'':'disabled'}>Make</button>`)).join('');if(t==='basics'||t==='food')h=make(list)
-      if(t==='basics')h=tools.map((o,i)=>!i||i<=s.tool?'':row(pic('tool-'+i),`<b>${o.name}</b><small>Gather ${round((o.yield-1)*100)}% more, and work faster.</small><div>${cost(G,G.forgeCost(o).cost)}${need(o.at)}</div>`,`<button data-do="forge" data-k="tool" data-v="${i}" ${G.can(G.forgeCost(o).cost)&&!need(o.at)?'':'disabled'}>Make</button>`)).join('')+h
-      if(t==='armour')h=Object.entries(sets).map(([k,z])=>`<h4 style="--c:${z.color}">${z.name} <small>2 pieces: ${z.two}. 4 pieces: ${z.four}.</small></h4><div class="gearrow">${slots.map(x=>{const g=gear[k+'-'+x],own=s.owned.includes(g.id);return `<button class="gearc ${own?'own':''} ${s.gear[x]===g.id?'on':''}" data-do="${own?'wear':'forge'}" data-k="gear" data-v="${g.id}" title="${esc(g.name)}">${pic(g.id)}<b>${g.slot==='ring'||g.slot==='amulet'?(g.mana?'Mana +'+g.mana:'Health +'+g.health):'Armour '+g.armour}</b><span>${own?s.gear[x]===g.id?'Worn':'Wear':cost(G,G.forgeCost(g).cost,G.forgeCost(g).coins)}</span></button>`}).join('')}</div>`).join('')
-      if(t==='arms'||t==='bows'){const l=Object.entries(weapons).filter(([k,w])=>k!=='fists'&&(w.school==='bow')===(t==='bows'));const arms=l.map(([k,w])=>{const own=s.arms.includes(k),c=G.forgeCost(w),far=w.at==='hand'?'':need('bench'),held=s.hand===(t==='bows'?'bow':'melee')&&(t==='bows'?s.bow:s.weapon)===k;return row(pic('arm-'+k),`<b>${w.name}</b><small>${{blade:'Sword',spear:'Spear',brawn:'Heavy',bow:'Bow'}[w.school]} · power +${w.power}. ${w.desc}</small><div>${own?'':cost(G,c.cost,c.coins)+far}</div>`,own?`<button data-do="wield" data-v="${k}" ${held?'disabled':''}>${held?'Held':'Hold'}</button>`:`<button data-do="forge" data-k="weapon" data-v="${k}" ${G.can(c.cost)&&s.coins>=c.coins&&!far?'':'disabled'}>Make</button>`)}).join('')
-        if(t==='bows'){const arrows='<h4>Arrows</h4>'+make(recipes.filter(r=>ammo.includes(r.id))),bows='<h4>Bows</h4>'+arms;h=s.bow?arrows+bows:bows+arrows}else h=arms}
-      return `<nav class="pills">${[['arms','Weapons'],['bows','Bows and arrows'],['armour','Armour'],['basics','Tools, potions and bait'],['food','Cooking']].map(([a,b])=>`<button data-do="ctab" data-v="${a}" class="${t===a?'on':''}">${b}</button>`).join('')}<span class="dim">${{fire:'By the fire',bench:'At the workbench',hand:'By hand. Build a workbench or campfire with B.'}[at]}</span></nav><div class="list">${t==='armour'?need('bench'):''}${h}</div>`},
-    hunts(){const s=G.save;return `<div class="cols"><section class="grow"><h3>Great hunts <small>${s.trophies.length} of 9 trophies</small></h3><div class="list">${boards.map(b=>{const z=species[b.id],done=s.trophies.includes(b.id),shut=b.id==='sovereign'&&s.trophies.filter(t=>t!=='sovereign').length<8;return row(pic('trophy-'+b.id),`<b>${shut?'???':z.name}</b> <small>${shut?'Bring down the other eight to open the temple.':b.text}</small><div class="dim">${'◆'.repeat(b.tier)} · ${b.coins} coins${z.weak&&!shut?' · weak to '+(styles[z.weak]?.name.toLowerCase()||z.weak):''}${done?' · <span class="good">Taken</span>':''}</div>`,shut?'':`<button data-do="hunt" data-v="${b.id}" class="${s.hunt===b.id?'on':''}">${s.hunt===b.id?'Tracking':'Track'}</button>`)}).join('')}</div></section><section class="detail wide"><h3>Jobs</h3>${s.jobs.map(j=>`<div class="job"><b>${jobText(j)}</b><small>${settlements.find(t=>t.id===j.town).name} · ${j.coins} coins</small><div class="bar xp"><i style="width:${(j.have||0)/j.n*100}%"></i></div></div>`).join('')||'<p class="dim">Notice boards in the city and villages have paid work.</p>'}</section></div>`},
+    construction(){return buildMenu(G,arg,pic)},
+    bag:pack.page,
+    craft:workshop,
+    journal(){return G.trails.page()},
+    hunts(){const s=G.save;return `<div class="cols"><section class="grow"><h3>Great hunts <small>${s.trophies.length} of 9 trophies</small></h3><div class="list">${boards.map(b=>{const z=species[b.id],done=s.trophies.includes(b.id),shut=b.id==='sovereign'&&s.trophies.filter(t=>t!=='sovereign').length<8;return row(pic('trophy-'+b.id),`<b>${shut?'???':z.name}</b> <small>${shut?'Bring down the other eight to open the temple.':b.text}</small><div class="dim">${'◆'.repeat(b.tier)} · ${b.coins} coins${z.weak&&!shut?' · weak to '+(styles[z.weak]?.name.toLowerCase()||z.weak):''}${done?' · <span class="good">Taken</span>':''}</div>`,shut?'':`<button data-do="hunt" data-v="${b.id}" class="${s.hunt===b.id?'on':''}">${s.hunt===b.id?'Tracking':'Track'}</button>`)}).join('')}</div></section><section class="detail wide"><button data-do="page" data-v="journal">Field journal · Shift + M</button><h3>Jobs <small>${s.jobs.length} / 4</small></h3>${s.jobs.map(jobPanel).join('')||'<p class="dim">Notice boards in the city and villages have paid work.</p>'}</section></div>`},
     board(){const s=G.save,t=settlements.find(q=>q.id===arg)||settlements[0],list=jobsFor(t.id,G.world.day),here=s.jobs.filter(j=>j.town===t.id);return `<div class="cols"><section class="grow"><h3>${t.name} notice board <small>Day ${G.world.day}</small></h3><div class="list">${here.map(j=>row(glyph(j.type==='kill'?'hunt':'pack'),`<b>${jobText(j)}</b><small>${j.have||0} of ${j.n} · ${j.coins} coins</small>`,`<button data-do="turnin" data-v="${j.id}" ${j.done?'':'disabled'}>${j.done?'Collect':'In progress'}</button>`)).join('')}${list.filter(j=>!s.done.includes(j.id)&&!here.some(q=>q.id===j.id)).map(j=>row(glyph(j.type==='kill'?'hunt':'pack'),`<b>${jobText(j)}</b><small>Pays ${j.coins} coins</small>`,`<button data-do="job" data-v="${j.id}">Take it</button>`)).join('')}</div></section><section class="detail wide"><h3>Great hunts</h3>${boards.slice(0,8).map(b=>`<button class="hunt ${s.hunt===b.id?'on':''}" data-do="hunt" data-v="${b.id}">${pic('trophy-'+b.id)}<span><b>${species[b.id].name}</b><small>${b.coins} coins ${s.trophies.includes(b.id)?'· taken':''}</small></span></button>`).join('')}</section></div>`},
     shop(){const s=G.save,k=arg.kind,sh=shops[k],buy=sel.sell!==true;const h=1-.1*G.growth.rank('haggle');const list=buy?sh.sells:Object.keys(s.bag).filter(i=>items[i].value);return `<h3>${sh.name} <small>${esc(arg.name)} · you have ${s.coins} coins</small></h3><nav class="pills"><button data-do="buying" class="${buy?'on':''}">Buy</button><button data-do="selling" class="${buy?'':'on'}">Sell</button>${sh.smith?'<button data-do="smith">Make gear</button>':''}</nav><div class="list two">${list.map(i=>{const c=max(1,round(price(i,!buy)*(buy?h:2-h)));return row(pic(i),`<b>${items[i].name}</b><small>${items[i].desc}</small>`,`<span class="coin">${c}</span><button data-do="${buy?'buy':'sell'}" data-v="${i}" ${buy&&s.coins<c?'disabled':''}>${buy?'Buy':'Sell'}</button>${buy?'':`<button data-do="sellall" data-v="${i}">All ${s.bag[i]}</button>`}`)}).join('')}${buy&&sh.vests?Object.entries(vests).filter(([r])=>!s.vests.includes(r)).map(([r,[n,c]])=>row(pic('vest-'+r),`<b>${n}</b><small>The same cut in another colour.</small>`,`<span class="coin">${c}</span><button data-do="vest" data-v="${r}" ${s.coins<c?'disabled':''}>Buy</button>`)).join(''):''}</div>`},
     store(){const w=G.world.store[arg]||{},s=G.save,cell=(b,d)=>Object.entries(b).map(([i,n])=>`<button class="cell" data-do="${d}" data-v="${i}" title="${esc(items[i].name)}">${pic(i)}<b>${n}</b></button>`).join('')||'<p class="empty">Empty</p>';return `<div class="cols"><section class="grow"><h3>Storage chest <small>Click to take out</small></h3><div class="grid">${cell(w,'take')}</div></section><section class="grow"><h3>Your pack <small>Click to put in</small></h3><div class="grid">${cell(s.bag,'put')}</div></section></div>`},
-    map(){if(sel.chart)return atlas(G);return `<div class="mapwrap"><canvas id="mapc" width="1024" height="1024"></canvas><aside><h3>Mirewild</h3><button class="big" data-do="atlas">Lanternrest · ${stamps(G.save)}/8 seals</button><p class="dim">Day ${G.world.day}. You are in ${G.area?.name||biomes[biomeAt(G.p.x,G.p.z)]}.</p><p><i class="dot city"></i>Market city</p><p><i class="dot vil"></i>Village</p><p><i class="dot den"></i>Great beast den</p><p><i class="dot hun"></i>Tracked hunt</p><p><i class="dot hom"></i>Home</p><p class="dim">Click the map to set a marker.</p>${G.marker?'<button data-do="unmark">Clear marker</button>':''}</aside></div>`},
-    settings(){const s=G.save.settings,on=(k,d=true)=>(s[k]??d);return `<div class="cols">${G.net.online?lobby.invite():''}<section class="grow set-list"><h3>Settings</h3>
-      <label>Graphics <select data-set="quality">${['Low','Medium','High','Ultra'].map((n,i)=>`<option value="${i}" ${(+s.quality||0)===i&&s.quality!=null||s.quality==null&&i===2?'selected':''}>${n}</option>`).join('')}</select></label>
+    map:mapPage,
+    settings(){const s=G.save.settings,on=(k,d=true)=>(s[k]??d);return `<div class="cols">${G.net.online?lobby.invite():''}<section class="grow set-list"><h3>Settings <small>${G.net.code?'World is live':'Paused'}</small></h3>
+      <h4>Graphics and camera</h4><label>Graphics <select data-set="quality">${['Low','Medium','High','Ultra'].map((n,i)=>`<option value="${i}" ${(+s.quality||0)===i&&s.quality!=null||s.quality==null&&i===2?'selected':''}>${n}</option>`).join('')}</select></label>
       <label>Hold 60 frames a second <input type="checkbox" data-set="pace" ${on('pace')?'checked':''}></label>
       <label>Look speed <input type="range" min="0.3" max="2.5" step="0.1" value="${s.look||1}" data-set="look"></label><label>Invert look <input type="checkbox" data-set="invert" ${on('invert',false)?'checked':''}></label>
-      <label>Sound <input type="checkbox" data-set="audio" ${audioEnabled()?'checked':''}></label><label>Music <input type="checkbox" data-set="music" ${on('music')?'checked':''}></label><label>Damage numbers <input type="checkbox" data-set="numbers" ${on('numbers')?'checked':''}></label><label>Calmer effects and camera <input type="checkbox" data-set="calm" ${on('calm',false)?'checked':''}></label><label>Show frame rate <input type="checkbox" data-set="fps" ${on('fps',false)?'checked':''}></label>
-      ${!G.net.online?'<button data-do="quit">Save and leave to title</button>'+dockLink:''}</section><section class="detail wide">${controls()}</section></div>`},
+      <h4>Audio</h4><label>Sound <input type="checkbox" data-set="audio" ${audioEnabled()?'checked':''}></label><label>Music <input type="checkbox" data-set="music" ${on('music')?'checked':''}></label>${displayOptions(on)}<label>Damage numbers <input type="checkbox" data-set="numbers" ${on('numbers')?'checked':''}></label><label>Calmer effects and camera <input type="checkbox" data-set="calm" ${on('calm',false)?'checked':''}></label><label>Show frame rate <input type="checkbox" data-set="fps" ${on('fps',false)?'checked':''}></label>
+      ${!G.net.online?'<div class="pause-actions"><button class="big" data-do="close">Resume</button><button data-do="quit">Save and leave to title</button></div>'+dockLink:''}</section><section class="detail wide">${controls()}</section></div>`},
     help(){return `<section class="detail wide help">${controls()}</section>`},
     ending(){const s=G.save;return `<section class="end"><h1>The temple is quiet</h1><p>The Umbral Sovereign is gone and the mire belongs to whoever keeps it. ${esc(s.name)} took ${s.trophies.length} trophies, swung at timber ${s.stats.chops||0} times, set ${s.stats.built||0} pieces and fell ${s.stats.deaths||0} times in ${G.world.day} days.</p><p>Every den fills again in time. The market is still open.</p><button class="big" data-do="close">Keep playing</button></section>`}}
-  const controls=()=>`<h3>Controls</h3><div class="keys">${[['W A S D','Move'],['Shift','Sprint'],['Space','Jump. Hold near a trunk or ledge to climb'],['Q','Dodge'],['F','Swing on a vine, or glide while falling'],['C','Dive, slide or sit'],['E','Use, pick, chop, carve, talk'],['Click','Strike. With a bow, hold to draw and let go to shoot'],['Right click','Guard, or aim with a bow'],['1 to 4','Weapon moves'],['Z','Finisher when charged'],['X','Guard. Time it for a perfect guard. With a bow, change arrows'],['G','Swap weapon, bow and magic'],['Tab','Lock on'],['R','Heal'],['V','Eat'],['B','Build and dig'],['T','Throw bait, or command your beast'],['Y','Call your beast or send it home'],['U','Ride'],['I J K O L M P','Pack, craft, skills, beasts, hunts, map, town'],['H','Controls'],['Esc','Settings and save'],...(!G.net.online?[]:[['Enter','Chat'],['N','Ping a spot for friends']])].map(([a,b])=>`<kbd>${a}</kbd><span>${b}</span>`).join('')}</div>`
+  const controls=()=>`<h3>Controls</h3><div class="keys">${[['Shift + M','Field journal, fast travel, runs and minimap'],['W A S D','Move'],['Shift','Sprint'],['Space','Jump. Hold near a trunk or ledge to climb'],['Q','Dodge. A perfect dodge or guard gives your next basic melee hit +35% base damage'],['F','Swing on a vine, or glide while falling'],['C','Dive, slide or sit'],['E','Use or talk. Hold to gather, carve or revive. At water, cast and tap again on a bite'],['Click','Strike. With a bow, hold to draw and let go to shoot'],['Right click','Guard, or aim with a bow'],['1 to 4','Weapon moves'],['Z','Finisher when charged'],['X','Guard. Time it for a perfect guard. With a bow, change arrows'],['G','Swap weapon, bow and magic'],['Tab','Lock on'],['R','Use quick potion'],['V','Eat quick food'],['/','Search the Pack'],['Arrows','Move through items in the Pack'],['B','Build and dig'],['Tab in build mode','Open the builder’s book'],['R / X','Turn piece / toggle furniture grid'],['2 then E','Move furniture, including full chests'],['E at a standard','Start Castle Wars as host'],['T','Throw bait, or command your beast'],['Y','Call your beast or send it home'],['U','Mount or dismount on the ground'],['Space / F / C','Stormwing climbs with Space, coasts with F and dives with C'],['E','Calm a baited beast. Release at the bell, then wait for green.'],['I J K O L M P','Pack, craft, skills, beasts, hunts, map, town'],['H','Controls'],['Esc','Settings and save'],...(!G.net.online?[]:[['Enter','Chat'],['N','Ping a spot for friends']])].map(([a,b])=>`<kbd>${a}</kbd><span>${b}</span>`).join('')}</div>`
   function fightTree(id){const s=G.save,st=styles[id],B=G.combat.book;
       const N=nodesOf(id),own=i=>B.has(id,i),links=linksFor(id),n=sel.node??0,nd=N[n],can=B.open(id,n)&&B.points(id)>0&&!own(n);const xp=id==='magic'?s.skills.magic.xp:s.schools[id].xp,[a,b]=progressAt(xp,styleXP)
       return `<section class="stage fight" style="--c:${st.color}"><div class="crest">${glyph(st.icon)}</div><div class="tree"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${N.map((_,i)=>links[i].map(f=>`<line x1="${places[f][0]}" y1="${places[f][1]}" x2="${places[i][0]}" y2="${places[i][1]}" class="${own(f)&&own(i)?'on':own(f)?'half':''}"/>`).join('')).join('')}</svg>${N.map((q,i)=>`<button data-do="node" data-v="${i}" style="left:${places[i][0]}%;top:${places[i][1]}%" class="node ${own(i)?'own':B.open(id,i)?'open':''} ${i===n?'on':''} ${i>17?'fin':''}" title="${esc(q[0])}">${glyph(q[1])}</button>`).join('')}</div></section>
@@ -126,25 +258,72 @@ export function createUI(G){
         <h4>Moves</h4>${[0,1,2,3,4,5].map(i=>{const m=B.moveFor(id,i);return `<div class="move">${glyph(m.icon)}<div><b>${m.name}</b> <kbd>${keys[i]}</kbd><small>${m.description||m.type||''}</small></div></div>`}).join('')}<button data-do="useschool" ${s.school===id?'disabled':''}>${s.school===id?'In use':'Fight with '+st.name}</button></section>`}
 
   const pages=createPages(G,{esc,glyph,pic,sel:new Proxy({},{get:(_,k)=>sel[k],set:(_,k,v)=>(sel[k]=v,true)}),fightTree});Object.assign(P,pages.pages)
-  const jobText=j=>j.type==='tame'?(j.what==='any'?'Tame any beast':`Tame a ${species[j.what].name}`):j.type==='kill'?`Clear ${j.n} ${species[j.what].name}s`:`Bring in ${j.n} ${items[j.what].name}`
-  function wardrobe(x){const s=G.save,b=`<nav class="pills"><button data-do="slot" data-v="">← Back to pack</button></nav>`;if(x==='weapon'||x==='bow')return b+(s.arms.filter(k=>(weapons[k].school==='bow')===(x==='bow')).map(k=>{const on=s[x]===k&&s.hand===(x==='bow'?'bow':'melee');return row(pic('arm-'+k),`<b>${weapons[k].name}</b><small>Power +${weapons[k].power}. ${weapons[k].desc}</small>`,`<button data-do="wield" data-v="${k}" ${on?'disabled':''}>${on?'Held':'Hold'}</button>`)}).join('')||'<p class="empty">No bow yet. Make one by hand from timber and fibre.</p>')
-    if(x==='arrow')return b+ammo.map(k=>row(pic(k),`<b>${items[k].name}</b><small>${items[k].desc} You carry ${G.count(k)}.</small>`,`<button data-do="nock" data-v="${k}" ${s.arrow===k||!G.count(k)?'disabled':''}>${s.arrow===k?'In use':'Use'}</button>`)).join('')
-    if(x==='vest')return b+s.vests.map(k=>row(pic('vest-'+k),`<b>${vests[k][0]}</b>`,`<button data-do="vest" data-v="${k}" ${s.vest===k?'disabled':''}>${s.vest===k?'Worn':'Wear'}</button>`)).join('')
-    const l=s.owned.filter(i=>gear[i].slot===x);return b+(l.map(i=>row(pic(i),`<b>${gear[i].name}</b><small>Armour ${gear[i].armour}. ${sets[gear[i].set].two} with two pieces.</small>`,`<button data-do="wear" data-v="${i}">${s.gear[x]===i?'Take off':'Wear'}</button>`)).join('')||'<p class="empty">Nothing for this slot yet. Make some at a workbench or the city smith.</p>')}
-  function draw(){const pg=U.page;if(!pg)return;scroll=menu._pg===pg?menu.querySelector('.list,.grid')?.scrollTop||0:0;const t=tabs.some(t=>t[0]===pg);menu.className='p-'+pg;const top=menu.querySelectorAll('.list'),tops=[...top].map(l=>l.scrollTop);menu.innerHTML=`<div class="frame"><header>${t?tabs.map(([k,n,key,g])=>`<button data-do="page" data-v="${k}" aria-label="${n}" title="${n}" class="${k===pg?'on':''}">${glyph(g)}<span>${n}</span></button>`).join(''):'<span></span>'}<span class="coin">${G.save.coins}</span><button class="x" data-do="close" aria-label="Close">✕</button></header><main>${P[pg]()}</main></div>`;const l=menu.querySelector('.list,.grid');if(l)l.scrollTop=scroll;if(menu._pg===pg)menu.querySelectorAll('.list').forEach((e,i)=>e.scrollTop=tops[i]||0);menu._pg=pg;menu.querySelector('.frame').classList.toggle('still',!!menu._open);menu._open=true;if(sel.burst){menu.querySelector(`[data-v="${sel.burst}"].skill`)?.classList.add('burst');sel.burst=null}if(pg==='map')paintMap()}
+  const jobText=j=>j.type==='tame'?(j.what==='any'?'Tame any beast':`Tame a ${species[j.what].name}`):j.type==='kill'?`Clear ${j.n} ${species[j.what].name}s`:`Gather ${j.n} × ${items[j.what].name}`
+  const menuControls='button:enabled,a[href],input:enabled,select:enabled,textarea:enabled,[tabindex="0"]'
+  // Tab cycles inside a menu even if the canvas still owns focus.
+  addEventListener('keydown',e=>{
+    if(e.key!=='Tab'||!U.modal||!G.playing||$('#reconnect').open)return
+    const panel=menu.hidden?talk:menu
+    const controls=[...panel.querySelectorAll(menuControls)].filter(b=>b.getClientRects().length)
+    if(!controls.length)return
+    const i=controls.indexOf(document.activeElement),n=controls.length
+    e.stopPropagation();e.preventDefault()
+    controls[i<0?(e.shiftKey?n-1:0):(i+n+(e.shiftKey?-1:1))%n].focus()
+  },true)
+  function draw(){const pg=U.page;if(!pg)return
+    const active=menu.contains(document.activeElement)?document.activeElement:null
+    const focused=active?.closest('[data-do]')?.dataset
+    const caret=active?.id==='pack-search'?[active.selectionStart,active.selectionEnd]:null
+    const preserve=menu._open&&menu._pg===pg
+    const scrollers='.folio nav,.mapwrap aside,.list,.grid,.detail,.outfit,.pack-layout,.set-list,.frame main,[data-scroll]'
+    const offsets=new Map()
+    if(preserve)menu.querySelectorAll(scrollers).forEach((e,i)=>offsets.set(e.dataset.scroll||i,[e.scrollTop,e.scrollLeft]))
+    menu.className='p-'+pg
+    menu.innerHTML=`<div class="frame">${menuHeader(tabs,pg==='journal'?'map':pg,G,glyph)}<main>${P[pg]()}</main></div>`
+    menu.querySelectorAll(scrollers).forEach((e,i)=>{
+      const at=offsets.get(e.dataset.scroll||i)
+      if(at){e.scrollTop=at[0];e.scrollLeft=at[1]}
+    })
+    menu.querySelector('.frame').classList.toggle('still',!!menu._open)
+    if(!preserve){
+      const nav=menu.querySelector('.folio nav'),current=nav?.querySelector('.on')
+      if(current&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft=current.offsetLeft-(nav.clientWidth-current.offsetWidth)/2
+    }
+    menu._pg=pg;menu._open=true
+    if(sel.burst){menu.querySelector(`[data-v="${sel.burst}"].skill`)?.classList.add('burst');sel.burst=null}
+    if(pg==='map')paintMap()
+    if(pg==='bag')pack.tick(0)
+    if(preserve&&active?.matches('#pack-search,#pack-sort,[data-armour]')){
+      const input=menu.querySelector(active.id?'#'+active.id:'[data-armour]')
+      input?.focus({preventScroll:true})
+      if(caret)input?.setSelectionRange(...caret)
+    }
+    if(focused){
+      const next=[...menu.querySelectorAll('button[data-do]:enabled')].find(b=>
+        b.dataset.do===focused.do&&b.dataset.v===focused.v&&b.dataset.k===focused.k)
+      next?.focus({preventScroll:true})
+    }
+    if(!menu.contains(document.activeElement))menu.focus({preventScroll:true})
+  }
   U.draw=draw
   U.townChanged=()=>{if(U.page==='town'&&!/^mb/.test(document.activeElement?.id||''))draw()}
   // ---- map
   const mapImg=new Image();mapImg.src='data/map.webp';mapImg.onload=()=>U.page==='map'&&paintMap()
   const m2=(x,z,s)=>[(x/size+.5)*s,(z/size+.5)*s]
   function paintMap(){const c=$('#mapc');if(!c)return;if(sel.chart)return drawAtlas(G,c);const g=c.getContext('2d'),s=1024;g.drawImage(mapImg,0,0,s,s);const dot=(x,z,r,f,st='#1a1a10')=>{const [a,b]=m2(x,z,s);g.beginPath();g.arc(a,b,r,0,7);g.fillStyle=f;g.fill();g.lineWidth=3;g.strokeStyle=st;g.stroke();return [a,b]},txt=(t,a,b,px=22)=>{g.font=`600 ${px}px cinzel`;g.textAlign='center';g.lineWidth=6;g.strokeStyle='#0c120cdd';g.strokeText(t,a,b);g.fillStyle='#f3e7c4';g.fillText(t,a,b)}
+    for(const o of targets()){
+      g.save();g.beginPath();g.moveTo(...m2(G.p.x,G.p.z,s));g.lineTo(...m2(o.x,o.z,s))
+      g.setLineDash([11,9]);g.lineWidth=4;g.strokeStyle=o.cls==='pin'?'#8fe3ff':'#ffd766';g.stroke();g.restore()
+    }
     for(const v of settlements){const [a,b]=dot(v.x,v.z,v.id==='city'?11:8,v.id==='city'?'#ffcf6a':'#e9dcb8');txt(v.name,a,b-18,v.id==='city'?30:21)}
     for(const d of dens){const k=G.save.seen.includes(d.id)||G.save.hunt===d.id||G.save.trophies.includes(d.id),[a,b]=dot(d.x,d.z,8,G.save.trophies.includes(d.id)?'#77806a':'#d8543e');if(k)txt(d.name,a,b+30,18)}{const [a,b]=dot(temple.x,temple.z,9,'#b98cff');txt('Sealed Temple',a,b+32,18)}
-    const h=G.save.spawn;if(h)dot(h.x,h.z,7,'#7de0b0');for(const b of G.build.list.values())if(b.k==='banner'||b.k==='bed')dot(b.x,b.z,5,'#7de0b0')
+    const h=G.save.spawn;if(h)dot(h.x,h.z,7,'#7de0b0');for(const b of G.build.list.values())if(b.k==='banner'||b.k==='bed'||b.k==='standard')dot(b.x,b.z,5,'#7de0b0')
     const hs=G.huntSpot();if(hs){const [a,b]=m2(hs.x,hs.z,s);g.beginPath();g.arc(a,b,22,0,7);g.strokeStyle='#ffd766';g.lineWidth=5;g.stroke()}
     if(G.marker){const [a,b]=m2(G.marker.x,G.marker.z,s);g.fillStyle='#8fe3ff';g.beginPath();g.moveTo(a,b);g.lineTo(a-9,b-24);g.lineTo(a+9,b-24);g.fill()}
-    for(const q of G.net.peers.values()){if(!q.d)continue;const [a,b]=dot(q.pos.x,q.pos.z,8,'#8fe3ff');txt(q.name,a,b-14,18)}
-    const [a,b]=m2(G.p.x,G.p.z,s);g.save();g.translate(a,b);g.rotate(PI-G.hero.root.rotation.y);g.beginPath();g.moveTo(0,-17);g.lineTo(11,13);g.lineTo(0,6);g.lineTo(-11,13);g.closePath();g.fillStyle='#fff';g.strokeStyle='#111';g.lineWidth=4;g.stroke();g.fill();g.restore()}
+    const extra=G.trails.target()
+    if(extra){const [a,b]=dot(extra.x,extra.z,10,'#fed26c');txt(extra.name,a,b-18,20)}
+    for(const q of G.net.peers.values()){if(!q.d)continue;const [a,b]=dot(q.pos.x,q.pos.z,8,q.dead?'#ff7760':'#8fe3ff');txt(q.name,a,b-14,18)}
+    const [a,b]=m2(G.p.x,G.p.z,s);g.save();g.translate(a,b);g.rotate(G.player.yaw);g.beginPath();g.moveTo(0,-17);g.lineTo(11,13);g.lineTo(0,6);g.lineTo(-11,13);g.closePath();g.fillStyle='#fff';g.strokeStyle='#111';g.lineWidth=4;g.stroke();g.fill();g.restore()}
   // ---- talking
   const say={sage:['The mire remembers every hunter. Eight great beasts hold eight seals. Break them and the temple opens.','Any stick will do at first. Points in Skills change every blow.','A beast that eats from your hand will die for you. Try not to need it to.'],hunts:['I pay for trophies and I pay fast. Track a beast, bring supper, and hit it when it falls.','Watch the ground. If it glows, stand somewhere else.'],smith:['Bring me hide and ore and I will make you hard to kill.','Set pieces work together. Two is good. Four is better.'],trade:['Everything has a price here. Mine are the fair ones.'],arena:['Outside my walls you may settle things however you like. Inside, hands off.'],talk:['See that rooftop? I have slept on it. Sprint, jump, hold on.','Every beast has a favourite bait. The stag likes fruit. So do I.','There is a vine near the south gate that swings right over the canal.'],elder:['We are few and the reeds are tall. Any help is welcome. The board has the details.'],ferry:['The canals run slow. My punt runs slower. But it runs.'],vendor:['Fresh this morning!','Take your time.'],guard:['Keep to the road after dark.'],chat:['Busy today, is it not?','They say the King moved his bank again.','I would not go west without a torch.'],walk:['Mind the carts.','Lovely light this evening.'],buyer:['I only came for herbs. Look at me now.'],sit:['Best seat in the city.']}
   U.talk=n=>{G.talking=n.pos?n:{...n,pos:{x:n.x,y:n.y,z:n.z}};if(G.folk)G.folk.talking=n;U.modal=true;hud.classList.add('dim');I().free();I().clear();const l=n.lines||say[n.role]||say.chat,line=l[(n.said=(n.said??-1)+1)%l.length],o=[];if(n.role==='vendor'||n.role==='trade')o.push(['shop','See the goods']);if(n.role==='smith')o.push(['smith','Make gear'],['shop','Buy ore and bone']);if(n.role==='hunts')o.push(['hunts','Great hunts'],['arena','Any news from the dens?']);if(n.role==='sage')o.push(['skillpage','Teach me']);if(n.role==='elder')o.push(['boardof','What needs doing?']);if(n.role==='ferry')o.push(['ferry','Take me somewhere']);if(n.destination)o.push(['guide','Mark '+n.destination.name+' on my map']);if(n.wear)o.push(['face','Who are you?']);o.push(['close','Goodbye'])
@@ -152,40 +331,93 @@ export function createUI(G){
   const shopOf=n=>({name:n.name,kind:n.role==='smith'?'tools':n.role==='trade'?'books':Object.keys(shops).find(k=>shops[k]===wares(n.kind))})
   // ---- every button
   const D={
-    close:U.close,respawn(){G.respawn();G.input.grab()},page(v){arg=null;sel={};U.page=v;draw()},kind(v){sel.kind=v},item(v){sel.item=v},slot(v){sel.slot=v||null},eat(v){G.eat(v)},quick(v){G.save.quick=v;G.persist()},ctab(v){sel.craft=v;menu.querySelector('.list').scrollTop=0},craft(v){G.craft(recipes.find(r=>r.id===v))},forge(v,e){if(G.forge(e.dataset.k,v)&&weapons[v]?.school==='bow')menu.querySelector('.list').scrollTop=0},wear(v){G.wear(gear[v].slot,v)},wield(v){G.wield(v)},vest(v){G.vest(v)},nock(v){G.save.arrow=v;G.persist();sound('take')},node(v){sel.node=+v},train(){const id=sel.school||G.save.school;if(G.combat.train(id,sel.node??0)){sound('relic');bar()}},useschool(){G.combat.equip(sel.school||G.save.school)},school(){G.combat.next()},finisher(v){if(G.combat.book.equip(sel.school||G.save.school,v==='base'?null:+v)){sound('take');bar()}},...pages.acts,hunt(v){G.hunt(v)},job(v){const [t,d]=v.split('-');G.takeJob(jobsFor(arg||'city',G.world.day).find(j=>j.id===v))},turnin(v){G.turnIn(v)},buying(){sel.sell=false},selling(){sel.sell=true},buy(v){G.trade(v,false)},sell(v){G.trade(v,true)},sellall(v){G.trade(v,true,G.count(v))},smith(){U.open('craft','bench')},
-    take(v){const n=G.world.store[arg]?.[v];if(n){G.world.op({k:'store',id:arg,i:v,n:-n});G.give(v,n)}},put(v){const n=G.count(v);if(n){G.pay({[v]:n});G.world.op({k:'store',id:arg,i:v,n})}},atlas(){sel.chart=!sel.chart},pinWard(i){const w=wards[i];G.marker={x:w.x,z:w.z,id:w.id}},unmark(){G.marker=null},quit(){G.leave()},
+    bcat(v){arg=v},bpick(v){G.build.choose(+v);U.close()},
+    keeperRecipe(id){showRecipe('basics',id)},
+    pin(v){G.save.recipePin=G.save.recipePin===v?null:v;G.persist();slow=0},
+    locateRecipe(){
+      const o=plan(G.save.recipePin)
+      if(!o)return
+      sel.ready=false
+      sel.craft=o.kind==='weapon'?(o.def.school==='bow'?'bows':'arms'):
+        o.kind==='gear'?'armour':ammo.includes(o.id)?'bows':o.def.at==='fire'?'food':'basics'
+      queueMicrotask(()=>menu.querySelector('.make-actions [aria-pressed=true]')?.closest('.row')?.scrollIntoView({block:'center'}))
+    },
+    readyOnly(){sel.ready=!sel.ready;menu.querySelector('.list').scrollTop=0},
+    batch(v){G.makeBatch(recipes.find(r=>r.id===v))},
+    trail(v,b){G.trails.act(b.dataset.k,v,markAt)},
+    close:U.close,respawn(){G.respawn();G.input.grab()},page(v){arg=null;sel={};U.page=v;draw()},...pack.acts,eat(v){G.eat(v)},ctab(v){sel.craft=v;menu.querySelector('.list').scrollTop=0},craft(v){G.craft(recipes.find(r=>r.id===v))},forge(v,e){if(G.forge(e.dataset.k,v)&&weapons[v]?.school==='bow')menu.querySelector('.list').scrollTop=0},wear(v){G.wear(gear[v].slot,v);pack.finishTrial()},wield(v){G.wield(v)},vest(v){G.vest(v)},nock(v){G.save.arrow=v;G.persist();readouts.quickbar();sound('take')},node(v){sel.node=+v},train(){const id=sel.school||G.save.school;if(G.combat.train(id,sel.node??0)){sound('relic');bar()}},useschool(){G.combat.equip(sel.school||G.save.school)},school(){G.combat.next()},finisher(v){if(G.combat.book.equip(sel.school||G.save.school,v==='base'?null:+v)){sound('take');bar()}},...pages.acts,hunt(v){G.hunt(v)},job(v){const [t,d]=v.split('-');G.takeJob(jobsFor(arg||'city',G.world.day).find(j=>j.id===v))},turnin(v){G.turnIn(v,arg||'city')},buying(){sel.sell=false},selling(){sel.sell=true},buy(v){G.trade(v,false)},sell(v){G.trade(v,true)},sellall(v){G.trade(v,true,G.count(v))},smith(){U.open('craft','bench')},
+    take(v){const n=G.world.store[arg]?.[v];if(n){G.world.op({k:'store',id:arg,i:v,n:-n});G.give(v,n)}},put(v){const n=G.count(v);if(n){G.pay({[v]:n});G.world.op({k:'store',id:arg,i:v,n})}},atlas(){sel.chart=!sel.chart},pinWard(i){markAt(wards[i])},unmark(){markAt(null)},mark(v){markAt(destinations()[+v])},
+    abandon(v){if(sel.dropJob===v){G.abandon(v);sel.dropJob=null}else sel.dropJob=v},
+    routeJob(v){
+      const job=G.save.jobs.find(j=>j.id===v)
+      const station=stations.find(s=>s.kind==='board'&&s.town===job?.town)
+      const place=settlements.find(t=>t.id===job?.town)
+      if(place){markAt({...station||place,name:place.name+' board'});D.page('map')}
+    },quit(){G.leave()},
     't-shop'(){const n=shopOf(G.talking);talk.hidden=true;sel={};U.open('shop',n)},'t-smith'(){talk.hidden=true;sel={};U.open('craft','bench')},'t-hunts'(){talk.hidden=true;U.open('hunts')},'t-arena'(){const b=boards.find(b=>!G.save.trophies.includes(b.id));talk.querySelector('p').textContent=b?b.text+' Look near '+(dens.find(d=>d.id===b.spot)?.name||'the temple')+'.':'Nothing left that scares me but you.'},'t-skillpage'(){talk.hidden=true;U.open('skills')},'t-boardof'(){const t=G.talking.town;talk.hidden=true;U.open('board',t)},'t-close':U.close,'t-face'(){const id=G.talking.wear.id;talk.hidden=true;sel={mb:id};U.open('town')},
     't-guide'(){const {x,z,name}=G.talking.destination;G.marker={x,z,name};G.persist();U.close();H.toast(name+' marked on the map')},
     't-ferry'(){talk.querySelector('nav').innerHTML=settlements.filter(v=>v.id!=='city').map(v=>`<button data-do="sail" data-v="${v.id}">${v.name} · 15 coins</button>`).join('')+'<button data-do="t-close">Not today</button>'},sail(v){if(G.save.coins<15)return H.toast('Not enough coins');const s=settlements.find(q=>q.id===v);U.close();H.fade(()=>{G.coins(-15);G.player.reset(s.x+3,s.z+s.r*.55,0);G.world.clock=min(.99,G.world.clock+.03)})}}
   root.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b.disabled&&D[b.dataset.do]){const k=b.dataset.do;D[k](b.dataset.v,b);if(U.page&&!['page','close'].includes(k))draw()}
     if(e.target.id==='mapc'){const r=e.target.getBoundingClientRect(),width=sel.chart?span:size
       const edge=min(r.width,r.height),x=(e.clientX-r.left-r.width/2)/edge,z=(e.clientY-r.top-r.height/2)/edge
-      if(Math.abs(x)>.5||Math.abs(z)>.5)return
-      G.marker={x:x*width,z:z*width}
+      if(abs(x)>.5||abs(z)>.5)return
+      markAt({x:x*width,z:z*width})
       if(sel.chart){
         const w=wards.find(w=>hypot(w.x-G.marker.x,w.z-G.marker.z)<7)
-        if(w)G.marker={x:w.x,z:w.z,id:w.id}
+        if(w)markAt(w)
       }
       draw()}})
   root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='mbnum'){e.preventDefault();D.mbgo();draw();menu.querySelector('#mbnum')?.select()}})
   root.addEventListener('change',e=>{if(e.target.id==='mbname'){sel.mbname=e.target.value;return}if(e.target.id==='mbnum')return;if('armour' in e.target.dataset){G.showArmour(e.target.checked);return}if('mbonly' in e.target.dataset){G.world.op({k:'folkonly',on:e.target.checked});return}if(e.target.dataset.pet){const q=G.pets.find(e.target.dataset.pet);if(q){G.pets.rename(q,e.target.value);draw()}return}
-    const k=e.target.dataset.set;if(!k)return;const v=e.target.type==='checkbox'?e.target.checked:+e.target.value;if(k==='audio'){if(audioEnabled()!==v)toggleAudio();return}if(k==='pvp'){if(G.net.auth)G.world.op({k:'pvp',on:v});return}G.save.settings[k]=v;G.settings();G.persist()})
+    const k=e.target.dataset.set;if(!k)return;const v=e.target.type==='checkbox'?e.target.checked:+e.target.value;if(k==='audio'){if(audioEnabled()!==v)toggleAudio();return}if(k==='pvp'){if(G.net.auth)G.world.op({k:'pvp',on:v});return}G.save.settings[k]=v;readouts.apply();if(!['meterValues','guidance','contrast','compact'].includes(k))G.settings();G.persist()})
   let drag=null;root.addEventListener('pointerdown',e=>{if(e.target.dataset?.live){drag=e.clientX;e.target.setPointerCapture(e.pointerId)}});root.addEventListener('pointermove',e=>{if(drag!=null){pages.art.turn((e.clientX-drag)*.011);drag=e.clientX}});root.addEventListener('pointerup',()=>drag=null)
-  U.ready=()=>{who();bar();party();$('#title').hidden=true;hud.hidden=false;U.modal=false}
+  U.ready=()=>{readouts.apply();who();bar();party();$('#title').hidden=true;hud.hidden=false;U.modal=false}
   // ---- chat box
   const box=$('#chat input');box.onkeydown=e=>{e.stopPropagation();if((e.key==='Enter'||e.key==='Escape')&&!e.isComposing){I().clear();if(e.key==='Enter'&&box.value.trim())G.net.online?G.net.send('chat',{text:box.value.trim()}):H.chat(G.save.name,box.value.trim());box.value='';box.hidden=true;box.blur();G.input.grab()}}
   box.onblur=()=>{box.hidden=true}
   // Browsers can consume Escape themselves when leaving pointer lock.
   I().onfree=()=>{
-    if(!G.playing||U.modal||!box.hidden||G.player.dead||!G.net.online)return
+    if(!G.playing||U.modal||!box.hidden||G.player.dead||G.net.reconnecting)return
     setTimeout(()=>{
-      if(G.playing&&!U.modal&&box.hidden&&!I().locked&&G.net.online&&!G.player.dead&&!G.build.active)U.open('settings')
+      if(G.playing&&!U.modal&&box.hidden&&!I().locked&&!G.net.reconnecting&&!G.player.dead&&!G.build.active)U.open('settings')
     },80)
   }
-  addEventListener('keydown',e=>{if($('#reconnect').open||e.target.id==='title'||$('#title').contains(e.target))return;if(e.code==='Escape'&&U.modal&&G.playing&&!e.repeat){e.stopPropagation();e.preventDefault();U.close()}else if(U.modal&&U.page&&G.playing&&!document.activeElement?.matches('input:not([type=checkbox]):not([type=range]),select,textarea')){const t=e.code==='KeyH'?['help']:tabs.find(t=>'Key'+t[2]===e.code);if(t){e.stopPropagation();if(U.page===t[0])U.close();else D.page(t[0])}}},true)
+  addEventListener('keydown',e=>{if($('#reconnect').open||e.target.id==='title'||$('#title').contains(e.target))return;if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;if(e.shiftKey&&e.code==='KeyM'&&G.playing&&!G.talking&&!e.target.matches('input,select,textarea')){
+      e.preventDefault();e.stopImmediatePropagation()
+      if(U.page==='journal')U.close();else U.open('journal')
+      return
+    }
+    if(e.code==='Escape'&&U.modal&&G.playing&&!e.repeat){e.stopPropagation();e.preventDefault();U.close()}else if(U.modal&&U.page&&G.playing&&!document.activeElement?.matches('input:not([type=checkbox]):not([type=range]),select,textarea')){const t=e.code==='KeyH'?['help']:tabs.find(t=>'Key'+t[2]===e.code);if(t){e.stopPropagation();if(U.page===t[0])U.close();else D.page(t[0])}}},true)
   // ---- each frame
   const set=(e,k,v)=>{if(e[k]!==v){e[k]=v}},style=(e,k,v)=>{if(e['_'+k]!==v){e['_'+k]=v;e.style[k]=v}}
   let ghostHp=100,bossGhost=1,slow=0,lastClock='',frames=0,ft=0
+  const nav=el('<div id="bearings"></div>'),alert=el('<div id="dangerCue"><b></b><i></i></div>'),hint=el('<div id="counter"></div>')
+  const floatCue=el('<div id="floatCue"></div>')
+  hud.append(nav,alert,hint,floatCue)
+  function directions(){
+    const list=targets()
+    if(nav.children.length!==list.length)nav.innerHTML=list.map(()=>'<div><i></i><span></span></div>').join('')
+    list.forEach((o,i)=>{
+      const row=nav.children[i],d=distance(o)
+      set(row,'className',o.cls)
+      set(row.lastChild,'textContent',o.name+' · '+(d<5?'Here':d+' m'))
+      style(row.firstChild,'transform','rotate('+bearing(o).toFixed(2)+'rad)')
+    })
+  }
+  function warnings(){
+    const threat=!G.player.dead&&G.beastsys.incoming()
+    alert.hidden=!threat
+    hud.classList.toggle('threatened',!!threat)
+    pr.hidden=!!threat&&!G.player.work&&!G.build.active&&!G.survival.prompt?.assist
+    if(threat){
+      set(alert.firstChild,'textContent',threat.name[0].toUpperCase()+threat.name.slice(1)+' · '+threat.left.toFixed(1)+' s')
+      style(alert.lastChild,'transform','scaleX('+min(1,threat.left)+')')
+      alert.classList.toggle('imminent',threat.left<=.32)
+    }
+    const left=G.combat.counterLeft()
+    hint.hidden=left<=0||G.combat.ranged||G.player.dead||G.build.active||!!G.player.mount
+    if(!hint.hidden)set(hint,'textContent','Counter · Click · '+left.toFixed(1)+' s')
+  }
   const q=s=>$(s),hpI=q('#vitals .hp i'),hpG=q('#vitals .hp em'),hpT=q('#vitals .hp span'),mpI=q('#vitals .mp i'),stI=q('#vitals .st i'),fdI=q('#vitals .food i'),pr=q('#prompt'),lockE=q('#lock'),bossE=q('#boss'),tape=q('#compass .tape')
   const w2s=v=>{V.copy(v).project(G.camera);return V.z<1&&abs(V.x)<1.1&&abs(V.y)<1.1?[(V.x*.5+.5)*innerWidth,(.5-V.y*.5)*innerHeight]:null}
   const projectTag=(x,y,z)=>w2s(V.set(x,y,z))
@@ -193,31 +425,52 @@ export function createUI(G){
     if(G.net.online)lobby.placeTags(projectTag)
     for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.t+=dt;if(f.t>1){f.e.remove();floats.splice(i,1);continue}const s=w2s(f.at);if(!s){f.e.style.opacity=0;continue}f.e.style.opacity=min(1,(1-f.t)*3);f.e.style.transform=`translate(${s[0]+f.dx*f.t}px,${s[1]-60*Math.sqrt(f.t)}px) scale(${1.35-.35*min(1,f.t*7)})`}
     if(!G.playing)return
-    if(U.page){const c=menu.querySelector('canvas[data-live]');if(c)pages.art.tick(dt,c)}
-    if(!U.modal&&!G.player.dead&&box.hidden){for(const [k,,,] of tabs)if(I.hit(k==='settings'?'menu':k==='bag'?'bag':k)){if(k==='settings'&&G.build.active){G.build.toggle(false);break}sel={};U.open(k);break}
+    if(U.modal&&I.pad&&I.hit('menu')){U.close();return}
+    if(U.page){if(U.page==='bag')pack.tick(dt);const c=menu.querySelector('canvas[data-live]');if(c)pages.art.tick(dt,c)}
+    if(!U.modal&&!G.player.dead&&box.hidden){for(const [k,,,] of tabs)if(I.hit(k==='settings'?'menu':k==='bag'?'bag':k)){if(k==='settings'&&G.build.active){G.build.toggle(false);break}const kind=k==='beasts'&&G.pets.focusGuide();sel=kind?{btab:'guide',kind_:kind}:{};U.open(k);break}
       if(I.hit('help'))U.open('help');if(G.net.online&&I.hit('chat')){box.hidden=false;I.free();I.clear();setTimeout(()=>box.focus())}if(G.net.online&&I.hit('ping')){const x=G.p.x+G.aim.x*18,z=G.p.z+G.aim.z*18;H.ping(x,z,'');G.net.send('ping',{x,z})}}
     // vitals
+    readouts.values()
+    keeper.flying()
     const k=S.health/S.maxHealth*100;ghostHp=k>ghostHp?k:max(k,ghostHp-dt*28);style(hpI,'width',k.toFixed(1)+'%');style(hpG,'width',ghostHp.toFixed(1)+'%');set(hpT,'textContent',Math.ceil(S.health)+' / '+S.maxHealth);style(mpI,'width',(S.mana/S.maxMana*100).toFixed(1)+'%');style(stI,'width',(S.stamina/S.maxStamina*100).toFixed(1)+'%');style(fdI,'width',S.hunger.toFixed(0)+'%');$('#vitals').classList.toggle('low',k<28);$('#vitals .food').classList.toggle('low',S.hunger<20)
-    slow-=dt;if(slow<=0){slow=.25;quickbar();if(U.page==='map'&&G.net.online)paintMap();for(const e of $('#party').children){const p=G.net.peers.get(+e.dataset.p);if(p){e.querySelector('i').style.width=(p.hp||0)+'%';e.classList.toggle('down',p.dead)}}
+    slow-=dt;if(slow<=0){slow=.25;readouts.quickbar();if(U.page==='map'&&G.net.online)paintMap();for(const e of $('#party').children){const p=G.net.peers.get(+e.dataset.p);if(p){e.querySelector('i').style.width=(p.hp||0)+'%';e.classList.toggle('down',p.dead)}}
       $('#buffs').innerHTML=Object.entries(G.buffs).filter(([,t])=>t>G.t).map(([b,t])=>`<span>${{power:'Power',guard:'Tough',mind:'Focus',stam:'Breath',cry:'War cry'}[b]} ${t-G.t<60?Math.ceil(t-G.t)+'s':Math.ceil((t-G.t)/60)+'m'}</span>`).join('')+Object.entries({poison:'Poisoned',burn:'Burning',web:'Webbed',chill:'Chilled'}).filter(([a])=>G.ail[a]>G.t).map(([,n])=>`<span class="bad">${n}</span>`).join('')
       const c=G.world.clock*24,h=floor(c),t=`Day ${G.world.day} · ${h%12||12}:${String(floor((c%1)*6)*10).padStart(2,'0')} ${h<12?'am':'pm'}`;if(t!==lastClock){lastClock=t;$('#when').textContent=t}
-      const hs=G.huntSpot(),j=G.save.jobs;$('#track').innerHTML=(hs?`<div><b>${species[hs.b.id].name}</b><small>${round(hypot(hs.x-G.p.x,hs.z-G.p.z))} m</small></div>`:'')+j.map(j=>`<div class="${j.done?'done':''}"><span>${jobText(j)}</span><small>${j.done?'Return to '+settlements.find(s=>s.id===j.town).name:(j.have||0)+' / '+j.n}</small></div>`).join('')+(tipNow()?`<div class="tipbox">${tipNow()}</div>`:'')
+      const j=G.save.jobs,tip=tipNow(),tracking=G.trails.tracker()+keeper.trail()+pinnedGoal()+j.map(j=>`<div class="${j.done?'done':''}"><span>${jobText(j)}</span><small>${j.done?'Return to '+settlements.find(s=>s.id===j.town).name:(j.have||0)+' / '+j.n}</small></div>`).join('')+(!G.danger&&tip?`<div class="tipbox">${tip}</div>`:'')
+      if($('#track')._h!==tracking){$('#track')._h=tracking;$('#track').innerHTML=tracking}
       if(shown!==(G.player.mount?'mount':G.save.school+G.save.weapon))bar();mates();const hn=!U.modal&&!G.player.dead&&!G.build.active?G.pets.hint():'';const he=$('#hint');if(he._h!==hn){he._h=hn;he.innerHTML=hn}}
     for(const [i,c] of [...$('#mates').querySelectorAll('.mateh')].entries()){const p=G.pets.out[i];if(p)style(c.querySelector('.hpb i'),'width',(max(0,p.hp/p.max)*100).toFixed(0)+'%')}
     // skills
-    if(G.player.mount){const e=G.player.mount,l=G.pets.rideMoves(e);[...$('#skills').querySelectorAll('.rm')].forEach((x,i)=>{const a=l[i];if(a)style(x.children[2],'height',(min(1,max(0,(e.cds[a.id]||0)-G.t)/(a.cd||.9))*100).toFixed(0)+'%')})}else if(!G.build.active&&shown===G.save.school+G.save.weapon){const id=G.save.school,r=G.combat.ready[id],ch=G.combat.charge[id];[...$('#skills').querySelectorAll('.sk')].forEach((e,i)=>{const m=i<5?styles[id].moves[i]:null,left=m?max(0,(r[i]||0)-G.t):0;style(e.lastElementChild.previousElementSibling,'height',(i===5?100-ch:min(1,left/(m.cd||m.delay||1))*100).toFixed(0)+'%');if(i===5)e.classList.toggle('ready',ch>=100)})}
+    readouts.updateMoves()
+    if(G.player.mount){const e=G.player.mount,l=G.pets.rideMoves(e);[...$('#skills').querySelectorAll('.rm')].forEach((x,i)=>{const a=l[i];if(a)style(x.children[2],'height',(min(1,max(0,(e.cds[a.id]||0)-G.t)/(a.cd||.9))*100).toFixed(0)+'%')})}else if(!G.build.active&&shown===G.save.school+G.save.weapon){const id=G.save.school,r=G.combat.ready[id],ch=G.combat.charge[id];[...$('#skills').querySelectorAll('.sk')].forEach((e,i)=>{const m=i<5?styles[id].moves[i]:null,left=m?max(0,(r[i]||0)-G.t):0;style(e.lastElementChild.previousElementSibling,'height',(i===5?100-ch:min(1,left/(m.cd||m.delay||1))*100).toFixed(0)+'%');if(i===5)e.classList.toggle('ready',ch>=100)
+      const timer=i===5&&ch<100?floor(ch)+'%':left>.1?String(Math.ceil(left)):''
+      if(e.dataset.timer!==timer)e.dataset.timer=timer})}
     // prompt, crosshair, lock
-    const p=G.survival.prompt,b=G.build.active;const pt=b?G.build.hint:p&&!U.modal?p.label:'';if(pr._t!==pt){pr._t=pt;pr.innerHTML=pt?(b?esc(pt):`<kbd>${I.pad?'X':'E'}</kbd>${esc(pt)}<i></i>`):''}const wk=G.player.work;if(pr.lastElementChild?.tagName==='I')pr.lastElementChild.style.width=wk?min(1,wk.phase)*100+'%':'0'
+    const p=G.survival.prompt,b=G.build.active;const pt=b?G.build.hint:p&&!U.modal&&!G.tame.m?p.label:'';if(pr._t!==pt){pr._t=pt;pr.innerHTML=pt?(b?esc(pt):`<kbd>${I.pad?'X':'E'}</kbd>${esc(pt)}<i></i>`):''}const wk=G.player.work;pr.classList.toggle('bite',!!p?.bite)
+    const bob=p?.float&&!U.modal&&w2s(p.float)
+    floatCue.hidden=!bob
+    if(bob){
+      floatCue.classList.toggle('bite',p.bite)
+      style(floatCue,'transform',`translate(${bob[0]}px,${bob[1]}px)`)
+    }
+    if(pr.lastElementChild?.tagName==='I')pr.lastElementChild.style.width=100*(p?.meter??(wk?min(1,wk.phase*2):0))+'%'
     $('#cross').classList.toggle('on',(b||G.combat.ranged)&&!U.modal);{const c=$('#cross'),w=G.combat.drawing?G.combat.draw:0,v=(w*100).toFixed(0);if(c._w!==v){c._w=v;c.style.setProperty('--draw',v/100);c.classList.toggle('full',w>=1)}}
     const L=G.combat.lock,ls=L&&w2s(new T.Vector3(L.pos.x,L.pos.y+L.h*.55,L.pos.z));lockE.hidden=!ls;if(ls)lockE.style.transform=`translate(${ls[0]}px,${ls[1]}px)`
     // boss bar
     let bs=null;for(const m of G.beasts)if(m.boss&&!m.dead&&m.state!=='idle'&&hypot(m.pos.x-G.p.x,m.pos.z-G.p.z)<75)bs=m;if(!bs&&L&&!L.pvp&&L.s)bs=L;bossE.classList.toggle('on',!!bs);if(bs){const f=max(0,bs.hp/bs.max);bossGhost=f>bossGhost||bossE._m!==bs?f:max(f,bossGhost-dt*.25);bossE._m=bs;set(bossE.children[0],'textContent',bs.s.name);set(bossE.children[1],'textContent',bs.boss?bs.s.title:bs.lvl>1?'Hardened':'');const [a,c]=bossE.children[2].children;a.style.width=f*100+'%';c.style.width=bossGhost*100+'%';bossE.classList.toggle('rage',!!bs.enraged);const ph=bs.partHp?Object.keys(bs.partHp).map(k=>`<span class="${bs.broken.includes(k)?'x':''}">${k}</span>`).join(''):'';if(bossE.children[3]._h!==ph){bossE.children[3]._h=ph;bossE.children[3].innerHTML=ph}}
+    directions();warnings()
     // compass
-    const yaw=G.player.yaw,mk=(x,z,c,t)=>{let a=Math.atan2(x-G.p.x,-(z-G.p.z))+yaw;a=Math.atan2(sin(a),cos(a));return abs(a)<1.15?`<span class="${c}" style="left:${50+a/1.15*50}%">${t}</span>`:''},far=(a,b,c,t)=>mk(a,b,c,t)
-    let h='';for(const [i,t] of ['N','NE','E','SE','S','SW','W','NW'].entries()){const a=i*PI/4;h+=mk(G.p.x+sin(a)*1e4,G.p.z-cos(a)*1e4,t.length>1?'min':'dir',t)}for(const s of settlements)if(hypot(s.x-G.p.x,s.z-G.p.z)<520||s.id==='city')h+=mk(s.x,s.z,'pl',glyph('home'));const hs=G.huntSpot();if(hs)h+=mk(hs.x,hs.z,'hn',glyph('hunt'));if(G.marker)h+=mk(G.marker.x,G.marker.z,'mk','▼');if(G.growth.rank('sense'))for(const c of chests)if(!G.world.chests[c.id]&&hypot(c.x-G.p.x,c.z-G.p.z)<90)h+=mk(c.x,c.z,'pl',glyph('star'));for(const q of G.net.peers.values())h+=mk(q.pos.x,q.pos.z,'pr',esc(q.name));for(let i=pings.length-1;i>=0;i--){if(pings[i].t<G.t)pings.splice(i,1);else h+=mk(pings[i].x,pings[i].z,'mk','◆')}if(tape._h!==h){tape._h=h;tape.innerHTML=h}
+    const yaw=G.player.yaw,mk=(x,z,c,t)=>{let a=Math.atan2(x-G.p.x,-(z-G.p.z))-yaw;a=Math.atan2(sin(a),cos(a));return abs(a)<1.15?`<span class="${c}" style="left:${50+a/1.15*50}%">${t}</span>`:''},far=(a,b,c,t)=>mk(a,b,c,t)
+    let h=''
+    const tracked=G.pets.trail()?.near
+    if(tracked)h+=mk(tracked.pos.x,tracked.pos.z,'trail',glyph('paw'))
+    for(const [i,t] of ['N','NE','E','SE','S','SW','W','NW'].entries()){const a=i*PI/4;h+=mk(G.p.x+sin(a)*1e4,G.p.z-cos(a)*1e4,t.length>1?'min':'dir',t)}for(const s of settlements)if(hypot(s.x-G.p.x,s.z-G.p.z)<520||s.id==='city')h+=mk(s.x,s.z,'pl',glyph('home'));const hs=G.huntSpot();if(hs)h+=mk(hs.x,hs.z,'hn',glyph('hunt'));if(G.marker)h+=mk(G.marker.x,G.marker.z,'mk','▼');if(G.growth.rank('sense'))for(const c of chests)if(!G.world.chests[c.id]&&hypot(c.x-G.p.x,c.z-G.p.z)<90)h+=mk(c.x,c.z,'pl',glyph('star'));for(const q of G.net.peers.values())h+=mk(q.pos.x,q.pos.z,'pr',esc(q.name));for(let i=pings.length-1;i>=0;i--){if(pings[i].t<G.t)pings.splice(i,1);else h+=mk(pings[i].x,pings[i].z,'mk','◆')}if(tape._h!==h){tape._h=h;tape.innerHTML=h}
     if(G.save.settings.fps){ft+=dt;frames++;if(ft>.5){$('#fps').textContent=round(frames/ft)+' fps · '+round(G.gfx.size[2]*100)+'%';ft=frames=0}}$('#fps').hidden=!G.save.settings.fps}
   // ---- first steps, one at a time
   const steps=[['arm',()=>G.save.arms.length>1,'Press J to craft your first weapon. You have enough for a sword, spear, club or bow.'],['reeds',()=>G.count('fibre')>=3||G.save.tool,'Walk up to reeds or grass and hold E to gather fibre.'],['wood',()=>(G.save.stats.chops||0)>2,'Stand beside a tree and hold E to chop it.'],['tool',()=>G.save.tool>0,'Break a rock for stone, then press J and choose Tools to make Flint Tools.'],['fight',()=>(G.save.stats.kills||0)>0,()=>G.save.hand==='bow'?'Hold click to draw, let go to shoot. G swaps weapons. Something in the reeds is hungry.':'Click to strike, Q to dodge, right click to guard. Something in the reeds is hungry.'],['build',()=>(G.save.stats.built||0)>0,'Press B to build. Start with a campfire or a foundation.'],['cook',()=>(G.save.stats.crafted||0)>1,'Cook at a campfire with E, or make salves with J.'],['city',()=>G.save.seen.includes('city'),'Follow the road north to Lanternrest, the market city.'],['tame',()=>G.save.pets.length>0,'Make bait with J, wear a beast down, then press T to throw it and hold E to calm it.'],['hunt',()=>G.save.hunt||G.save.trophies.length,'Press L and track your first great hunt.']]
-  const tipNow=()=>{if(G.save.hand==='bow'&&!ammo.some(k=>G.count(k)))return 'Out of arrows. Press J and choose Bows and arrows. Eight cost 1 timber and 1 fibre.';for(const [k,done,t] of steps){if(G.save.tips[k])continue;if(done()){G.save.tips[k]=1;continue}return typeof t==='function'?t():t}return ''}
+  const tipNow=()=>{
+    if(G.practice==='stormwing')return 'Flight practice · No saves. U to ride Kestrel. Hold Space to climb.'
+    if(G.practice==='taming')return G.save.pets.length?'Practice complete · Press O to care for your new companion. Progress here is temporary.':'Taming practice · No saves. Aim at the golden stag and press T before approaching.'
+    if(G.build?.list.has('practice-0'))return G.build.war.active?'Use the ballista on the upper deck. Repair damaged walls with E.':'Practice world · No saves. E opens the gate and starts the siege at the standard. B then Tab opens the builder’s book.';if(G.save.hand==='bow'&&!ammo.some(k=>G.count(k)))return 'Out of arrows. Press J and choose Bows and arrows. Eight cost 1 timber and 1 fibre.';for(const [k,done,t] of steps){if(G.save.tips[k])continue;if(done()){G.save.tips[k]=1;continue}return typeof t==='function'?t():t}return ''}
   return U
 }

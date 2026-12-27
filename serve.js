@@ -3,6 +3,7 @@ import http from 'node:http'
 import {createReadStream,statSync,existsSync,readFileSync,writeFileSync,renameSync,mkdirSync} from 'node:fs'
 import {networkInterfaces} from 'node:os'
 import {WebSocketServer} from 'ws'
+import {fortKinds,allowFort} from './src/fort-rules.js'
 import {applyOp,checkOp,freshWorld} from './src/rules.js'
 import {extname,join,normalize,dirname} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -50,7 +51,7 @@ wss.on('connection',ws=>{
       case 'hit':{if(!Number.isFinite(m.n)||m.n<0||m.n>4000)break;const h=r.players.get(r.host);out.by=me.pid;if(h)send(h,out);break}
       case 'pvp':{const t=r.players.get(m.to);if(!r.world.pvp||!t||t===me||!t.pos||!me.pos||!Number.isFinite(m.n))break;if(now-me.hitAt>1000){me.hitAt=now;me.hits=0}if(++me.hits>9||Math.hypot(t.pos[0]-me.pos[0],t.pos[2]-me.pos[2])>42)break;out.n=Math.max(1,Math.min(140,m.n));send(t,out);break}
       case 'pets':if(Array.isArray(m.l)&&m.l.length<=2){me.pets=m.l;tell(r,out,me)}break
-      case 'op':if(checkOp(m.o)&&!(m.o.k==='build'&&r.world.builds.length>4000)&&!(m.o.k==='pvp'&&!host)){applyOp(r.world,m.o);r.dirty=true;tell(r,out,me)}break
+      case 'op':if(checkOp(m.o)&&(!fortKinds.has(m.o.k)||allowFort(m.o,r.world,host))&&!(m.o.k==='build'&&(r.world.builds.length>=4000||r.world.builds.some(b=>b.id===m.o.o.id)))&&!(m.o.k==='pvp'&&!host)){applyOp(r.world,m.o);if(m.o.k!=='siege')r.dirty=true;tell(r,out,me)}break
       case 'look':me.look=m.look||{};tell(r,out,me);break
       case 'help':{const t=r.players.get(m.to);if(t)send(t,out);break}
       case 'chat':out.text=String(m.text||'').slice(0,160);if(out.text)tell(r,out);break

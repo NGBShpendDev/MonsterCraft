@@ -75,6 +75,17 @@ export async function createCombat(G){
   C.block=(e,dmg=0)=>{if(!(P.guarding||guardUntil>G.t))return false;const perfect=P.guarding&&G.t-P.guardAt<.24||guardUntil>G.t;const cost=perfect?0:8+dmg*.45;S.stamina=max(0,S.stamina-cost);S.rest=.8;if(e)visual.reflect(e);techniqueSound('warden','block')
     if(perfect){answer=G.t+3;P.parry=1;gainCharge(save.school,18);G.hud.number(V(p.x,p.y+2.2,p.z),'Perfect guard','good');if(e&&!e.pvp&&!e.boss&&G.net)C.damage(e,18,{school:save.school,stun:1.2,name:'Riposte'})}
     if(S.stamina<=0){P.guarding=false;P.hurt=.46;G.hud.toast('Guard broken');return false}return true}
+  C.evade=()=>{
+    answer=G.t+2
+    gainCharge(save.school,10)
+    G.hud.number(V(p.x,p.y+2.15,p.z),'Perfect dodge','good')
+    if(!calm()){
+      G.fx.seal(V(p.x,p.y+.12,p.z),0x94fce2,2.4)
+      G.fx.emit(p,0x89ffdb,.8,12)
+      stop=max(stop,.045)
+    }
+  }
+  C.counterLeft=()=>max(0,answer-G.t)
   function gainCharge(id,n){const B=bonus(),a=charge[id];charge[id]=min(100,a+n*(B.charge||1));if(a<100&&charge[id]===100&&id===save.school){sound('relic');G.hud.toast('Finisher ready · Z')}}
   function xp(id,n){const l=book.level(id);book.earn(id,n);if(book.level(id)>l){sound('promotion');G.hud.banner(styles[id].name+' '+book.level(id),'New talent point · K')}}
   C.xp=xp;C.gain=gainCharge
@@ -155,6 +166,10 @@ export async function createCombat(G){
         else{q.mark=5;if(m.variant===19)q.freeze=3}
       }
       if(id!=='magic'){touch(q,we,third||harvest||m.ultimate);if(we==='lightning'&&(third||f==='smash'||m.ultimate&&last))lightning(V(o.pos.x,o.pos.y+14,o.pos.z),V(o.pos.x,o.pos.y+o.h*.5,o.pos.z),0xffe28a)}
+      if(!o.pvp&&melee(id)&&a.i===0&&answer>G.t){
+        answer=0;n*=1.35;name='Counter'
+        G.fx.seal(V(o.pos.x,o.pos.y+.15,o.pos.z),0xffe29a,2)
+      }
       if(C.damage(o,n,{...q,name}))victims.push(o)}
     visual.contact(a,at,round?radius:min(radius,4.4),victims,false);if(f==='smash'||f==='leap'||m.ultimate&&last){G.fx.dust?.(at,m.ultimate?24:10);if(at.y<.1)G.water.ripple(at.x,at.z,2.4);P.shake=max(P.shake,m.ultimate?.7:.3);if(m.ultimate)G.breakNear?.(at,radius)}
     if(!victims.length){if(m.ultimate)techniqueSound(id,last?'crash':'hit',a.i);if(!P.falling&&melee(id)&&!m.ultimate)G.chop?.(p,dir,m.reach,f);return}
@@ -197,6 +212,7 @@ export async function createCombat(G){
   C.slam=v=>{const r=2.4+v*.08;spellFx.impacts.burst('dust',V(p.x,p.y+.3,p.z),r,true);G.fx.seal(V(p.x,p.y+.1,p.z),0xffe0a0,r*1.4);P.shake=.4;for(const e of foes())if(alive(e)&&gap(e.pos,p)<r+(e.r||.5))C.damage(e,14+v*2,{school:'brawn',weight:.8,stun:.8,name:'Plunge',heavy:1})}
   C.input=(I)=>{
     const id=save.school,bow=id==='bow'
+    if(I.hit('dodge'))return
     if(I.hit('school'))return C.next()
     if(I.hit('lock'))C.toggleLock()
     if(bow&&I.hit('guard'))C.nextArrow()
@@ -223,6 +239,7 @@ export async function createCombat(G){
   C.tick=dt=>{
     if(C.lock&&(!alive(C.lock)||gap(C.lock.pos,p)>46))C.lock=alive(C.lock)?null:(()=>{const n=foes().filter(e=>alive(e)&&e.state!=='idle'&&gap(e.pos,p)<14).sort((a,b)=>gap(a.pos,p)-gap(b.pos,p))[0];return n||null})()
     if(G.ui.modal||G.talking||P.dead||P.mount||G.build?.active){P.guarding=false;pending=null}
+    if(P.dead)answer=0
     C.soft=C.lock||pick();if(pending){if(pending.end<G.t)pending=null;else{const q=pending;pending=null;press(q.i,q.pull);if(pending)pending.end=q.end}}
     if(G.t>until)chain=0;if(G.t>stormEnd)storm=0
     if(action){const a=action,{m}=a;a.age+=dt;const o=progress(m.form,a.age,m.contact)*a.travel;a.stride=(o-a.offset)/max(dt,1e-3);a.offset=o;a.freedom=steer(a);while(a.beat<a.beats.length&&a.age>=a.beats[a.beat]){contact(a);a.beat++;if(!action)break}visual.tick(dt,a.school==='bow'?null:a);if(a.age>=m.duration)action=null}else visual.tick(dt,null)

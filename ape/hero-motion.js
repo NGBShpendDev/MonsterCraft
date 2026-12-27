@@ -1,4 +1,5 @@
 import {Euler,MathUtils,Quaternion,Vector3} from 'three'
+import {stanceLock,grasp} from './contacts.js'
 import {wildPose} from './wild-pose.js'
 import {concordPose} from './concord-motion.js'
 import {combatPose,carryMotion} from './technique-motion.js'
@@ -60,7 +61,14 @@ function spellPose(u,spell,branch) {
 function taskPose(u,type,act,petting) {
   const reach=pulse(u,0,.2,.76,1)
   if(!reach)return {reach,stroke:0}
-  if(petting)return {reach,stroke:.43*reach}
+  if(petting){
+    const stroke=reach*(.5+.25*sin(tau*u))
+    act.right-=.39*reach+.22*stroke
+    act.left+=.30*reach
+    act.twist-=.14*reach
+    act.reach+=.30*stroke
+    return {reach,stroke}
+  }
   const sweep=sin(tau*u*2),pull=pulse(u,.6,.78,.82,1)
   if(type==='craft'){
     // Hold the workpiece with the near palm, striking twice with the tool.
@@ -131,9 +139,11 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
   const sides=['l','r'],soles={l:{pitch:0,bank:0},r:{pitch:0,bank:0}}
   const fightingPose=combatPose(),castingMotion=carryMotion()
   const plant=handContacts(rig),release=releaseBlend(rig)
-  const wild=wildPose(root,pose,plant),facing={fx:0,fz:1}
+  const wild=wildPose(root,pose,plant,rig),facing={fx:0,fz:1}
   const place=(side,target,weight,yaw)=>{facing.fx=sin(yaw);facing.fz=cos(yaw);if(weight>.002)plant(facing,{target,side,s:side==='l'?1:-1,weight})}
-  const shoot=archer(rig,root,body,bow,string,place)
+  const grab=grasp(rig,plant)
+  const shoot=archer(rig,root,body,bow,string,place,grab)
+  const locks={l:stanceLock(),r:stanceLock()},ankle={x:0,z:0}
   let relax=1,loose=0,brace2=0,drawn=0
   const riding=saddleMotion(),hold=saddleHands(rig,root)
   let stow=0,returnStaff=0
@@ -176,7 +186,7 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
     returnStaff=pk||state.petting||rider||wild.stow ? .15 : max(0,returnStaff-dt)
     stow=damp(stow,returnStaff>0&&!state.cast?1:0,pk||state.cast?35:17,dt)
     const {vertical=0,clearance=0,cast=0,dodge=0,hit=0,parry=0,work=0}=state
-    if(state.wild&&(state.technique||state.guarded||parry||cast||work)&&!pk&&!rider){
+    if(state.wild&&(state.technique||state.guarded||parry||cast||work&&!state.petting)&&!pk&&!rider){
       // Combat and trade tools must be at full scale when their sockets are sampled.
       returnStaff=stow=0
     }
@@ -291,13 +301,13 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
     const sight=(state.aimWeight||0)*(1-evade)*(1-guard)*(1-stow)*(1-casting)*(state.technique?0:1)
     const bank=turn*moving
     const push=drive*(1-air)*(1-ride)
-    const lean=.21*braceFall+.32*greet+.18*quick+.17*spring+.34*plunge-.14*bound+.46*riseOnRoad-.18*plantStop-.12*careful-.26*slide+(rider?.lean||0)+act.lean+.045+(pk?.lean||0)+.32*gait*mz+.18*push+.13*ride+.39*tuck+.48*cushion+
+    const lean=.29*(state.hitZ||0)*flinch+.21*braceFall+.32*greet+.18*quick+.17*spring+.34*plunge-.14*bound+.46*riseOnRoad-.18*plantStop-.12*careful-.26*slide+(rider?.lean||0)+act.lean+.045+(pk?.lean||0)+.32*gait*mz+.18*push+.13*ride+.39*tuck+.48*cushion+
       .24*catchWeight-.082*wind-.073*check+.048*returnArc+
       1.25*evade+.1*ready+.15*strike+.17*slam-.15*lift-.22*flinch+.29*stroke+.016*breath
-    const twist=-1.02*drawn-.31*bound+.22*turn*pivotWeight-.17*quick*dx+(rider?.twist||0)-.26*sight+act.twist+(pk?.twist||0)+.22*swing*mz+.17*lead*tuck-.09*wind+.42*strike-.26*pull+.39*sweep-.32*guard+
+    const twist=-.32*(state.hitX||0)*flinch-1.02*drawn-.31*bound+.22*turn*pivotWeight-.17*quick*dx+(rider?.twist||0)-.26*sight+act.twist+(pk?.twist||0)+.22*swing*mz+.17*lead*tuck-.09*wind+.42*strike-.26*pull+.39*sweep-.32*guard+
       .12*check-.19*returnArc+.21*catchWeight*catchX+
       .19*evade+.25*flinch+.15*stroke+.06*shift+.54*combo
-    const tilt=-.56*wild.bank-.32*quick*dx-.29*edge*slide+.16*bound+(rider?.tilt||0)+act.bank+gesture.bank+(pk?.tilt||0)-.3*bank-.18*mx*gait-.16*evade*dx-.14*flinch+.055*swing+.045*shift-.29*brace-.18*catchWeight*catchX
+    const tilt=-.56*wild.bank-.32*quick*dx-.29*edge*slide+.16*bound+(rider?.tilt||0)+act.bank+gesture.bank+(pk?.tilt||0)-.3*bank-.18*mx*gait-.16*evade*dx-((state.hitX||0)*.28+.04)*flinch+.055*swing+.045*shift-.29*brace-.18*catchWeight*catchX
     const weight=(1-air)*(1-ride)*(1-evade)*(1-.75*gait)*free
     const pelvisYaw=.11*sight+.24*act.twist-.115*swing*mz+.095*strike+.08*guard+.11*mx*gait+
       weight*(act.hipTurn+.12*thrust-.11*wind-.07*returnArc)
@@ -390,9 +400,14 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
       z=lerp(z,right?.7:.02,slide)
       x=lerp(x,s*.21,slide)
       pitch=lerp(pitch,right?-.42:.13,slide)
-      if(wild.run||wild.hang||wild.swim||wild.sit){
+      if(wild.run||wild.hang||wild.swim||wild.sit||wild.down){
         ;({x,y,z,pitch}=wild.ankle(s,x,y,z,pitch))
       }
+      ankle.x=x;ankle.z=z
+      locks[side](root,grounded&&!!state.floor&&!state.downed&&!pk&&!dodge&&!work&&!state.technique&&
+        wild.run<.1&&wild.swim<.05&&wild.sit<.05&&wild.down<.05&&wild.hang<.05&&slide<.1&&gait>.2&&air<.15,
+        cycle,support,s,ankle)
+      x=ankle.x;z=ankle.z
       const sole=soles[side]
       let footBank=0
       if(state.floor&&grounded&&wild.swim<.05){
@@ -497,7 +512,9 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
     if(pk)plant(move,pk)
     if(blend)blend()
     if(rider)hold(smoothstep(ride,.2,.91),rider.tilt)
-    const aiming=held.hand==='bow'?shoot(dt,state.bow,held):(bow.visible=false,0)
+    // Do not let a lingering aim target steal the traversal IK.
+    if(held.hand==='bow'&&!rider&&!wild.stow&&!pk)shoot(dt,state.bow,held)
+    else {bow.visible=false;shoot.reset()}
     rig.bones.middle_01_r.getWorldPosition(palm)
     rig.bones.middle_03_r.getWorldPosition(finger)
     // Seat the leather in the hollow between the curled fingers and thumb.
@@ -510,9 +527,14 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
     staff.position.copy(palm).addScaledVector(finger,staff.scale.x)
     staff.visible=stow<.93
     // The other hand joins on long hafts whenever the weapon is being used.
-    brace2=damp(brace2,held.two&&!relax_(relax)&&!evade&&!pk&&!state.dodge&&!state.ride?1:0,15,dt)
-    if(brace2>.01){body.updateMatrixWorld(true);finger.set(-.026,held.rest?.[0]===.04?.36:-.17,0);staff.localToWorld(finger);rig.bones.upperarm_l.getWorldPosition(palm);const far=palm.distanceTo(finger);place('l',finger,brace2*(1-smoothstep(far,.60,.86)),root.rotation.y)}
+    brace2=damp(brace2,held.two&&!wild.stow&&!relax_(relax)&&!evade&&!pk&&!state.dodge&&!state.ride?1:0,15,dt)
+    if(brace2>.01&&!wild.stow){body.updateMatrixWorld(true);finger.set(-.026,held.rest?.[0]===.04?.36:-.17,0);staff.localToWorld(finger);rig.bones.upperarm_l.getWorldPosition(palm);const far=palm.distanceTo(finger);place('l',finger,brace2*(1-smoothstep(far,.60,.86)),root.rotation.y)}
     flicker(t,held.hand==='magic'?max(cast,.9*strike,.55*guard):0,state.spell)
-    return wild.swim<.08&&!state.wild?.sit&&(landed||contact&&running>.7&&slide<.15&&!quick)
+    // Report the actual limb for terrain marks and sounds. At full sprint
+    // the leading knuckle touches before the rear foot.
+    const step=wild.swim<.08&&!state.wild?.sit&&!state.downed&&!pk&&!state.wild?.canopy&&
+      (landed||contact&&running>.7&&slide<.15&&!quick)
+    if(step)state.contact=(wild.run>.65?'hand_':'foot_')+(phase<.5?'l':'r')
+    return step
   }
 }

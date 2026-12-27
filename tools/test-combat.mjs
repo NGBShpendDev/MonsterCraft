@@ -215,6 +215,63 @@ try{
     })
     assert.deepEqual(shot,['woodbow','arrow-iron','arrow-iron',true])
   }
+
+  // Exercise both the original 26-slot frame and the optional pose payload.
+  await a.evaluate(()=>{
+    G.combat.reset()
+    G.combat.lock=null
+    G.player.reset(0,0,0,33)
+    G.player.launch(-1)
+    G.input.held.add('jump')
+    G.input.held.add('forward')
+    G.stepFrames(57)
+    if(!G.player.glide)throw Error('host glide')
+  })
+  for(const p of others){
+    await p.waitForFunction(()=>G.net.peers.get(1)?.d?.[14]===3)
+    assert(await p.evaluate(()=>{
+      G.stepFrames(33)
+      const q=G.net.peers.get(1)
+      return q.d.length===36&&q.gear?.sail.root.visible&&q.hero.rig.list.every(b=>Number.isFinite(b.quaternion.w))
+    }))
+  }
+  await a.evaluate(()=>{
+    G.input.clear()
+    G.input.held.add('vine')
+    G.player.swing={kind:'vine',x:1,y:39,z:-9,fx:0,fz:-1,len:12,age:0}
+    G.stepFrames(10)
+  })
+  for(const p of others){
+    await p.waitForFunction(()=>G.net.peers.get(1)?.d?.[14]===2)
+    assert(await p.evaluate(()=>{
+      G.stepFrames(30)
+      const q=G.net.peers.get(1)
+      return q.gear?.group.visible&&!q.gear.sail.root.visible&&q.hero.rig.list.every(b=>Number.isFinite(b.quaternion.w))&&q.d[29]===39
+    }))
+  }
+  await a.evaluate(()=>{
+    G.input.clear();G.player.reset(0,0);G.player.dead=true;G.stepFrames(7)
+  })
+  for(const p of others){
+    await p.waitForFunction(()=>G.net.peers.get(1)?.dead)
+    assert(await p.evaluate(()=>{
+      G.stepFrames(62)
+      const q=G.net.peers.get(1)
+      return !q.gear.group.visible&&q.hero.rig.bones.pelvis.position.y<.5
+    }))
+  }
+  await a.evaluate(()=>{
+    G.net.send('me',{d:[0,0,0,0,100,0,0,1,1,2,0,0,0,0,2,0,0,'','blade',0,0,1,0,0,0,0]})
+  })
+  for(const p of others){
+    await p.waitForFunction(()=>G.net.peers.get(1)?.d?.length===26)
+    assert(await p.evaluate(()=>{
+      G.stepFrames(30)
+      const q=G.net.peers.get(1)
+      return !q.dead&&q.hero.rig.list.every(b=>Number.isFinite(b.quaternion.w))
+    }))
+  }
+  console.log('Passed peer rigs, gliders, vines, downed players and older movement packets')
   await a.close()
   await others[0].waitForFunction(()=>G.net.auth&&G.net.peers.size===2)
   console.log('Passed four clients, remote arrows and host migration')

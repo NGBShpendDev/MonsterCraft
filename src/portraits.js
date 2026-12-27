@@ -1,8 +1,10 @@
 // Beast and townsfolk portraits for the menus: a small second renderer that draws the real
 // models, once for a card or every frame for the beast on show.
 import * as T from 'three'
+import {prepareBeast,bindBeast,animateBeast} from './beast-motion.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
-import {fit,model} from '../ape/scene.js'
+import {fit,model,load} from '../ape/scene.js'
+import {createHero} from '../ape/hero.js'
 import {species,tints,cloneClips} from './beasts.js'
 const {sin,cos,max,PI}=Math
 export function createPortraits(G){
@@ -15,16 +17,80 @@ export function createPortraits(G){
   // A resident is rendered on demand, then released.
   async function resident(n){const f=await G.folk?.crowd.figure(n);if(!f)return null;const g=new T.Group(),k=1.62/f.h;g.add(f.mesh);g.scale.setScalar(k);g.userData={h:1.62,b:f,off:f.off};return g}
   function body(kind,tint=0){if(kind.startsWith('mb-'))return resident(+kind.slice(3));const id=kind+':'+tint;if(!bodies.has(id))bodies.set(id,(async()=>{
-    const s=species[kind],raw=await model(s.model||kind);if(s.rig)raw.animations=await cloneClips(s.rig,raw);const b=fit(raw,1,0),tone=tints[tint]?.c;raw.traverse(o=>{if(o.isMesh){o.material=o.material.clone();if(tone){const c=o.material.color;c.setRGB(c.r*tone[0],c.g*tone[1],c.b*tone[2])}}})
-    b.animate?.('idle',.6);b.updateMatrixWorld(true);const box=new T.Box3().setFromObject(b,true),size=box.getSize(new T.Vector3()),mid=box.getCenter(new T.Vector3()),g=new T.Group();g.add(b);b.position.set(-mid.x,-box.min.y,-mid.z);const k=1.7/max(size.y*1.05,Math.hypot(size.x,size.z)*.86);g.scale.setScalar(k);g.userData={h:size.y*k,b};return g})());return bodies.get(id)}
+    const s=species[kind],raw=await model(s.model||kind);if(s.rig)raw.animations=await cloneClips(s.rig,raw);prepareBeast(raw,kind);const b=fit(raw,1,0),tone=tints[tint]?.c;raw.traverse(o=>{if(o.isMesh){o.material=o.material.clone();if(tone){const c=o.material.color;c.setRGB(c.r*tone[0],c.g*tone[1],c.b*tone[2])}}})
+    b.animate?.('idle',.6);b.updateMatrixWorld(true);const box=new T.Box3().setFromObject(b,true),size=box.getSize(new T.Vector3()),mid=box.getCenter(new T.Vector3()),g=new T.Group();g.add(b);b.position.set(-mid.x,-box.min.y,-mid.z);const k=1.7/max(size.y*1.05,Math.hypot(size.x,size.z)*.86);g.scale.setScalar(k);const actor={id:1,kind,s,h:1,body:b,pos:new T.Vector3(),yaw:0,speed:0}
+    bindBeast(actor)
+    g.userData={h:size.y*k,b,actor,origin:b.position.clone()}
+    return g})());return bodies.get(id)}
   // Large beasts have a low camera; it is what makes them look large.
   function render(g,w,h,yaw,zoom=1,low=0,face=false){R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();const d=4.6/zoom*max(1,1.05/cam.aspect),H=g.userData.h;cam.position.set(0,H*.62+.35+low,d);cam.lookAt(0,H*.47+low,0);if(face){cam.position.set(0,H*.9,2.35);cam.lookAt(0,H*.8,0)}g.rotation.y=yaw;scene.add(g);R.render(scene,cam);scene.remove(g)}
   async function pump(){if(busy)return;busy=true;while(queue.length){const id=queue.shift(),[kind,t]=id.split(':');try{if(!R)setup();const g=await body(kind,+t);if(!g)continue;const off=g.userData.off;render(g,220,220,off?.4:.62,1.12,0,!!off);off?.();const url=R.domElement.toDataURL('image/webp',.9);shots.set(id,url);document.querySelectorAll(`[data-mug="${id}"]`).forEach(e=>{e.style.backgroundImage=`url(${url})`;e.classList.add('ready')})}catch(e){console.error('portrait',id,e)}await new Promise(r=>setTimeout(r))}busy=false}
+  // Use the world rig here too, including the clipless stag, crab and gator.
+  function posePreview(g,mode,dt){
+    const {actor:m,b,origin}=g.userData
+    if(!m){b.animate?.(live.act>0?'attack':'idle',dt);return}
+    const attack=m.s.moves[0]
+    if(mode!==m.preview){m.preview=mode;m.cycle=0}
+    m.cycle=(m.cycle+dt)%(attack.end+.62)
+    const strike=mode==='attack'&&m.cycle<attack.end
+    m.act=strike||live.act>0?{a:attack,t:strike?m.cycle:1.5-live.act}:null
+    m.speed=mode==='move'?m.s.speed:mode==='fly'?9:0
+    m.airborne=m.mounted=mode==='fly'
+    m.vertical=m.airborne?4.8:0
+    m.clearance=m.airborne?12:0
+    b.position.copy(origin)
+    animateBeast(m,dt,{x:0,y:1,z:0},null)
+  }
   const live={id:'',g:null,yaw:.6,spin:0,act:0}
+  // The Pack shares this renderer but has its own rig. Keep equipment and
+  // pose changes local to the preview, even when the world is live.
+  let hunter,loading,failedCanvas,rot=-.45,age=0,elapsed=0,lastCanvas
+  function outfit(dt,canvas,look,calm){
+    if(failedCanvas===canvas)return
+    if(!hunter){
+      loading??=createHero(load,look).then(h=>{hunter=h},e=>{
+        console.warn('Hunter preview unavailable',e)
+        failedCanvas=canvas
+        if(canvas.isConnected){
+          canvas.hidden=true
+          canvas.parentNode.querySelector('.turn-label').textContent='Preview unavailable'
+        }
+        loading=null
+      })
+      return
+    }
+    elapsed+=dt
+    if(canvas===lastCanvas&&elapsed<1/24)return
+    const q=Math.min(2,window.devicePixelRatio||1)
+    const w=Math.round(canvas.clientWidth*q),h=Math.round(canvas.clientHeight*q)
+    if(w<8||h<8)return
+    if(!R)setup()
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+    if(canvas!==lastCanvas){
+      hunter.equip(look)
+      if(!lastCanvas)hunter.update(.6,age,{})
+      lastCanvas=canvas
+    }
+    age+=calm?0:elapsed
+    hunter.update(calm?0:elapsed,age,{})
+    elapsed=0
+    hunter.root.rotation.y=rot
+    if(R.domElement.width!==w||R.domElement.height!==h)R.setSize(w,h,false)
+    cam.aspect=w/h;cam.updateProjectionMatrix()
+    cam.position.set(0,1.26,5.05*max(1,.64/cam.aspect));cam.lookAt(0,1.03,0)
+    const shadow=scene.getObjectByName('floor').material
+    const opacity=shadow.opacity
+    shadow.opacity=.16
+    scene.add(hunter.root)
+    try{R.render(scene,cam)}finally{scene.remove(hunter.root);shadow.opacity=opacity}
+    const c=canvas.getContext('2d')
+    c.clearRect(0,0,w,h);c.drawImage(R.domElement,0,0)
+  }
   return {
+    outfit,rotateHunter(d){rot+=d;elapsed=1/24},
     mug(kind,tint=0,cls=''){const id=kind+':'+(tint||0),u=shots.get(id);if(!u&&!queue.includes(id)){queue.push(id);setTimeout(pump)}return `<i class="mug ${u?'ready ':''}${cls}" data-mug="${id}"${u?` style="background-image:url(${u})"`:''}></i>`},
     turn(d){live.yaw+=d;live.spin=0;live.held=2.5},cheer(){live.act=1.5},
     tick(dt,canvas){const id=canvas.dataset.live;if(live.wait>G.t&&live.miss===id)return;live.miss=id;if(live.id!==id){live.g?.userData.off?.();live.id=id;live.g=null;canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);live.yaw=.6;live.act=0;if(!R)setup();const [k,t]=id.split(':');body(k,+t).then(g=>{if(live.id===id&&g)live.g=g;else{g?.userData.off?.();if(live.id===id){live.id='';live.wait=G.t+4}}}).catch(e=>console.error('portrait',id,e))}
-      const g=live.g;if(!g)return;live.held=max(0,(live.held||0)-dt);if(!live.held){if(g.userData.off){live.sway=(live.sway||0)+dt;live.yaw+=(.3+Math.sin(live.sway*.5)*.55-live.yaw)*Math.min(1,dt*2)}else live.yaw+=dt*.22}live.act=max(0,live.act-dt);g.userData.b.animate?.(live.act>0?'attack':'idle',dt);const q=Math.min(2,devicePixelRatio||1),w=Math.round(canvas.clientWidth*q),h=Math.round(canvas.clientHeight*q);if(w<8||h<8)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
-      const tall=h>q*300;render(g,w,h,live.yaw,tall?.86:1,tall?.2:0);const c=canvas.getContext('2d');c.clearRect(0,0,w,h);c.drawImage(R.domElement,0,0)}}
+      const g=live.g;if(!g)return;live.held=max(0,(live.held||0)-dt);if(!live.held){if(g.userData.off){live.sway=(live.sway||0)+dt;live.yaw+=(.3+Math.sin(live.sway*.5)*.55-live.yaw)*Math.min(1,dt*2)}else live.yaw+=dt*.22}live.act=max(0,live.act-dt);posePreview(g,canvas.dataset.motion,dt);const q=Math.min(2,devicePixelRatio||1),w=Math.round(canvas.clientWidth*q),h=Math.round(canvas.clientHeight*q);if(w<8||h<8)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+      const tall=h>q*300,actor=g.userData.actor,fly=actor?.motion?.air||0;render(g,w,h,live.yaw,actor?(tall?.755:.82)*(1-.33*fly):(tall?.86:1),actor?(tall?.08:-.13)+fly*.21:(tall?.2:0));const c=canvas.getContext('2d');c.clearRect(0,0,w,h);c.drawImage(R.domElement,0,0)}}
 }

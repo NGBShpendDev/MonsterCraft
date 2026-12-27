@@ -1,0 +1,101 @@
+/* Companion cues occupy the gap above the action bar. */
+#tame,#flight{
+  position:absolute;left:50%;bottom:106px;transform:translateX(-50%);
+  color:#f9f3db;background:linear-gradient(105deg,#101d1bf5,#102117e8);
+  border:1px solid #90bd9b66;border-radius:14px;
+  box-shadow:0 6px 24px #08110e55,inset 0 1px #ffffff12;
+  font-variant-numeric:tabular-nums;line-height:1.3
+}
+#tame{
+  --cue:#9be4a4;display:flex;align-items:center;gap:13px;
+  width:min(365px,90vw);padding:11px 17px 11px 12px
+}
+#tame[data-mood=warn],#tame[data-mood=release]{--cue:#ffd275;border-color:#ecbc58b3}
+#tame[data-mood=wait]{--cue:#ffa180;border-color:#f4876291}
+#tame .trust{display:grid;place-items:center;width:62px;flex:none}
+#tame .trust>*{grid-area:1/1}
+#tame svg:not(.glyph){width:100%;transform:rotate(-90deg)}
+#tame circle{fill:none;stroke:#ffffff21;stroke-width:4}
+#tame circle+circle{stroke:var(--cue);stroke-linecap:round}
+#tame .trust strong{font-size:15px}
+#tame .cue{min-width:0;flex:1;text-align:left}
+#tame .cue div{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:#dedac6}
+#tame .cue small{color:#edead7;font-weight:600;white-space:nowrap}
+#tame .cue b{display:block;margin:4px 0 8px;font:700 17px/1.15 inter;color:var(--cue)}
+#tame .cue i{display:block;height:4px;border-radius:4px;background:#ffffff28}
+#tame .cue i i{background:var(--cue);transform-origin:left}
+#tame .mood .glyph{width:25px;height:25px;color:var(--cue)}
+#hud:has(#tame:not([hidden])) :is(#prompt,#hint,#lock,#cross,#track .tipbox){display:none}
+#flight{--flight:#9ee4ea;min-width:284px;padding:9px 16px;text-align:center;border-color:#a6eaf05c;background:linear-gradient(120deg,#0f2d31ed,#0d1a20df)}
+#flight.tired{--flight:#ffd477}
+#flight .flight-line{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:12px}
+#flight b{color:var(--flight);font:600 15px cinzel;text-align:left;flex:1}
+#flight .glyph{width:16px;height:16px;color:var(--flight);vertical-align:-3px;margin-right:4px}
+#flight .flight-line>.glyph{width:22px;height:22px}
+#flight small{display:block;color:#e2e9e4;font-size:11.5px;margin-top:6px}
+#flight kbd{font-size:11px;margin:0 3px 0 8px;padding:2px 5px}
+#flight kbd:first-child{margin-left:0}
+#track .tame-trail{padding:9px 12px;gap:3px;border-right:2px solid #b0e890;background:linear-gradient(90deg,transparent,#0c1d15df)}
+#track .tame-trail b,.tape span.trail{color:#bcf3a5}
+.tape span.trail{bottom:19px;z-index:2;filter:drop-shadow(0 1px 2px #162717)}
+.tape span.trail .glyph{width:13px;height:13px}
+.tame-trail .glyph{width:16px;height:16px;vertical-align:-2px}
+#track .tame-trail small{color:#f4ead7}
+#hint{white-space:normal;width:max-content;max-width:min(470px,77vw);text-align:center}
+#hint small{color:var(--good)}
+#hud:has(#flight:not([hidden])) :is(#cross,#hint,#track .tipbox){display:none}
+@media(max-width:1000px){#tame,#flight{left:54%;bottom:95px;transform:translateX(-50%) scale(.9);transform-origin:50% 100%}}
+@media(max-width:800px){#tame,#flight{bottom:190px;left:50%}}
+/* Beasts menu */
+.beast-view{display:flex;position:absolute;bottom:81px;left:50%;transform:translateX(-50%);padding:3px;border-radius:9px;background:#091311bd;gap:2px}
+.beast-view button{font-size:12px;padding:5px 12px;background:none;color:#d6d6bc;border-color:transparent}
+.beast-view button[aria-pressed=true],.trail-toggle[aria-pressed=true]{color:var(--c,var(--good));border-color:#abda9d40;background:#8bc88720}
+.beast-view.compact{bottom:1px}
+.compact button{font-size:11px;padding:3px 8px}
+.companion-care,.beast-supply{display:grid;gap:8px;width:100%;border-radius:10px;padding:12px;background:#ffffff09;border:1px solid #ffffff10}
+.companion-care>div,.beast-supply>div{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.companion-care>div.beast-supply{display:grid;padding:9px}
+.companion-care .bond-meter{height:5px;border-radius:9px;background:#ffffff15;overflow:hidden}
+.bond-meter i{display:block;height:100%;background:linear-gradient(90deg,#e88583,#ff96ad)}
+.companion-care div:first-child b{color:#ffb0ba;font-size:13px}
+.companion-care .ride-ready{border-top:1px solid var(--line);padding-top:9px}
+.ride-ready b,.trail-toggle{color:var(--c,var(--good));font-size:13px}
+.ride-ready .glyph,.trail-toggle .glyph{width:18px;height:18px;vertical-align:-4px;margin-right:6px}
+.beast-supply .pic{width:36px;height:36px}
+.beast-supply>div>span{display:grid;flex:1}
+.beast-supply>small{display:flex;gap:3px 13px;flex-wrap:wrap;color:#baddac}
+.beast-supply .missing{color:#ffc28f}
+.companion-care button,.beast-supply button{padding:6px 10px;font-size:12px}
+.trail-toggle{width:100%;padding:10px}
+.p-beasts .show.small{min-height:195px}
+.p-beasts .show .acts{flex-wrap:wrap}
+.p-beasts .nobeasts{overflow:auto}
+.p-beasts .nobeasts .beast-supply>div{width:100%}
+.p-beasts .nobeasts>div:first-child{margin:auto 0;padding:18px 0}
+@media(max-width:1080px){
+  .p-beasts .roster{width:206px}
+  .p-beasts .mate{gap:6px}
+  .p-beasts .mate .mug{width:42px;height:42px}
+  .p-beasts .stances button{padding:5px 7px}
+  .p-beasts #petname{width:100%;font-size:24px}
+  .beast-view:not(.compact){bottom:111px}
+  .beast-view button{padding:4px 8px}
+}
+/* Keep celebrations out of the space occupied by the rider and wings. */
+#hud:has(#flight:not([hidden])) #reveal,#reveal:has(.tamedc){
+  left:22px;right:auto;top:clamp(150px,24%,195px);width:min(268px,29vw);
+  align-items:stretch;gap:6px
+}
+:is(#hud:has(#flight:not([hidden])) #reveal,#reveal:has(.tamedc)) .reveal{
+  gap:4px 12px;padding:11px 13px;border-radius:10px;background:#081b19eb;
+  text-align:left;justify-items:start;align-items:center
+}
+:is(#hud:has(#flight:not([hidden])) #reveal,#reveal:has(.tamedc)) .rankup{
+  grid-template-columns:54px 1fr;border:1px solid #bce5ac70
+}
+:is(#hud:has(#flight:not([hidden])) #reveal,#reveal:has(.tamedc)) .huge{
+  width:50px;height:50px;grid-row:1/4;box-shadow:0 0 0 2px #bce5ac70
+}
+:is(#hud:has(#flight:not([hidden])) #reveal,#reveal:has(.tamedc)) :is(h2,.mast b,.medal b){font-size:17px}
+:is(#hud:has(#flight:not([hidden])) #reveal,#reveal:has(.tamedc)) p{font-size:12px}
+#ui:has(#flight:not([hidden])):has(#menu[hidden]) #toast{bottom:auto;top:12%;text-align:center}

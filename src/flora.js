@@ -113,7 +113,7 @@ export async function createFlora(gfx,surfaces){
   const tl=new T.TextureLoader(),[map,nmap]=await Promise.all([tl.loadAsync('./textures/foliage.webp'),tl.loadAsync('./textures/foliage_n.webp')])
   map.colorSpace=T.SRGBColorSpace;for(const t of [map,nmap]){t.anisotropy=8;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter}
   const variants=Object.fromEntries(Object.entries(man).map(([k,v])=>[k,v.length]))
-  const shared={time:sky.time,gust:{value:.5},eyeAt:{value:new T.Vector3()},walkers:{value:Array.from({length:5},()=>new T.Vector4(0,0,0,0))},surf:{value:surfaces.map},surfN:{value:surfaces.normal},rockC:{value:surfaces.ground},rockN:{value:surfaces.groundN},leafMap:{value:map},leafN:{value:nmap},wetness:gfx.wetness}
+  const shared={rider:{value:new T.Vector4()},time:sky.time,gust:{value:.5},eyeAt:{value:new T.Vector3()},walkers:{value:Array.from({length:5},()=>new T.Vector4(0,0,0,0))},surf:{value:surfaces.map},surfN:{value:surfaces.normal},rockC:{value:surfaces.ground},rockN:{value:surfaces.groundN},leafMap:{value:map},leafN:{value:nmap},wetness:gfx.wetness}
   function material(type,o){
     const u={...shared,lodNear:{value:o.near||0},lodFar:{value:o.far}}
     const defs=`#define SHRINK ${o.grow?'0.02':'1.'}\n#define BEND ${type==='leaf'?'1.':'0.15'}\n${o.tread?'#define TREAD\n':''}`
@@ -124,8 +124,14 @@ export async function createFlora(gfx,surfaces){
       s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\n${defs}${plantGLSL}varying vec2 vU;varying vec3 vN0;`)
         .replace('#include <beginnormal_vertex>','vec3 objectNormal=spin(normal);objectNormal=normalize(objectNormal+vec3(iB.z,0.,iB.w)*.5);vN0=objectNormal;')
         .replace('#include <begin_vertex>','vec3 transformed=plant(position);vU=uv;vPlant=transformed;')
-      const head=`#include <common>\n#define PLANTS\nvarying vec2 vU;varying vec4 vExtra;varying float vFade,vTint;varying vec3 vPlant,vN0;uniform float lodNear,lodFar,wetness,gust;uniform sampler2D leafMap,leafN;uniform highp sampler2DArray surf,surfN,rockC,rockN;${noiseGLSL}
+      const head=`#include <common>\n#define PLANTS\nvarying vec2 vU;varying vec4 vExtra;varying float vFade,vTint;varying vec3 vPlant,vN0;uniform vec4 rider;uniform float lodNear,lodFar,wetness,gust;uniform sampler2D leafMap,leafN;uniform highp sampler2DArray surf,surfN,rockC,rockN;${noiseGLSL}
         void fade(){float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+          ${type==='leaf'||o.tree?`if(rider.w>0.){
+            vec3 ray=rider.xyz-cameraPosition,delta=vPlant-cameraPosition;
+            float u=clamp(dot(ray,delta)/max(dot(ray,ray),.01),0.,1.);
+            float d=length(delta-u*ray);
+            if(n>smoothstep(1.7,3.8,d))discard;
+          }`:''}
           ${o.dither?`if(vFade>lodFar||n<smoothstep(lodFar*.88,lodFar,vFade))discard;`:''}}`
       s.fragmentShader=s.fragmentShader.replace('#include <common>',head)
       if(type==='leaf'){
@@ -259,7 +265,9 @@ export async function createFlora(gfx,surfaces){
     dirty=false
   }
   const quality={value:2}
-  function update(cam,walkers,gust){
+  function update(cam,walkers,gust,rider){
+    if(rider)shared.rider.value.set(rider.x,rider.y,rider.z,1)
+    else shared.rider.value.w=0
     shared.eyeAt.value.copy(cam);shared.gust.value=gust
     for(let i=0;i<5;i++){const w=walkers[i],v=shared.walkers.value[i];if(w)v.set(w.x,w.z,w.y,1);else v.w=0}
     if(dirty||nearAt.distanceToSquared(cam)>16)refill(cam)

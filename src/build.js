@@ -1,11 +1,15 @@
 // Building: snapped timber pieces, free-standing camp furniture and a spade.
 import * as T from 'three'
-import {Builder,kitMaterial,L,lamp,cloths} from './kit.js'
+import {Builder,kitMaterial,L,cloths} from './kit.js'
 import {mat4,placeSolids} from './town.js'
-import {height,removeSolid,dig,applyDug,dug} from './world.js'
+import {height,removeSolid,dig} from './world.js'
 import {cover} from './flora.js'
-import {settlementAt,denAt} from './layout.js'
-import {pieces} from './items.js'
+import {parts,edgeKind,tall,placement,zone} from './construction.js'
+import {createCastleWars} from './castle-wars.js'
+import {createHouse} from './house.js'
+import {pieces,items} from './items.js'
+import {plans,materials} from './blueprints.js'
+import {fortArt} from './fort-art.js'
 import {sound} from '../ape/foley.js'
 const {sin,cos,PI,round,abs,max,min,hypot}=Math,C=3,H=2.8,wood=0xb99a76,dark=0x7d6248,light=0xd9b98d
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
@@ -13,6 +17,7 @@ const planks=(b,w,h,y,d,o={})=>{const n=round(w/.375);for(let i=0;i<n;i++)b.box(
 const frame=(b,h=H)=>{for(const s of [-1,1])b.box(s*(C/2-.08),0,0,.17,h,.2,{l:L.beam,c:dark});b.box(0,h-.17,0,C,.17,.2,{l:L.beam,c:wood});b.box(0,0,0,C,.14,.2,{l:L.beam,c:wood})}
 const W=(top=H,o={})=>({x:0,z:0,w:C/2,d:.11,top,...o})
 export const pieceArt={
+  ...fortArt,
   foundation(b){b.box(0,-3.2,0,C,3.1,C,{l:L.stone,c:0xb9b3a4,b:.03});for(let i=0;i<8;i++)b.box(-C/2+(i+.5)*C/8,-.1,0,C/8-.01,.1,C,{l:L.plank,c:b.pick([wood,0xa88a68,0xc4a67e]),g:'z'});for(const s of [-1,1]){b.box(0,-.24,s*(C/2-.06),C+.04,.22,.16,{l:L.beam,c:dark});b.box(s*(C/2-.06),-.24,0,.16,.22,C+.04,{l:L.beam,c:dark})}return [{x:0,z:0,w:C/2,d:C/2,top:0,ramp:0}]},
   floor(b){for(let i=0;i<8;i++)b.box(-C/2+(i+.5)*C/8,-.1,0,C/8-.01,.1,C,{l:L.plank,c:b.pick([wood,0xa88a68,0xc4a67e]),g:'z'});for(const k of [-1,0,1])b.box(0,-.26,k*(C/2-.1),C,.17,.15,{l:L.beam,c:dark});return [{x:0,z:0,w:C/2,d:C/2,top:0,bottom:-.26}]},
   wall(b){frame(b);planks(b,C-.3,H-.3,.14,.11);b.beam([-C/2+.2,.2,.09],[C/2-.2,H-.3,.09],.12,{c:dark});return [W()]},
@@ -36,39 +41,109 @@ export const pieceArt={
   planter(b){b.box(0,0,0,1.5,.42,.7,{l:L.plank,c:0x9c7350});b.box(0,.38,0,1.36,.06,.56,{l:L.earth,c:0x4a3626});for(let i=0;i<9;i++){const x=-.6+(i%5)*.3,z=i>4?.14:-.14;for(let k=0;k<4;k++)b.beam([x,.42,z],[x+b.r(-.16,.16),.42+b.r(.2,.42),z+b.r(-.13,.13)],.035,{l:L.cloth,c:b.pick([0x4f7a36,0x7f9a3c,0x5f8f3a]),t2:.01})}return [{x:0,z:0,w:.75,d:.35,top:.45}]},
   table(b){b.box(0,.74,0,1.8,.1,.95,{l:L.plank,c:light,g:'x'});for(const x of [-.75,.75])for(const z of [-.36,.36])b.box(x,0,z,.11,.74,.11,{l:L.beam,c:dark});b.cyl(.3,.84,.1,.08,.1,.16,{l:L.brick,c:0xc97a4e,n:9});b.cyl(-.35,.84,-.1,.17,.2,.05,{l:L.brick,c:0x5d7a80,n:11});for(const s of [-1,1])b.box(0,.4,s*.85,1.6,.08,.3,{l:L.plank,c:wood,g:'x'}),b.box(-.6,0,s*.85,.1,.4,.24,{l:L.beam,c:dark}),b.box(.6,0,s*.85,.1,.4,.24,{l:L.beam,c:dark});return [{x:0,z:0,w:.9,d:.48,top:.84}]},
   banner(b){b.cyl(0,-.5,0,.06,.05,4.2,{l:L.bark,c:wood,n:7});b.beam([-.1,3.5,0],[1.0,3.5,0],.06,{c:dark});b.cloth([.05,3.46,.02],[.95,3.46,.02],[.95,1.7,.06],[.05,1.7,.06],.08,{c:cloths[3],stripe:0xe9dcc0,n:6,m:8});return []}}
+for(const plan of plans)pieceArt[plan.id]=b=>{
+  for(const p of plan.tiles)b.at(p.x,p.y,p.z,p.r*PI/2,0,0,1,()=>pieceArt[p.k](b))
+  return []
+}
 function planks_(b,x,w,h,y){const n=2;for(let i=0;i<n;i++)b.box(x-w/2+(i+.5)*w/n,y,0,w/n-.012,h,.11,{l:L.plank,c:b.pick([wood,0xa88a68]),g:'y'})}
-const cellKind=new Set(['foundation','floor','roof','ridge','stairs','ramp']),edgeKind=new Set(['wall','window','door','half','stonewall','fence','spikes','gable']),tall=new Set(['wall','window','door','stonewall'])
 export function createBuild(G,surfaces){
   const P=G.town.pieces,kit=G.kit,ghostU={value:new T.Vector4(.2,1,.4,.6)},ghostM=kitMaterial(G.gfx,surfaces,{ghost:ghostU});ghostM.depthWrite=false
-  const made=new Map();for(const [k,f] of Object.entries(pieceArt)){const b=new Builder(k.length*17+k.charCodeAt(0));const solids=f(b);const g=b.geometry();P.define('b-'+k,[[g,kit]],null,{range:420,shadow:110});made.set(k,{g,solids})}
+  const made=new Map();for(const [k,f] of Object.entries(pieceArt)){const b=new Builder(k.length*17+k.charCodeAt(0));const solids=f(b);const g=b.geometry();g.computeBoundingBox();P.define('b-'+k,[[g,kit]],null,{range:420,shadow:110});made.set(k,{g,solids})}
   const ghost=new T.Mesh(made.get('wall').g,ghostM);ghost.visible=false;ghost.castShadow=false;G.overlay.add(ghost)
   const brush=new T.Mesh(new T.RingGeometry(.92,1,48),new T.MeshBasicMaterial({color:0xffe08a,transparent:true,opacity:.9,depthTest:false}));brush.rotation.x=-PI/2;brush.visible=false;G.overlay.add(brush)
-  const list=new Map(),ray={o:V(),d:V()};let rot=0,spot=null
+  const gates=new Set(),list=new Map(),ray={o:V(),d:V()};let rot=0,spot=null
   const B=G.build={active:false,index:0,tool:'build',list,pieces,made,
     solidsOf:p=>p.solids,
     // o: {id,k,x,y,z,r,by}
-    place(o){if(list.has(o.id)||!made.has(o.k))return;const m=made.get(o.k),yaw=o.r*PI/2+(o.a||0),q={...o,yaw};q.piece=P.add('b-'+o.k,mat4(o.x,o.y,o.z,yaw),q)
-      q.solids=placeSolids(m.solids.map(s=>s.rz!=null?{...s,yaw:PI/2,w:s.d,d:s.w,ramp:s.rz}:s),o.x,o.y,o.z,yaw,{built:o.id});q.solids.forEach(s=>{if(s.ramp===0)delete s.ramp})
-      if(o.k==='torch'||o.k==='campfire'){q.lamp={x:o.x,y:o.y+(o.k==='torch'?1.75:.6),z:o.z,c:0xffb070,p:o.k==='torch'?11:16};G.town.extra.push(q.lamp)}
-      if(o.k==='campfire'){q.station={kind:'cook',x:o.x,z:o.z,r:2.2,built:o.id};G.town.smokes.push(q.smoke=[o.x,o.y+1,o.z,.8])}if(o.k==='bench')q.station={kind:'bench',x:o.x,z:o.z,r:2,built:o.id};if(o.k==='bed')q.station={kind:'bed',x:o.x,z:o.z,r:2,built:o.id};if(o.k==='chest')q.station={kind:'store',x:o.x,z:o.z,r:1.8,built:o.id};if(o.k==='planter')q.station={kind:'planter',x:o.x,z:o.z,r:1.9,built:o.id}
-      if(q.station)G.town.stations.push(q.station);q.flat=o.k==='foundation'||(o.k==='floor'||o.k==='ramp')&&o.y-height(o.x,o.z)<2?1.9:pieces.find(p=>p.id===o.k).free?.9:0;if(q.flat){cover(o.x,o.z,q.flat,true,G.flora.variants);G.flora.refresh()}list.set(o.id,q);return q},
-    remove(id){const q=list.get(id);if(!q)return;P.remove(q.piece);q.solids.forEach(removeSolid);const rm=(l,x)=>{const i=l.indexOf(x);if(i>=0)l.splice(i,1)};if(q.lamp)rm(G.town.extra,q.lamp);if(q.station)rm(G.town.stations,q.station);if(q.smoke)rm(G.town.smokes,q.smoke);if(q.flat){cover(q.x,q.z,q.flat,false,G.flora.variants);G.flora.refresh()}list.delete(id);return q},
+    place(o){
+      if(!parts.has(o.k)||parts.get(o.k).tiles)return
+      const old=list.get(o.id)
+      if(old&&['k','x','y','z','r','a','open'].every(k=>o[k]===old[k]))return old
+      if(old)B.remove(o.id)
+      const art=o.k==='gate'&&o.open?'raised':o.k,yaw=o.r*PI/2+(o.a||0),q={...o,yaw,art}
+      q.piece=P.add(o.k==='gate'?'b-gateFrame':'b-'+art,mat4(o.x,o.y,o.z,yaw),q)
+      if(o.k==='gate'){
+        const target=o.open?2.18:0
+        q.lift=old?.lift??target
+        q.leaf=P.add('b-gateLeaf',mat4(o.x,o.y+q.lift,o.z,yaw),q)
+        if(q.lift!==target)gates.add(q)
+      }
+      list.set(o.id,q)
+      B.breach(q,false)
+      const light={bastion:[4.45,10],torch:[1.75,11],campfire:[.6,16],lamp:[1.5,12],books:[2.2,6],lily:[1,4]}[o.k]
+      if(light){
+        q.lamp={x:o.x,y:o.y+light[0],z:o.z,c:o.k==='lily'?0xff937c:0xffb070,p:light[1]}
+        G.town.extra.push(q.lamp)
+      }
+      if(o.k==='campfire')G.town.smokes.push(q.smoke=[o.x,o.y+1,o.z,.8])
+      const station={campfire:'cook',bench:'bench',bed:'bed',chest:'store',planter:'planter',table:'table',gate:'gate',ballista:'ballista',standard:'standard'}[o.k]
+      if(station){
+        q.station={kind:station,x:o.x,y:o.y,z:o.z,r:o.k==='campfire'?2.2:1.9,built:o.id}
+        G.town.stations.push(q.station)
+      }
+      q.flat=o.k==='foundation'||(o.k==='floor'||o.k==='ramp')&&o.y-height(o.x,o.z)<2?1.9:parts.get(o.k).free&&o.y-height(o.x,o.z)<2?.9:0
+      if(q.flat){cover(o.x,o.z,q.flat,true,G.flora.variants);G.flora.refresh()}
+      return q
+    },
+    breach(q,on){
+      if(q.piece.hidden===on)return
+      q.piece.hidden=on
+      if(q.leaf)q.leaf.hidden=on
+      q.solids?.forEach(removeSolid)
+      const shapes=made.get(q.art).solids.map(s=>s.rz!=null?{...s,yaw:PI/2,w:s.d,d:s.w,ramp:s.rz}:s)
+      q.solids=on?[]:placeSolids(shapes,q.x,q.y,q.z,q.yaw,{built:q.id})
+      for(const s of q.solids){
+        if(s.ramp===0)delete s.ramp
+        if(s.bottom==null&&q.k!=='foundation'&&!s.ramp)s.bottom=q.y-.1
+      }
+    },
+    remove(id){const q=list.get(id);if(!q)return;P.remove(q.piece);if(q.leaf){P.remove(q.leaf);gates.delete(q)}q.solids.forEach(removeSolid);const rm=(l,x)=>{const i=l.indexOf(x);if(i>=0)l.splice(i,1)};if(q.lamp)rm(G.town.extra,q.lamp);if(q.station)rm(G.town.stations,q.station);if(q.smoke)rm(G.town.smokes,q.smoke);if(q.flat){cover(q.x,q.z,q.flat,false,G.flora.variants);G.flora.refresh()}list.delete(id);return q},
     clear(){for(const id of [...list.keys()])B.remove(id)},
-    toggle(on=!B.active){B.active=on;ghost.visible=brush.visible=false;G.combat.cancel();G.hud.build();sound('take')},
-    cost(p){const k=1-.15*G.growth.rank('mason');return Object.fromEntries(Object.entries(p.cost).map(([i,n])=>[i,max(1,Math.ceil(n*k))]))}}
+    toggle(on=!B.active){
+      B.active=on;B.moving=null;ghost.visible=brush.visible=false
+      G.combat.cancel();G.combat.lock=null;G.hud.build();sound('take')
+    },
+    choose(i){B.index=i;B.tool='build';B.moving=null;rot=0;G.hud.build()},
+    cost:p=>materials(p,G.growth.rank('mason'),parts),
+    grid:true
+  }
+  const {planSpot,freeSpot}=placement(G,B)
+  B.update=dt=>{
+    for(const q of gates){
+      const lift=q.open?min(2.18,q.lift+dt*4):max(0,q.lift-dt*5.5)
+      q.leaf.c.y+=lift-q.lift;q.leaf.m.elements[13]=q.y+lift;q.lift=lift
+      if(lift===(q.open?2.18:0))gates.delete(q)
+    }
+    B.war.tick(dt)
+  }
+  B.practice=()=>{
+    // Only boot calls this in a temporary solo game. No character or
+    // world is written and no materials enter normal progression.
+    const spot=planSpot(parts.get('court'),{x:25.5,z:264},0)
+    G.world.op({k:'plan',plan:'court',id:'practice',x:spot.x,y:+spot.y.toFixed(2),z:spot.z,r:0})
+    Object.assign(G.save.bag,{wood:240,fibre:160,stone:240,clay:70,ore:25,resin:24,herb:20,silk:20,petal:20,arrow:96,bone:24})
+    G.save.arms.push('broadsword','woodbow')
+    Object.assign(G.save,{weapon:'broadsword',bow:'woodbow',hand:'melee'})
+    G.player.reset(25.5,270.43,0);G.player.zoom=7;G.player.pitch=.28;G.world.clock=.38;G.refresh()
+    G.hud.banner('Castle Wars practice','E to lift the gate · E at the standard to start')
+  }
+  B.war=createCastleWars(G,B)
+  B.house=createHouse(G,B)
   function cast(){ // march the view ray to the ground or a built surface
     G.camera.getWorldDirection(ray.d);ray.o.copy(G.camera.position);const start=G.player.arm*.9,q=V();let hit=null;for(let t=start;t<start+11;t+=.12){q.copy(ray.o).addScaledVector(ray.d,t);if(q.y<max(height(q.x,q.z),-.4)){hit=q.clone();break}
       for(const p of list.values()){if(p.k!=='foundation'&&p.k!=='floor')continue;if(abs(q.x-p.x)<C/2&&abs(q.z-p.z)<C/2&&q.y<p.y&&q.y>p.y-.35){hit=q.clone();hit.y=p.y;hit.on=p;break}}if(hit)break}
     if(!hit){hit=q.copy(ray.o).addScaledVector(ray.d,start+4.5).clone()}return hit}
   const rayD=(x,y,z)=>{const v=V(x-ray.o.x,y-ray.o.y,z-ray.o.z),t=max(0,v.dot(ray.d));return v.addScaledVector(ray.d,-t).length()+abs(t-G.player.arm-4)*.10}
-  const at=(f,x,y,z)=>{for(const p of list.values())if(f(p.k)&&abs(p.x-x)<.2&&abs(p.y-y)<.2&&abs(p.z-z)<.2)return p}
+  const at=(f,x,y,z)=>{for(const p of near)if(f(p.k)&&abs(p.x-x)<.2&&abs(p.y-y)<.2&&abs(p.z-z)<.2)return p}
   const E=[[0,1.5,0],[1.5,0,1],[0,-1.5,2],[-1.5,0,3]]
-  function sockets(k){const out=[],near=[...list.values()].filter(p=>hypot(p.x-G.p.x,p.z-G.p.z)<13&&!pieces.find(q=>q.id===p.k).free)
+  let near=[]
+  function sockets(k){const out=[];near=[...list.values()].filter(p=>hypot(p.x-G.p.x,p.z-G.p.z)<18&&!parts.get(p.k).free)
     const add=(x,y,z,r)=>out.push({x,y,z,r})
     for(const p of near){const base=p.k==='foundation'||p.k==='floor'
       if(k==='foundation'&&p.k==='foundation')for(const [dx,dz] of E)add(p.x+dx*2,p.y,p.z+dz*2,rot)
+      if(k==='bastion'&&base)for(const [dx,dz,r] of [[1,1,0],[1,-1,1],[-1,-1,2],[-1,1,3]])add(p.x+1.5*dx,p.y,p.z+1.5*dz,(r+rot)%4)
       if(k==='ramp'&&base)E.forEach(([dx,dz,r])=>add(p.x+dx*2,p.y,p.z+dz*2,r))
-      if(edgeKind.has(k)&&k!=='gable'&&base)E.forEach(([dx,dz,r])=>add(p.x+dx,p.y,p.z+dz,(r+(rot&2))%4))
+      if(edgeKind.has(k)&&k!=='gable'&&k!=='pediment'&&base)E.forEach(([dx,dz,r])=>add(p.x+dx,p.y,p.z+dz,(r+(rot&2))%4))
       if(edgeKind.has(k)&&tall.has(p.k))add(p.x,p.y+H,p.z,(p.r+(rot&2))%4)
       if(k==='stairs'&&base)add(p.x,p.y,p.z,rot)
       if((k==='floor'||k==='roof'||k==='ridge')&&tall.has(p.k)){const s=p.r%2?[1.5,0]:[0,1.5];add(p.x+s[0],p.y+H,p.z+s[1],rot);add(p.x-s[0],p.y+H,p.z-s[1],rot)}
@@ -79,27 +154,101 @@ export function createBuild(G,surfaces){
     }return out}
   const group=k=>k==='foundation'||k==='floor'?q=>q==='foundation'||q==='floor':k==='roof'||k==='ridge'?q=>q==='roof'||q==='ridge':edgeKind.has(k)?q=>edgeKind.has(q):q=>q===k
   function find(p){const hit=cast(),k=p.id;let best=null,score=2.6
-    if(p.free){const y=hit.on?hit.y:max(height(hit.x,hit.z),-9);let top=y;for(const q of list.values())if((q.k==='foundation'||q.k==='floor')&&abs(hit.x-q.x)<1.5&&abs(hit.z-q.z)<1.5&&q.y<=hit.y+.6&&q.y>top)top=q.y;return {x:hit.x,y:top,z:hit.z,r:0,a:rot*PI/4+G.player.yaw*-1,ok:hypot(hit.x-G.p.x,hit.z-G.p.z)<9&&top>-.3}}
+    if(p.tiles)return planSpot(p,hit,rot)
+    if(p.free)return freeSpot(p,hit,rot)
     for(const s of sockets(k)){if(at(group(k),s.x,s.y,s.z))continue;if(k==='foundation'&&(height(s.x,s.z)>s.y+.5||height(s.x,s.z)<s.y-3.2))continue;const d=rayD(s.x,s.y+(edgeKind.has(k)?1.2:0),s.z);if(d<score){score=d;best=s}}
     if(best)return {...best,ok:true}
-    if(['foundation','pillar','fence','spikes','stonewall','half'].includes(k)){const x=round(hit.x/1.5)*1.5,z=round(hit.z/1.5)*1.5;let y=height(x,z);if(k==='foundation'){for(const a of [-1.4,1.4])for(const b of [-1.4,1.4])y=max(y,height(x+a,z+b));y=max(y,0)+.22}return {x,y,z,r:rot,ok:hypot(x-G.p.x,z-G.p.z)<10&&!at(group(k),x,y,z)}}
+    if(['foundation','pillar','fence','spikes','stonewall','half','gate','bastion'].includes(k)){const x=round(hit.x/1.5)*1.5,z=round(hit.z/1.5)*1.5;let y=height(x,z);if(k==='foundation'){for(const a of [-1.4,1.4])for(const b of [-1.4,1.4])y=max(y,height(x+a,z+b));y=max(y,0)+.22}return {x,y,z,r:rot,ok:hypot(x-G.p.x,z-G.p.z)<10&&!at(group(k),x,y,z)}}
     return {x:hit.x,y:hit.y+.05,z:hit.z,r:rot,ok:false,why:k==='roof'||k==='floor'||k==='ridge'?'Needs a wall to rest on':'Needs a foundation or floor'}}
-  const zone=(x,z)=>settlementAt(x,z,3)?'This ground belongs to '+settlementAt(x,z,3).name:denAt(x,z,-4)?'Nothing stands long in a den':null
-  function target(){let b=null,s=1.6;cast();for(const p of list.values()){const m=made.get(p.k).g;if(!m.boundingSphere)m.computeBoundingSphere();const c=m.boundingSphere.center,x=p.x+c.x*cos(p.yaw)+c.z*sin(p.yaw),z=p.z-c.x*sin(p.yaw)+c.z*cos(p.yaw);if(hypot(x-G.p.x,z-G.p.z)>9)continue;const d=rayD(x,p.y+max(p.k==='foundation'?0:c.y,0),z);if(d<s){s=d;b=p}}return b}
+  // Intersect the actual oriented bounds. This lets a rug or chest win
+  // over the floor underneath, including on a second storey.
+  const localRay=new T.Ray(),inv=new T.Matrix4(),hit=V()
+  function target(){
+    G.camera.getWorldDirection(ray.d);ray.o.copy(G.camera.position)
+    let best=null,dist=11
+    for(const q of list.values()){
+      if(hypot(q.x-G.p.x,q.z-G.p.z)>10)continue
+      inv.copy(q.piece.m).invert()
+      localRay.origin.copy(ray.o).addScaledVector(ray.d,max(0,G.player.arm-.35)).applyMatrix4(inv)
+      localRay.direction.copy(ray.d).transformDirection(inv)
+      if(!localRay.intersectBox(made.get(q.art).g.boundingBox,hit))continue
+      const d=hit.distanceTo(localRay.origin)
+      if(d<dist){best=q;dist=d}
+    }
+    return best
+  }
+  function preview(k,p,color){
+    ghost.geometry=made.get(k).g;ghost.position.set(p.x,p.y,p.z)
+    ghost.rotation.y=p.r*PI/2+(p.a||0);ghost.scale.setScalar(1.004)
+    ghost.visible=true;ghostU.value.set(...color,.62)
+  }
+  function changeTool(tool){B.moving=null;B.tool=tool;G.hud.build()}
+  function denied(why){G.hud.toast(why);sound('impact')}
+  const fix=n=>+n.toFixed(2)
   let last=0
   B.tick=(dt,I)=>{
-    if(I.hit('build')){B.toggle();return}if(!B.active)return
-    if(I.hit('menu')||I.hit('aim')&&B.tool==='build'){}
-    if(I.wheel){if(B.tool==='build'){B.index=(B.index+(I.wheel>0?1:-1)+pieces.length)%pieces.length}else B.size=min(5,max(1.2,(B.size||2.2)-I.wheel*.3));G.hud.build()}
-    if(I.hit('quick')){rot=(rot+1)%(pieces[B.index].free?8:4)}
-    if(I.hit('school')||I.hit('vine')){B.tool={build:'remove',remove:'dig',dig:'raise',raise:'build'}[B.tool];G.hud.build()}
-    for(let i=1;i<=4;i++)if(I.hit('m'+i)){B.tool=['build','remove','dig','raise'][i-1];G.hud.build()}
+    if(I.hit('build')){B.toggle();return}
+    if(!B.active)return
+    if(I.hit('lock')){G.ui.open('construction',pieces[B.index].cat);return}
+    if(B.moving&&(I.hit('aim')||list.get(B.moving.id)!==B.moving)){changeTool('remove');return}
+    if(I.wheel&&!B.moving){
+      if(B.tool==='build')B.index=(B.index+(I.wheel>0?1:-1)+pieces.length)%pieces.length
+      else B.size=min(5,max(1.2,(B.size||2.2)-I.wheel*.3))
+      G.hud.build()
+    }
+    if(I.hit('quick'))rot=(rot+1)%(pieces[B.index].free?8:4)
+    if(I.hit('guard')){B.grid=!B.grid;G.hud.build()}
+    if(I.hit('school')||I.hit('vine'))changeTool({build:'remove',remove:'dig',dig:'raise',raise:'build'}[B.tool])
+    for(let i=1;i<=4;i++)if(I.hit('m'+i))changeTool(['build','remove','dig','raise'][i-1])
     ghost.visible=brush.visible=false
-    if(B.tool==='build'){const p=pieces[B.index];rot%=p.free?8:4;spot=find(p);const no=zone(spot.x,spot.z),poor=!G.can(B.cost(p));ghost.geometry=made.get(p.id).g;ghost.position.set(spot.x,spot.y,spot.z);ghost.rotation.y=spot.r*PI/2+(spot.a||0);ghost.scale.setScalar(1.004);ghost.visible=true;ghostU.value.set(...(spot.ok&&!no&&!poor?[.25,.95,.5]:[1,.2,.12]),.62);B.hint=no||(!spot.ok?spot.why||'Too far away':poor?'Not enough materials':'')
-      if(I.hit('light')){if(B.hint){G.hud.toast(B.hint);sound('impact');return}G.pay(B.cost(p));G.world.op({k:'build',o:{id:G.net.pid+'-'+Date.now().toString(36)+(last++%36).toString(36),k:p.id,x:+spot.x.toFixed(2),y:+spot.y.toFixed(2),z:+spot.z.toFixed(2),r:spot.r,a:spot.a?+spot.a.toFixed(2):0}});sound('impact');G.fx.dust?.(V(spot.x,spot.y,spot.z),8);G.stat('built',1);G.xp(3,'maker')}}
-    else if(B.tool==='remove'){const t=target();B.hint=t?'':'Look at something you built';if(t){ghost.geometry=made.get(t.k).g;ghost.position.set(t.x,t.y,t.z);ghost.rotation.y=t.yaw;ghost.scale.setScalar(1.02);ghost.visible=true;ghostU.value.set(1,.25,.12,.7);if(I.hit('light')){const p=pieces.find(p=>p.id===t.k);for(const [i,n] of Object.entries(p.cost)){const k=Math.floor(n*.75);if(k)G.give(i,k,true)}if(t.k==='chest'){const s=G.world.store[t.id];for(const [i,n] of Object.entries(s||{}))G.give(i,n,true)}G.world.op({k:'unbuild',id:t.id});sound('impact')}}}
+    if(B.tool==='build'){
+      const p=pieces[B.index],cost=B.moving?{}:B.cost(p)
+      rot%=p.free?8:4
+      spot=find(p)
+      const short=Object.entries(cost).filter(([k,n])=>G.count(k)<n)
+      let why=zone(spot.x,spot.z)||(!spot.ok?spot.why||'Too far away':'')
+      if(!why&&list.size+(B.moving?0:p.tiles?.length||1)>4000)why='World building limit reached'
+      if(!why&&short.length)why='Need '+short.map(([k,n])=>(n-G.count(k))+' '+items[k].name).join(' · ')
+      if(!why&&p.id==='foundation'){
+        for(const q of list.values())if(q.k==='foundation'&&abs(q.x-spot.x)<2.95&&abs(q.z-spot.z)<2.95){why='Foundations overlap';break}
+      }
+      preview(p.id,spot,why?[1,.22,.12]:[.25,.95,.55])
+      B.hint=why
+      if(I.hit('light')){
+        if(why)return denied(why)
+        const pos={x:fix(spot.x),y:fix(spot.y),z:fix(spot.z),r:spot.r,a:fix(spot.a||0)}
+        if(B.moving){
+          if(!G.world.op({k:'relocate',id:B.moving.id,...pos}))return denied('This piece is no longer available')
+          changeTool('remove')
+        }else{
+          const id=G.net.pid+'-'+Date.now().toString(36)+'-'+(last++).toString(36)
+          const n=p.tiles?.length||1
+          if(!G.world.op(p.tiles?{k:'plan',plan:p.id,id,...pos}:{k:'build',o:{id,k:p.id,...pos}}))return denied('Cannot build here')
+          G.pay(cost);G.stat('built',n);G.xp(3*n,'maker')
+          G.hud.build()
+        }
+        sound('impact');G.fx.dust?.(V(spot.x,spot.y,spot.z),8)
+      }
+    }else if(B.tool==='remove'){
+      const t=target()
+      if(!t){B.hint='Look at something you built';return}
+      const p=parts.get(t.k),active=B.war.active&&B.war.protected(t)
+      preview(t.art,t,active?[1,.7,.2]:[1,.25,.12])
+      B.hint=active?'In use during Castle Wars':p.name+(p.free?' · E to move':'')
+      if(active)return
+      if(I.hit('use')&&p.free){
+        B.choose(pieces.indexOf(p));B.moving=t
+        rot=((round(t.yaw*4/PI)%8)+8)%8;G.hud.build()
+      }else if(I.hit('light')){
+        if(t.k==='chest'&&Object.keys(G.world.store[t.id]||{}).length)return denied('Empty the chest or move it with E')
+        const refund=B.cost(p)
+        G.world.op({k:'unbuild',id:t.id})
+        for(const [i,n] of Object.entries(refund))if(n>=2)G.give(i,Math.floor(n*.75),true)
+        sound('impact')
+      }
+    }
     else{const h=cast(),r=B.size||2.2,no=zone(h.x,h.z);B.hint=no||(hypot(h.x-G.p.x,h.z-G.p.z)>9?'Too far away':'');brush.visible=true;brush.position.set(h.x,max(height(h.x,h.z),0)+.12,h.z);brush.scale.setScalar(r);brush.material.color.set(B.hint?0xff5030:B.tool==='dig'?0xffe08a:0x9ce07a)
-      B.wait=max(0,(B.wait||0)-dt);if(I.down('light')&&!B.wait&&!B.hint){const up=B.tool==='raise';if(up&&!G.can({clay:1})){G.hud.toast('Raising ground needs clay. Dig some first.');B.wait=.6;return}B.wait=.28;if(up)G.pay({clay:1});G.world.op({k:'dig',x:+h.x.toFixed(2),z:+h.z.toFixed(2),r:+r.toFixed(1),a:up?.4:-.4});if(!up&&Math.random()<.4)G.give(Math.random()<.72?'clay':'stone',1);sound('step');G.fx.dust?.(V(h.x,height(h.x,h.z),h.z),10)}}
+      B.wait=max(0,(B.wait||0)-dt);if(I.down('light')&&!B.wait&&!B.hint){const up=B.tool==='raise';if(up&&!G.can({clay:1})){G.hud.toast('Raising ground needs clay. Dig some first.');B.wait=.6;return}B.wait=.28;if(up)G.pay({clay:1});G.world.op({k:'dig',x:+h.x.toFixed(2),z:+h.z.toFixed(2),r:+r.toFixed(1),a:up?.4:-.4});if(!up&&Math.random()<.4)G.harvest(Math.random()<.72?'clay':'stone',1);sound('step');G.fx.dust?.(V(h.x,height(h.x,h.z),h.z),10)}}
   }
   B.digAt=(x,z,r,a)=>{dig(x,z,r,a);G.terrain.touch?.(x,z,r)}
   return B

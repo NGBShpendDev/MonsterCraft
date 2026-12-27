@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 258">
+<defs>
+  <linearGradient id="mist" x2="0" y2="1">
+    <stop stop-color="#143d38" stop-opacity="0"/><stop offset=".68" stop-color="#428679" stop-opacity=".68"/><stop offset="1" stop-color="#0f2a27" stop-opacity="0"/>
+  </linearGradient>
+  <radialGradient id="haze">
+    <stop stop-color="#f0c779" stop-opacity=".65"/><stop offset="1" stop-color="#84bea4" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="sun" x2="0" y2="1">
+    <stop stop-color="#ffdf94"/><stop offset="1" stop-color="#efb657" stop-opacity="0"/>
+  </linearGradient>
+  <g id="cypress">
+    <path d="M48 151q10-14 8-52L41 86l16 9-1-24L25 42l26 17-6-23 13 28 4-16 2-35 5 44 21-20-11 17 31-13-44 26-2 22 22-13-21 21q-2 43 16 54z"/>
+    <path d="M15 51q-15-3-6-12-12-13 14-16-6-6 15-8 0-8 11-6 19-17 41 2 20-2 17 11 15-6 20 8 16 10-4 17l-2 24-4-21-2 35-5-38-10 2-2 12-1-14-6-3-1 17-4-23-7 4-1 11-3-15q-18 7-31 4l-3 18-2-16-9 6-2 25-3-23-4 5-3 36z"/>
+    <path d="M33 90q-12 1-11-7-15-3-7-8 9-5 17-3 10-6 15 3 8 0 7 8l-10-2-5 17-1-12-7 4-4 23-1-21zM78 80q-10-5 4-9 2-7 20-4 6-4 14 4l6 5-11 4-3 21-3-22-6 2-3 13-2-12-10-1-3 11z"/>
+  </g>
+  <path id="reed" d="M0 80l-6-49 9 31Q5 18 17 0L8 52l11-23-10 36q12-16 29-20L9 80zm5-8L-28 24Q-7 38 5 61Z"/>
+</defs>
+<path fill="url(#mist)" d="M0 0h600v258H0z"/>
+<ellipse cx="343" cy="152" rx="190" ry="105" fill="url(#haze)"/>
+<circle cx="343" cy="153" r="53" fill="url(#sun)"/>
+<g fill="none" stroke="#ebd49b" opacity=".55">
+ <circle cx="343" cy="153" r="60"/><circle cx="343" cy="153" r="66" stroke-dasharray="1 6"/>
+ <path d="M343 72v21m-5-11 5-8 5 8-5 8zM252 131h60m51-12h53m-46 6h33m-144 14h73"/>
+</g>
+<g fill="#204941">
+  <use href="#cypress" transform="translate(148 106) scale(.5)"/><use href="#cypress" transform="translate(195 124) scale(.38)"/>
+  <use href="#cypress" transform="translate(221 125) scale(.4)"/><use href="#cypress" transform="translate(265 140) scale(.27)"/>
+  <use href="#cypress" transform="translate(383 145) scale(.22)"/><use href="#cypress" transform="translate(409 113) scale(.47)"/>
+  <use href="#cypress" transform="translate(469 92) scale(.64)"/>
+  <path d="M0 184l141-25 67 18 39-6 49 9 36-5 26 6 43-9 31 4 61-14 107 21v6H0Z"/>
+</g>
+<g fill="#132f2c">
+ <use href="#cypress" transform="translate(64 71) scale(.82)"/><use href="#cypress" transform="translate(120 102) scale(.59)"/>
+ <use href="#cypress" transform="translate(438 97) scale(.65)"/>
+ <path d="m331 124 12 4 12-10-11 14zm-33-9 7 3 10-7-9 10zm26-12 5 2 6-5-6 8z"/>
+</g>
+<g stroke="#eacc8b" opacity=".6">
+  <path d="M287 189h122m-115 5h67m-16 3h39m-66 5h57m-77 6h53m-10 7h30m-55 9h43m-18 5h13m-20 7h6M202 200h70m140 10h50"/>
+</g>
+<g fill="#081c1a">
+ <use href="#cypress" transform="translate(-65 12) scale(1.37)"/><use href="#cypress" transform="translate(501 57) scale(1.1)"/>
+ <path d="M0 187l76 6 48-8 97 14-105 4 41 4-15 5 103 13-95 7 145 15 305 14H0Zm600-7-27 12-31 6-17-9-86 6-3 7-28 3 61 5-8 5 51 5-99 14 49-2-87 26h225Z"/>
+ <use href="#reed" transform="translate(33 130)"/><use href="#reed" transform="translate(76 171) scale(.73)"/>
+ <use href="#reed" transform="translate(101 186) scale(.66)"/><use href="#reed" transform="translate(162 202) scale(.5)"/>
+ <use href="#reed" transform="translate(545 124) scale(-1.4 1.4)"/><use href="#reed" transform="translate(474 180) scale(-.76 .76)"/>
+ <use href="#reed" transform="translate(435 203) scale(-.5 .5)"/>
+</g>
+</svg>
