@@ -18,7 +18,7 @@ const fade=u=>min(1,u*10,(1-u)*2)
 const palette={wave:0x4cdfff,fork:0xffdf7b,hail:0x80deff,flame:0xff5b21,fault:0xffa248}
 const variants={magic:[0xffb236,0x7baaff],staff:[0xcaff83,0xff8239],elements:[0x86ecff,0xff5217],
   warden:[0xffd06a,0x5effdc],sky:[0xfc89f0,0x71cdff]}
-const colorOf=a=>a.m.variant?variants[a.id][a.m.variant-18]:palette[a.m.form]??tint(a.id)
+const colorOf=a=>a.m.color??(a.m.variant?variants[a.id][a.m.variant-18]:palette[a.m.form]??tint(a.id))
 
 // Tapered crescent with a flared leading edge and a softer trailing edge.
 // All attacks reuse the same two geometries, even during a multi-hit spin.
@@ -247,6 +247,8 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
    })
  }
  function begin(a){
+   // Steel, wood and fists. No sigils: only the swing, sparks and dirt.
+   if(a.plain)return
    if(a.raptor||a.harvest)arts.followThrough(a)
    strokes.begin(a)
    const {m,dir}=a,f=m.form,c=colorOf(a),d=m.contact,yaw=atan2(dir.x,dir.z)
@@ -348,7 +350,21 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
      },a)
    }
  }
+ function strike(a,point,r,victims){
+   const {m,dir,beat}=a,f=m.form,at=point.clone(),c=colorOf(a),yaw=atan2(dir.x,dir.z),center=up(at,1.05),last=beat===a.beats.length-1
+   const slam=f==='smash'||f==='leap'||f==='wheel'&&last,spin=f==='spin'||f==='wheel'||f==='cut'&&a.chain===2,reverse=(beat+a.chain)%2?-1:1
+   if(f==='cry'){for(let j=0;j<3;j++)arc(up(at,.35+j*.6),c,2.2+j*1.1,yaw,0,true,.42+.12*j);burst(up(at,1.7),c,2.2,18);return}
+   if(!['thrust','flurry','bash'].includes(f)){const o=slam?up(at,.2):center,tilt=slam?0:spin?.2*reverse:f==='cross'?.8*reverse:.42*reverse
+     arc(o,c,slam?r*1.05:r,yaw,tilt,spin||slam,slam?.42:.27,reverse);if(!slam)arc(up(o,.10),0xfff6dc,r*.86,yaw,tilt*1.2,spin,.18,reverse)}
+   if(slam){impacts.burst('dust',at,min(r,m.ultimate?7:4.4),true);burst(up(at,.3),0xb99a6c,r*.8,m.ultimate?40:20)}
+   for(const e of victims.slice(0,4)){
+     const hit=up(e.pos,min(e.h*.5,2.2)).addScaledVector(dir,-min(1.2,(e.r||.5)*.7)),angle=f==='thrust'||f==='flurry'?PI/2:slam?-PI/2:reverse===1?.42:PI-.42
+     sparks(hit,a.spark??c,yaw,angle,f==='thrust'||f==='flurry'?tau:1.5);burst(hit,a.spark??c,1.1,m.ultimate?16:9)
+     const light=glow(a.spark??0xfff0cf,1);light.position.copy(hit);add(light,.2,u=>{light.scale.setScalar(1.7*(1+u));light.material.opacity=.7*(1-u)})}
+   if(victims.length)fx.flash(center,a.spark??0xffe2b0,m.ultimate?3:1)
+ }
  function contact(a,point,r,victims,reacted){
+   if(a.plain)return strike(a,point,r,victims)
    const {m,dir,beat}=a,ult=m.ultimate,f=m.form,at=point.clone()
    let c=colorOf(a)
    if(f==='volcano'&&!m.variant)c=[0x62dfff,0xff5921,0xffdf7b][beat]
@@ -445,7 +461,7 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
    const at=p.clone(),dir=direction.clone()
    dir.y=0;dir.normalize()
    const yaw=atan2(dir.x,dir.z)
-   if(!reduced())batch(glyph(id),tint(id),parry?6:4,parry?.38:.29,(q,u,i,b)=>{
+   if(id==='magic'&&!reduced())batch(glyph(id),tint(id),parry?6:4,parry?.38:.29,(q,u,i,b)=>{
      const r=(.28+.78*ease(u))*(parry?1:.7)
      q.position.copy(at).addScaledVector(dir,parry?.86+.52*u:-.68*u)
      q.position.x+=cos(yaw)*r*sin(b);q.position.z-=sin(yaw)*r*sin(b)
@@ -457,9 +473,8 @@ export function createStyleFx(scene,hero,p,fx,combat,forms,ornaments,shapes,redu
  }
  function reflect(e){
    const dir=e.pos.clone().sub(p).normalize()
-   strokes.reflect(dir)
-   fx.seal(up(p,1.3).add(dir),0x7bffe1,3,dir)
-   burst(up(p,1.4),0x90ffda,2)
+   sparks(up(p,1.3).addScaledVector(dir,.7),0xffe6b0,atan2(-dir.x,-dir.z),PI/2,tau)
+   burst(up(p,1.3).addScaledVector(dir,.7),0xffe6b0,1.4)
  }
  function tick(dt,a){
    // Both projectile and technique contacts have resolved for this frame.

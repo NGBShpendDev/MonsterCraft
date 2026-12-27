@@ -37,7 +37,7 @@ export function weaponTrail(scene,hero,low,reduced){
    const life=reduced()?.074:style==='sky'?.16:.132
    for(const row of rows)row.age+=dt
    while(rows.length&&rows.at(-1).age>life+.061)spare.push(rows.pop())
-   if(a&&(a.m?.duel||a.m?.art||a.id==='staff'||a.id==='sky')&&dt>0){
+   if(a&&a.m?.form!=='hurl'&&a.m?.form!=='cry'&&(a.m?.duel||a.m?.art||a.id==='staff'||a.id==='sky')&&dt>0){
      const color=a.m?.color??tint(a.id)
      if(style!==a.id||lastTint!==color){
        style=a.id;lastTint=color;trail.material.color.setHex(color)

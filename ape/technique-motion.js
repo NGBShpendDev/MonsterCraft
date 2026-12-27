@@ -6,12 +6,38 @@ const {sin,PI}=Math
 const rest={lean:0,twist:0,bank:0,sink:0,right:0,left:0,reach:0,open:0,pitch:0,roll:0,turn:0,flip:0,knee:0,
   hipX:0,hipZ:0,hipTurn:0,plant:0,stepLift:0,trailLift:0,spreadFeet:0}
 
+// Throws, flurries, shouts, leaps and the footwork under a bow. The bow arm
+// and the string hand are solved to the bow itself in archer.js.
+function weaponPose(a,pose){
+ const {m,age:t}=a,f=m.form,c=m.contact,d=m.duration
+ const weight=s(t,0,c*.55)*(1-s(t,d*.74,d)),hit=s(t,c*.62,c+.04)*(1-s(t,c+.10,Math.min(d,c+.42))),wind=Math.max(0,weight-hit)
+ if(f==='hurl')return Object.assign(pose,{twist:.62*hit-.66*wind,lean:.42*hit-.22*wind,right:-2.5*wind-1.25*hit,left:-1.15*wind+.4*hit,
+   reach:-.35*wind+.62*hit,pitch:1.35*weight,roll:-.12*weight,sink:.05*wind+.10*hit,hipZ:.13*hit-.05*wind,open:.15*weight})
+ if(f==='flurry'){
+   let k=0,side=1;a.beats.forEach((b,i)=>{const w=s(t,b-.10,b)*(1-s(t,b+.01,b+.12));if(w>k){k=w;side=i%2?-1:1}})
+   const last=a.beats.at(-1),big=s(t,last-.1,last)*(1-s(t,last+.12,d))
+   return Object.assign(pose,{lean:.22*weight+.2*k+.16*big,twist:(.5*k-.3)*weight+.12*side*k,right:-.55*weight-.45*k,left:.3*k-.2*weight,
+     reach:.95*k+.2*big,pitch:1.49*weight,roll:(-.2+.2*side*k)*weight,open:.12*weight,sink:.09*weight+.05*big,hipZ:.06*k+.08*big,
+     turn:a.m.around?2*PI*s(t,.12,last+.05):0})
+ }
+ if(f==='cry')return Object.assign(pose,{lean:-.26*hit+.18*wind,sink:.10*wind,open:1.05*hit,left:-1.0*hit+.2*wind,right:-1.7*hit+.1*wind,reach:.2*hit,pitch:-.35*hit})
+ if(f==='leap'){
+   const up=s(t,.06,c*.45)*(1-s(t,c-.17,c)),down=s(t,c-.15,c+.02)*(1-s(t,d-.32,d)),load=s(t,0,.1)*(1-s(t,.12,.26))
+   return Object.assign(pose,{lean:.52*down-.34*up,sink:.13*load+.17*down,right:-2.35*up-.7*down,left:-1.9*up+.2*down,pitch:-1.0*up+2.3*down,
+     reach:.5*down,twist:.3*down,knee:.95*up,open:.2*up})
+ }
+ if(f==='hop')return Object.assign(pose,{lean:-.2*weight,knee:.6*weight,open:.1*weight})
+ if(f==='lance'||f==='rain')return Object.assign(pose,{sink:.09*weight,lean:-.05*weight})
+ return Object.assign(pose,{sink:.03*weight})
+}
+export const weaponForms=new Set(['hurl','flurry','cry','leap','shot','fan','hop','lance','rain','volley'])
 // Offsets in the skeleton's local frame. Each stroke passes the target at the
 // same time as its hit test. Rotations through full turns use unwrapped angles.
 export function techniquePose(a){
  if(!a)return rest
  const {m,age:t,chain}=a,f=m.form,c=m.contact,d=m.duration
  const pose={...rest}
+ if(weaponForms.has(f))return weaponPose(a,pose)
  if(m.duel)return duelPose(a,pose)
  if(m.art)return branchPose(a,pose)
  const spin=f==='spin'||f==='cut'&&chain===2
@@ -517,6 +543,10 @@ export function techniquePose(a){
 // Relax into a different guard when locked on. Blend back to the ordinary
 // walk, traversal and work poses as soon as the stance is no longer useful.
 const guards={
+ blade:{twist:-.34,pitch:.55,roll:-.5,sink:.055,left:-.45,right:-.35},
+ spear:{twist:-.42,pitch:1.2,roll:-.25,sink:.06,left:-.4,right:-.2},
+ brawn:{twist:-.25,pitch:.1,roll:-.4,sink:.075,left:-.95,right:-.75},
+ bow:{sink:.02},
  magic:{twist:.18,pitch:-.23,roll:.37,left:-.63,right:-.32,open:.21},
  staff:{twist:-.38,pitch:.75,roll:-.42,sink:.055,left:-.55,right:-.2},
  elements:{twist:.24,pitch:-.45,roll:.49,open:.34,left:-.92},

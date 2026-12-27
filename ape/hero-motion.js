@@ -5,6 +5,7 @@ import {combatPose,carryMotion} from './technique-motion.js'
 import {shoulderRig} from './art/hero/shoulders.js'
 import {traversalPose,handContacts,releaseBlend} from './parkour-pose.js'
 import {saddleMotion,saddleHands} from './saddle-motion.js'
+import {archer} from './archer.js'
 
 const {PI,sin,cos,min,max,abs,hypot,atan2}=Math
 const {clamp,damp,lerp,smoothstep}=MathUtils
@@ -114,7 +115,8 @@ function taskPose(u,type,act,petting) {
   return {reach,stroke:hit-.48*wind}
 }
 
-export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
+const relax_=r=>r>.5
+export function heroMotion(rig,root,body,staff,bow,string,flicker) {
   const pose=new Map(),angles=new Euler(),articulate=shoulderRig(rig)
   pose.local=new Map()
   function set(name,x,y=0,z=0,order='YXZ',local=false) {
@@ -129,7 +131,10 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
   const sides=['l','r'],soles={l:{pitch:0,bank:0},r:{pitch:0,bank:0}}
   const fightingPose=combatPose(),castingMotion=carryMotion()
   const plant=handContacts(rig),release=releaseBlend(rig)
-  const wild=wildPose(root,pose,plant)
+  const wild=wildPose(root,pose,plant),facing={fx:0,fz:1}
+  const place=(side,target,weight,yaw)=>{facing.fx=sin(yaw);facing.fz=cos(yaw);if(weight>.002)plant(facing,{target,side,s:side==='l'?1:-1,weight})}
+  const shoot=archer(rig,root,body,bow,string,place)
+  let relax=1,loose=0,brace2=0,drawn=0
   const riding=saddleMotion(),hold=saddleHands(rig,root)
   let stow=0,returnStaff=0
   let phase=0,speed=0,ride=0,air=0,turn=0,drive=0,ready=0
@@ -158,7 +163,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
   }
 
   let linkWeight=0,pivotPhase=0,pivotWeight=0
-  return function animate(dt,t,state) {
+  return function animate(dt,t,state,held={}) {
     const combat=fightingPose(state,dt),act=state.work||state.concord?{...combat}:combat
     const freeHands=state.concord&&!state.work&&!state.parkour&&!state.technique&&!state.dodge&&
       !state.cast&&!state.parry&&!state.hit
@@ -175,6 +180,8 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
       // Combat and trade tools must be at full scale when their sockets are sampled.
       returnStaff=stow=0
     }
+    const busy=state.technique||state.guarded||state.locked||cast||work||pk||state.bow?.aim
+    relax=damp(relax,busy?0:1,busy?22:5,dt);loose=damp(loose,held.empty||held.rest?.[0]>1?relax:0,9,dt);drawn=damp(drawn,held.hand==='bow'&&state.bow?.aim?1:0,16,dt)
     const running=min(state.wild?10.5:9,state.speed||0),flying=!!state.airborne&&!state.ride
     const grounded=!state.ride&&!flying
     const blend=release(move,flying&&!act.flip&&!cast&&!dodge,dt)
@@ -287,7 +294,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     const lean=.21*braceFall+.32*greet+.18*quick+.17*spring+.34*plunge-.14*bound+.46*riseOnRoad-.18*plantStop-.12*careful-.26*slide+(rider?.lean||0)+act.lean+.045+(pk?.lean||0)+.32*gait*mz+.18*push+.13*ride+.39*tuck+.48*cushion+
       .24*catchWeight-.082*wind-.073*check+.048*returnArc+
       1.25*evade+.1*ready+.15*strike+.17*slam-.15*lift-.22*flinch+.29*stroke+.016*breath
-    const twist=-.31*bound+.22*turn*pivotWeight-.17*quick*dx+(rider?.twist||0)-.26*sight+act.twist+(pk?.twist||0)+.22*swing*mz+.17*lead*tuck-.09*wind+.42*strike-.26*pull+.39*sweep-.32*guard+
+    const twist=-1.02*drawn-.31*bound+.22*turn*pivotWeight-.17*quick*dx+(rider?.twist||0)-.26*sight+act.twist+(pk?.twist||0)+.22*swing*mz+.17*lead*tuck-.09*wind+.42*strike-.26*pull+.39*sweep-.32*guard+
       .12*check-.19*returnArc+.21*catchWeight*catchX+
       .19*evade+.25*flinch+.15*stroke+.06*shift+.54*combo
     const tilt=-.56*wild.bank-.32*quick*dx-.29*edge*slide+.16*bound+(rider?.tilt||0)+act.bank+gesture.bank+(pk?.tilt||0)-.3*bank-.18*mx*gait-.16*evade*dx-.14*flinch+.055*swing+.045*shift-.29*brace-.18*catchWeight*catchX
@@ -445,11 +452,11 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
       const reachUp=pk?1.82*pk.hands+.45*pk.pull:0
       const open=pk?.vault||0
       const catchArm=catchWeight*(.21*s*catchX-.23*catchZ)
-      set('upperarm_'+side,arm+catchArm-sight*(right?.41:.91)+(right?act.right+gesture.recoil:act.left+gesture.guide)+.52*balance-.8*evade+.14*flinch+(right?0:.32*brace)-reachUp+(right?.99:.26)*open,
+      set('upperarm_'+side,arm+(right?.2*loose:0)+catchArm-sight*(right?.41:.91)+(right?act.right+gesture.recoil:act.left+gesture.guide)+.52*balance-.8*evade+.14*flinch+(right?0:.32*brace)-reachUp+(right?.99:.26)*open,
         -s*(.16+.28*guard+.14*reach),-s*(PI/2-act.open-spread*free-.22*(1-free)-.83*(right?open:0)-.5*(pk?.wall||0)),'XYZ')
       const elbow=right ? -.97+.68*strike-.25*wind-.48*pull+.23*stroke-.26*check-.21*returnArc :
         -.29+.22*greet-.77*gait+.24*pump-.38*ride-.51*guard+.09*reach-.43*tuck
-      set('lowerarm_'+side,elbow+sight*(right?.24:-.3)+(right?act.reach:0)-.12*ready-.24*flinch-.76*evade+(right?0:.74*brace),-s*(right?.21+.36*guard:.31+.21*guard))
+      set('lowerarm_'+side,elbow+(right?.62*loose:0)+sight*(right?.24:-.3)+(right?act.reach:0)-.12*ready-.24*flinch-.76*evade+(right?0:.74*brace),-s*(right?.21+.36*guard:.31+.21*guard))
       set('hand_'+side,right?.13-.19*strike+.27*wind:.05+.18*pump,0,-s*(.09+.18*guard))
       if(cinema&&right&&!cinema.armed){
         set('upperarm_r',-.19-.93*cinema.gesture,.14,1.36-.36*cinema.gesture,'XYZ')
@@ -461,7 +468,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
         set('lowerarm_l',-.29-.44*weight,-.31-.05*weight)
         set('hand_l',.05,-.14*weight,-.09)
       }
-      const grip=wild.grip>.16?wild.grip:cinema&&right&&!cinema.armed?.19:rider?.78+.14*rider.clamp:lerp(right?.88:max(.04,.23+.43*gait+.28*ride+.24*ready-.43*strike-.2*reach+.05*breath),.12+.23*(pk?.hands||0),stow)
+      const grip=wild.grip>.16?wild.grip:cinema&&right&&!cinema.armed?.19:rider?.78+.14*rider.clamp:lerp(right?(held.empty?.42:.88):held.hand==='bow'?.86:max(.04,.23+.43*gait+.28*ride+.24*ready-.43*strike-.2*reach+.05*breath),.12+.23*(pk?.hands||0),stow)
       for(const digit of ['index','middle','ring','pinky','thumb']){
         for(let k=1;k<=3;k++){
           const thumb=digit==='thumb'
@@ -476,6 +483,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
       (.21*descent-.53*tuck-.31*rise*air)*(1-strike)+
       (1.04+.63*gait)*strike+.38*follow-.95*lift-.68*pull+.49*slam+.81*stroke+.22*guard-.27*returnArc-.42*catchWeight,
       .07+.45*sweep+.31*combo,act.roll+gesture.spiral+.16+carry+.11*swing+.18*wind-.34*strike-.65*sweep-.99*guard+.25*air+combo+.34*cushion+.24*catchWeight,'ZXY')
+    if(held.rest&&relax>.001){staff.rotation.x=lerp(staff.rotation.x,held.rest[0]+.12*swing+.03*breath,relax*(1-evade));staff.rotation.z=lerp(staff.rotation.z,held.rest[1]+carry,relax*(1-evade))}
     // Turn the line across the knuckles toward the shaft. Limit wrist
     // deviation and let the existing forearm twist joints share the rotation.
     across.set(0,0,1)
@@ -489,6 +497,7 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     if(pk)plant(move,pk)
     if(blend)blend()
     if(rider)hold(smoothstep(ride,.2,.91),rider.tilt)
+    const aiming=held.hand==='bow'?shoot(dt,state.bow,held):(bow.visible=false,0)
     rig.bones.middle_01_r.getWorldPosition(palm)
     rig.bones.middle_03_r.getWorldPosition(finger)
     // Seat the leather in the hollow between the curled fingers and thumb.
@@ -500,9 +509,10 @@ export function heroMotion(rig,root,body,staff,flutter,flicker,shield) {
     finger.set(.026,-.026,0).applyQuaternion(staff.quaternion)
     staff.position.copy(palm).addScaledVector(finger,staff.scale.x)
     staff.visible=stow<.93
-    flutter(dt,t,moving*(1-(pk?.load||0)),ride,evade+.58*tuck+.72*(pk?.vault||0)+.82*wild.sit+.55*wild.run+.47*wild.swim,stride)
-    flicker(t,max(cast,.9*strike),state.spell,evade)
-    shield(t,max(guard,ward))
+    // The other hand joins on long hafts whenever the weapon is being used.
+    brace2=damp(brace2,held.two&&!relax_(relax)&&!evade&&!pk&&!state.dodge&&!state.ride?1:0,15,dt)
+    if(brace2>.01){body.updateMatrixWorld(true);finger.set(-.026,held.rest?.[0]===.04?.36:-.17,0);staff.localToWorld(finger);rig.bones.upperarm_l.getWorldPosition(palm);const far=palm.distanceTo(finger);place('l',finger,brace2*(1-smoothstep(far,.60,.86)),root.rotation.y)}
+    flicker(t,held.hand==='magic'?max(cast,.9*strike,.55*guard):0,state.spell)
     return wild.swim<.08&&!state.wild?.sit&&(landed||contact&&running>.7&&slide<.15&&!quick)
   }
 }

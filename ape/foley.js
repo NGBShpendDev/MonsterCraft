@@ -104,7 +104,7 @@ export function dialogueBus(){
 
 // Short transients give each discipline a distinct attack and decay.
 export function techniqueSound(id,phase,i=0){
- const [body,air]=({staff:[126,930],elements:[88,2300],warden:[416,3400],sky:[270,1450],magic:[610,4400]})[id]
+ const [body,air]=({staff:[126,930],blade:[190,2600],spear:[230,3000],brawn:[92,620],bow:[300,2100],elements:[88,2300],warden:[416,3400],sky:[270,1450],magic:[610,4400]})[id]
  if(phase==='rise'||phase==='swing'){
    const d=phase==='rise'?.82:.29
    voice(air*.25,air*1.7,d,.38,true)
@@ -118,11 +118,19 @@ export function techniqueSound(id,phase,i=0){
  if(id==='warden'||id==='magic'||phase==='block'){
    voice(body*2.43,body*2.35,.82,.11,false,.012)
    voice(body*3.82,body*3.67,.53,.055,false,.036)
- }else if(id==='staff')voice(940,265,.095,.21,false,.015)
+ }else if(id==='staff'||id==='brawn')voice(940,265,.095,.21,false,.015)
+ else if(id==='blade'||id==='spear'){voice(2950,2700,.10,.075,false,.006);voice(4200,900,.07,.2,true,.004)}
  else voice(air*.3,air,.42,.26,true,.046)
  if(heavy)voice(320,60,.92,.52,true,.11)
 }
 
+// Wood creaking, a string let go, and a shaft arriving.
+export function bowSound(phase,k=1){
+ if(phase==='draw'){voice(180,250,.34,.05,false);voice(900,1500,.3,.07,true);return}
+ if(phase==='loose'){voice(240+130*k,90,.13,.26);voice(1900,420,.10,.34*k+.1,true);voice(3300,2100,.22,.10*k,true,.02);return}
+ if(phase==='stick'){voice(520,130,.07,.20);voice(2300,500,.05,.18,true);return}
+ voice(300,70,.10,.26);voice(1500,260,.09,.30,true)
+}
 // A short contact transient under the individual weapon and spell sounds.
 export function impactSound(weight,breakthrough){
  voice(185+110*weight,50-weight*17,.11+.16*weight,.14+.17*weight)

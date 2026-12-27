@@ -8,7 +8,7 @@ import {extname,join,normalize,dirname} from 'node:path'
 import {fileURLToPath} from 'node:url'
 const root=dirname(fileURLToPath(import.meta.url)),port=+(process.env.PORT||4310)
 const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.css':'text/css','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.glb':'model/gltf-binary','.bin':'application/octet-stream','.svg':'image/svg+xml','.woff2':'font/woff2'}
-const open=/^\/(index\.html|view\.html|mv\.html|style\.css|src\/|ape\/|vendor\/|models\/|textures\/|data\/|icons\/|fonts\/)/
+const open=/^\/(index\.html|view\.html|mv2?\.html|style\.css|src\/|ape\/|vendor\/|models\/|textures\/|data\/|icons\/|fonts\/)/
 export const server=http.createServer((q,r)=>{
   let p;try{p=decodeURIComponent(new URL(q.url,'http://x').pathname)}catch{r.writeHead(400);return r.end()}
   if(p==='/')p='/index.html'

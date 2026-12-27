@@ -9,8 +9,8 @@ export const mastered=owns=>owns(8)&&owns(9)
 export const conjunctive=(id,i)=>i===16||i===17||i===masteryNode
 // Extra diagonal links allow hybrid builds to change branches partway down.
 const crossings={
- magic:{14:6,15:7},staff:{14:6},elements:{15:7},
- warden:{2:5,4:5},sky:{2:5,15:7},fire:{4:5,14:6},
+ magic:{14:6,15:7},
+ fire:{4:5,14:6},
  ice:{2:5,4:5,14:6,15:7},dark:{2:5,14:6,15:7}
 }
 function prerequisites(id,i){
@@ -52,38 +52,25 @@ export function refundTalents(record,persist){
 }
 export const dragonId=id=>id==='cinder'?'fire':id
 export const routesByTree={
- magic:['Nova','Moonwell'], staff:['Bamboo storm','Iron mountain'], elements:['Monsoon','Eruption'],
- warden:['Retribution','Sanctuary'],sky:['Falcon','Tempest'],
- fire:['Wildfire','Rebirth'],ice:['Shatter','Glacier'],dark:['Hunger','Veil'],
- vitality:['Vanguard','Renewal'],cooking:['Banquet','Remedies'],fishing:['Deepwater','Pearl diving'],
- foraging:['Bloom','Apothecary'],woodcutting:['Timber','Heartwood'],construction:['Masonry','Stewardship'],taming:['Outrider','Beastkeeper']
+ magic:['Nova','Moonwell'],blade:['Whirlwind','Headsman'],spear:['Tidal reach','Lancer'],brawn:['Wrecker','Mountain'],bow:['Skirmisher','Marksman']
 }
-// Ultimate variants use the style's existing contact frames and rig.
+// [name, icon, text, power, reach, effect] for the two finishers of each school.
 export const ultimates={
  magic:[
   ['Sun Burial','sun','Collapse a 5 m star for 295 power. Deal 50% more to marked targets.',295,5],
   ['Moon Prison','ice','Freeze a 10 m circle, mark survivors and restore 40 mana.',145,10]],
- staff:[
-  ['Reed Cyclone','spiral','Four 9 m sweeps. Every hit wave that connects restores 8 stamina.',47,9],
-  ['Quake Bell','hammer','Three soft blows set up a crushing sixfold slam that stuns lesser foes.',36,6]],
- elements:[
-  ['White Squall','ice','Three waves in 11 m leave survivors soaked and frozen.',65,11],
-  ['Caldera','peak','Three volcanic hits in 6 m. The final eruption scorches survivors for 4s.',89,6]],
- warden:[
-  ['Last Judgment','return','Radiate 260 power in 8 m. Deal 50% more with a primed Riposte.',260,8],
-  ['Mercy Gate','wall','Strike in 11 m, restore 45 health and gain a 10s guard.',120,11]],
- sky:[
-  ['Raptor Dive','dive','Strike a 6 m circle for 290 power plus 30% per air hit.',290,6],
-  ['Storm Choir','wing','Sweep a 13 m crater, restore 50 stamina and refresh all Sky techniques.',158,13]],
- fire:[
-  ['Ashen Sun','sun','Ignite a 9 m circle for triple breath damage. Burns linger for 6s.',3,9],
-  ['Phoenix Song','flame','Sear a 6 m circle for double breath damage. Restore full dragon HP and 40 hero HP.',2,6]],
- ice:[
-  ['Glass Avalanche','peak','Strike in 8 m for triple breath damage. Double it against already frozen foes.',3,8],
-  ['Winter Palace','ice','Freeze an 11 m circle for 6s and grant 6s of 30% damage reduction. Elites slow instead.',2,11]],
- dark:[
-  ['Devour Light','soul','Drain a 5 m circle for quadruple breath damage. Double the hit below half health.',4,5],
-  ['Midnight Pact','star','Drain a 12 m circle for double breath damage. Restore all mana and stamina.',2,12]]
+ blade:[
+  ['Reed Cyclone','spiral','Four 9 m sweeps. Each one that lands returns 8 stamina.',47,9,{on:{stam:8},each:1}],
+  ['Headsman','hammer','Three soft cuts, then one that hits six times as hard and stuns lesser foes.',36,6,{last:6,stun:1.6}]],
+ spear:[
+  ['Forest of Points','spiral','Thrust in every direction. Each hit slows for 3s.',34,8,{narrow:0,around:1,slow:3}],
+  ['King’s Lance','dive','Six light thrusts, then one that hits seven times as hard and ignores armour.',22,8,{last:7,bare:1}]],
+ brawn:[
+  ['Avalanche','peak','Come down over a 12 m circle for 170 power and slow all it touches.',170,12,{slow:4}],
+  ['Skullsplitter','hammer','Come down on a 4.5 m circle for 340 power.',340,4.5]],
+ bow:[
+  ['Burning Sky','flame','The same storm of arrows, each one alight.',18,60,{burn:4}],
+  ['Heron’s Eye','dive','One arrow, 420 power. It ignores armour and stops for nothing.',420,90,{beats:null,contact:1.0,duration:1.5,n:1,bare:1,pierce:1,great:1}]]
 }
 export const ultNodes=[18,19]
 export function chosen(data){
@@ -102,34 +89,34 @@ export const pathNodes={
   ['Blast Lens','flame','Fireburst deals 20% more damage.'],['Cold Orbit','ice','Glacial Lock freezes ordinary enemies for 2s longer.'],
   ['Blue Giant','bolt','Stormcall chains to two additional targets.'],['Silver Thread','swift','Soul Siphon recharges 2s sooner.'],
   ['Falling Skies','sun','Empowered Stormcall drops a star, even without Starfall trained. Its impact deals 60% more damage.'],['Clarity','study','Arc Bolt costs no mana.']],
- staff:[
-  ['Red Reed','staff','Reed Cut deals 20% more damage.'],['Knotwork','cross','Split Bamboo costs 10 less stamina.'],
-  ['Hook Step','swift','Vault Step travels and reaches 3 m farther.'],['Deep Bell','hammer','Bell Breaker reaches 2 m farther.'],
-  ['Flourish','slash','The third cut restores 12 stamina.'],['Iron Root','shield','Bell Breaker restores 8 health on hit.'],
-  ['Full Circle','spiral','Thresh sweeps 2 m farther.'],['Reverse','return','Split Bamboo recharges 2s sooner.'],
-  ['Harvest Moon','sun','Primed Thresh deals another 35% damage.'],['Fracture','peak','Bell Breaker deals 40% more damage.'],
-  ['River Bend','water','Vault Step refreshes Thresh on hit.'],['Twin Scars','cross','Split Bamboo deals 25% more damage.']],
- elements:[
-  ['Rain Caller','water','Undertow costs no mana.'],['Coal Vein','peak','Fault Line recharges 2s sooner.'],
-  ['Rime Field','ice','Hail covers 2 extra metres.'],['Hot Spring','flame','Flash Boil costs 8 less mana.'],
-  ['Static Mist','bolt','Forked Sky deals 25% more damage.'],['Magma','peak','Fault Line deals 30% more damage.'],
-  ['Undercurrent','wave','Undertow restores 6 mana on hit.'],['Blowout','flame','Flash Boil gains 2 m of radius.'],
-  ['Deep Winter','ice','Hail freezes soaked foes for 5s.'],['Steam Bath','heart','Reacting Flash Boil heals 12 health.'],
-  ['Thunderhead','bolt','Conducting lightning refreshes Hail.'],['Lava Flow','peak','Fault Line reaches 8 m farther.']],
- warden:[
-  ['Brass Rim','shield','Shield Edge reaches 1.5 m farther.'],['Quiet Mind','heart','Vigil recharges 3s sooner.'],
-  ['Rippling Vow','return','Riposte costs no stamina.'],['Vesper','bell','Toll reaches 3 m farther.'],
-  ['Challenge','shield','Shield Edge deals 30% more damage.'],['Alms','heart','Vigil restores 12 more health.'],
-  ['Wrath','return','Riposte deals 25% more damage.'],['Pilgrim','swift','Stillwater costs no stamina.'],
-  ['Verdict','hammer','Rebuke deals 65 damage instead of 35.'],['Absolution','wall','Blocking a strike heals 10 health.'],
-  ['Bell Tower','bell','A primed Riposte refreshes Toll on hit.'],['Evening Star','star','Toll refreshes Vigil on hit.']],
- sky:[
-  ['Swift Talon','wing','Wingbeat reaches 2 m farther.'],['Airfoil','swift','Cloudstep costs no stamina.'],
-  ['Osprey','rise','Updraft deals 30% more damage.'],['Wind Harp','spiral','Gale Wheel reaches 3 m farther.'],
-  ['Plummet','dive','Kingfisher costs no stamina.'],['Featherlight','wing','Airborne Wingbeat restores 10 stamina.'],
-  ['Crosswind','slash','Cloudstep deals 35% more damage.'],['Halo','spiral','Gale Wheel recharges 2s sooner.'],
-  ['Hunting Cry','dive','Kingfisher gains 60% per air hit instead of 40%.'],['Second Sky','rise','Updraft refreshes Cloudstep on hit.'],
-  ['Eagle Eye','star','Kingfisher gains 3 m of radius.'],['Wind Song','spiral','Gale Wheel deals 30% more damage.']]
+ blade:[
+  ['First Blood','slash','Slash deals 20% more damage.',{i:0,pow:.2}],['Crossroads','cross','Twin Cut costs 10 less stamina.',{i:4,cost:-10}],
+  ['Long Step','swift','Lunge travels and reaches 3 m farther.',{i:1,travel:3}],['Deep Cut','hammer','Cleave reaches 2 m farther.',{i:3,reach:2}],
+  ['Flourish','slash','The third slash returns 12 stamina.',{i:0,third:{stam:12}}],['Iron Root','shield','Cleave heals 8 health on hit.',{i:3,on:{heal:8}}],
+  ['Full Circle','spiral','Whirl reaches 2 m farther.',{i:2,reach:2}],['Reverse','return','Twin Cut is ready 2s sooner.',{i:4,cd:-2}],
+  ['Harvest Moon','sun','A doubled Whirl deals another 35% damage.',{i:2,reapPow:.35}],['Fracture','peak','Cleave deals 40% more damage.',{i:3,pow:.4}],
+  ['River Bend','water','A Lunge that lands readies Whirl again.',{i:1,on:{refresh:2}}],['Twin Scars','cross','Twin Cut deals 25% more damage.',{i:4,pow:.25}]],
+ spear:[
+  ['Quick Point','spear','Jab deals 20% more damage.',{i:0,pow:.2}],['Easy Throw','throw','Hurl costs 10 less stamina.',{i:3,cost:-10}],
+  ['Long Charge','swift','Charge travels and reaches 3 m farther.',{i:1,travel:3}],['Deep Thrust','dive','Skewer reaches 2 m farther.',{i:4,reach:2}],
+  ['Rhythm','slash','The third jab returns 12 stamina.',{i:0,third:{stam:12}}],['Heart Seeker','heart','Skewer heals 8 health on hit.',{i:4,on:{heal:8}}],
+  ['Roundhouse','spiral','Sweep reaches 2 m farther.',{i:2,reach:2}],['Quick Return','return','Hurl is ready 2s sooner.',{i:3,cd:-2}],
+  ['Undertow','wave','A doubled Sweep deals another 35% damage.',{i:2,reapPow:.35}],['Through and Through','peak','Skewer deals 40% more damage.',{i:4,pow:.4}],
+  ['Flow','water','A Charge that lands readies Sweep again.',{i:1,on:{refresh:2}}],['Barbed Head','fang','Hurl leaves a wound that bleeds for 4s.',{i:3,on:{burn:4}}]],
+ brawn:[
+  ['Hard Swing','fist','Swing deals 20% more damage.',{i:0,pow:.2}],['Deep Lungs','bell','War Cry costs no stamina.',{i:4,cost:-10}],
+  ['Battering Ram','swift','Shoulder Charge travels and reaches 3 m farther.',{i:1,travel:3}],['Wide Slam','peak','Ground Slam reaches 2 m farther.',{i:3,reach:2}],
+  ['Drumbeat','slash','The third swing returns 12 stamina.',{i:0,third:{stam:12}}],['Stone Skin','shield','Ground Slam heals 8 health on hit.',{i:3,on:{heal:8}}],
+  ['Full Turn','spiral','Haymaker reaches 2 m farther.',{i:2,reach:2}],['Loud Voice','return','War Cry is ready 4s sooner.',{i:4,cd:-4}],
+  ['Wrecking Ball','sun','A doubled Haymaker deals another 35% damage.',{i:2,reapPow:.35}],['Fault Finder','hammer','Ground Slam deals 40% more damage.',{i:3,pow:.4}],
+  ['Rebound','water','A Shoulder Charge that lands readies Haymaker again.',{i:1,on:{refresh:2}}],['Warpath','flame','War Cry lasts 6s longer.',{i:4,cry:6}]],
+ bow:[
+  ['Heavy Draw','bow','Draw Shot deals 20% more damage.',{i:0,pow:.2}],['Wide Fan','cross','Fan looses two more arrows.',{i:1,extra:2}],
+  ['Pinning Shot','fang','Fully drawn arrows slow their target for 2s.',{i:0,full:{slow:2}}],['Long Rain','rain','Arrow Rain covers 2 m more.',{i:4,radius:2}],
+  ['Calm Breath','heart','Fully drawn hits return 8 stamina.',{i:0,full:{stam:8}}],['Lifeline','drain','Piercer heals 8 health on hit.',{i:3,on:{heal:8}}],
+  ['Thrift','study','Fan uses only one arrow.',{i:1,ammo:1}],['Quick Clouds','return','Arrow Rain is ready 3s sooner.',{i:4,cd:-3}],
+  ['Tailwind','swift','A Spring Back that lands readies Fan again.',{i:2,on:{refresh:1}}],['Broadhead','dive','Piercer deals 40% more damage.',{i:3,pow:.4}],
+  ['Eagle Eye','star','Fully drawn arrows are 15% more likely to strike true.',{i:0,full:{crit:.15}}],['Downpour','wave','Arrow Rain deals 35% more damage.',{i:4,pow:.35}]]
 }
 export const dragonNodes={
  fire:[
