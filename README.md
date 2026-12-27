@@ -34,7 +34,7 @@ Characters save in each player's own browser. Menu, Settings has graphics qualit
 
 ## Finding things in the menus
 
-- Press **/** to search in Craft, the stable, the field guide, Town, shops, chests or the controls list. In Craft, search the current category by ingredient or recipe. Select a recipe for the materials you have and the amount you need.
+- Press **/** to search in Craft, the stable, the field guide, Town, shops, chests or the controls list. In Craft, use **All recipes** to search across categories. Press **Enter** and use the arrow keys to browse matches.
 - In **Hunts** (**L**), select a trophy to inspect its beast, then track it or put a marker on the map. Choose **Pin to HUD** on a job to focus on that contract. Unpin to see the other jobs again.
 - On either map (**M**), scroll to zoom and drag to pan. Click to place a marker. Select the percentage to reset the view. With the map focused, use the arrow keys, plus, minus or zero.
 - Shop quantities apply to the unit price and show the total before buying or selling. Chest transfers default to a full stack. Choose **1**, **5** or **10** to split a stack instead.
@@ -68,7 +68,10 @@ The host can press **E** at a war standard to start Castle Wars or at an ember b
 
 - Solo play pauses in menus and when you leave the window. Shared worlds keep running. Continuing restores your vitals, timed effects and world marker. Reopening after a death returns you home at the usual coin cost.
 - Press **M** to mark a town, home, nearby station or any point on the map. Follow the arrow and distance at the upper right. The dashed line shows the direct bearing, including across water.
-- Press **J** to show craftable items, pin a recipe or make up to five batches. The buttons show how many items you get before cooking bonuses. Hover over the larger batch for its total material cost.
+- Press **J** for the workshop. Sort by **Closest first** to see what you can make now and which recipes need the fewest extra supplies. Star a design to save it. **Recently made** lists the last eight different recipes you made this session.
+- Drag the preview to see a weapon or armour piece from another angle, or select **Item art**. Check stat changes and set bonuses before spending your materials. **Make & equip** puts the new item on immediately.
+- For supplies, use **−**, **+** or **Max** to plan up to five batches. The materials list shows the full cost and what will remain. The output is the guaranteed quantity before possible cooking bonuses. Follow an ingredient marked **›** to its recipe and use **Back** to return.
+- Pin a multi-batch order to track the remaining costs and output on the HUD. The order counts down as you craft and clears at completion. Single-batch pins stay until you unpin them. A missing station has a map shortcut. Replacing a marker changes your existing destination.
 - Press **L** to find the board that owes you a reward, or abandon an unfinished job. Gathering jobs count resources harvested in the field.
 - Tap **E** once to gather, hold it to keep gathering or carving, and move or dodge to stop. Hold **E** beside a fallen friend until the revive finishes.
 - Face the water and press **E** to cast. When the float dips, press **E** again. Reel within 0.38 seconds for four extra XP.
@@ -141,6 +144,7 @@ node tools/test-skills-ui.mjs
 node tools/test-folio.mjs
 node tools/test-watch.mjs
 node tools/test-armory.mjs
+node tools/test-workbench.mjs
 node --test tools/test-land.mjs
 ```
 

@@ -1,9 +1,8 @@
-import {items} from './items.js'
 import {tames} from './pets.js'
 import {guideTier} from './growth.js'
 
 // Filter in place. Keeping the canvases mounted preserves their camera, pose and drag state.
-export function createIndex(G,{menu,pic,glyph,esc,sel,plan,meter,flag}){
+export function createIndex(G,{menu,pic,glyph,esc,sel,meter,flag}){
   const q=s=>menu.querySelector(s)
   const search=text=>`<label class="folio-find"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="m12 12 6 6"/></svg>
     <input type="search" maxlength="60" aria-label="${text}" placeholder="${text}" autocomplete="off"><kbd>/</kbd></label>`
@@ -21,45 +20,6 @@ export function createIndex(G,{menu,pic,glyph,esc,sel,plan,meter,flag}){
       if(b?.matches('[data-inspect]'))b.click()
     }
   })
-  function workshop(list){
-    function inspect(row){
-      const stage=q('.bench-preview')
-      const o=row&&plan(row.dataset.recipe)
-      list.querySelectorAll('[data-inspect]').forEach(b=>b.setAttribute('aria-pressed',String(b.closest('.row')===row)))
-      if(!o){stage.innerHTML=`<div class="sealed">${glyph('craft')}<h3>No matching recipes</h3><p>Try another category or show all recipes.</p></div>`;return}
-      const r=o.def
-      const material=(name,icon,n,have)=>`<div class="ingredient ${have>=n?'enough':''}">${icon}
-        <div>${name}${meter(have,n)}</div><b>${have} / ${n}</b></div>`
-      const materialList=Object.entries(r.cost).map(([k,n])=>material(items[k].name,pic(k),n,G.count(k))).join('')
-      const desc=row.querySelector('.grow small').textContent
-      stage.innerHTML=`<div class="relic scene"><div class="halo"></div>${pic(o.icon)}</div><div class="formula">
-        ${flag(o.own?'In your collection':o.ready?'Ready to make':o.station?'Requires '+o.station.toLowerCase():'Gather materials')}
-        <h2>${o.name}</h2><p>${esc(desc)}</p>
-        ${!o.own?materialList+(r.coins?material('Coins',glyph('star'),r.coins,G.save.coins):''):''}</div>`
-      const controls=row.querySelector('.make-actions').cloneNode(true)
-      controls.querySelectorAll('button').forEach((b,i)=>{
-        b.removeAttribute('data-do')
-        b.onclick=()=>row.querySelectorAll('.make-actions button')[i].click()
-      })
-      stage.append(controls)
-      stage.scrollTop=0
-    }
-    for(const row of list.querySelectorAll('.row')){
-      const k=row.dataset.recipe
-      row.dataset.entry=''
-      const pick=()=>{sel.inspected=k;inspect(row)}
-      row.querySelector('[data-inspect]').onclick=pick
-      row.onclick=e=>{
-        sel.inspected=k
-        if(!e.target.closest('button'))pick()
-      }
-    }
-    return rows=>{
-      const match=rows.find(e=>e.dataset.recipe===sel.inspected)
-      inspect(match||rows[0])
-      q('.worktop [data-count]').textContent=rows.length
-    }
-  }
   function guide(){
     const list=q('.guide>.grow')
     const stats=G.save.guide
@@ -124,9 +84,7 @@ export function createIndex(G,{menu,pic,glyph,esc,sel,plan,meter,flag}){
     q('.set-list h3').after(group)
   }
   function mount(pg){
-    let updated
-    if(pg==='craft')updated=workshop(q('.bench-list'))
-    else if(pg==='beasts'&&q('.guide'))guide()
+    if(pg==='beasts'&&q('.guide'))guide()
     else if(pg==='town'||pg==='beasts'){
       q('.show')?.classList.add('scene')
       roster(pg==='town')
@@ -134,7 +92,7 @@ export function createIndex(G,{menu,pic,glyph,esc,sel,plan,meter,flag}){
     const field=q('.folio-find input')
     if(!field)return
     const pick=q('.guide-search select')
-    const key=pg+'-'+field.placeholder+'-'+(pg==='craft'?sel.craft||'':'')
+    const key=pg+'-'+field.placeholder
     if(sel.queryKey!==key){sel.queryKey=key;sel.folioQuery='';sel.studyFilter='all'}
     field.value=sel.folioQuery||''
     if(pick)pick.value=sel.studyFilter||'all'
@@ -153,18 +111,12 @@ export function createIndex(G,{menu,pic,glyph,esc,sel,plan,meter,flag}){
         return !row.hidden
       })
       groups.forEach(g=>{g.hidden=!g.querySelector('[data-entry]:not([hidden])');g.previousElementSibling.hidden=g.hidden})
-      for(const h of menu.querySelectorAll('.bench-list>h4')){
-        let next=h.nextElementSibling
-        while(next?.hidden&&next.matches('.row'))next=next.nextElementSibling
-        h.hidden=!next?.matches('.row')
-      }
       note.hidden=shown.length>0||!entries.length
       note.textContent=note.hidden?'':'No matches'
-      updated?.(shown)
     }
     field.oninput=()=>{
       filter()
-      menu.querySelectorAll('.bench-list,.grid,.market .list,.roster,.guide>.grow').forEach(e=>e.scrollTop=0)
+      menu.querySelectorAll('.grid,.market .list,.roster,.guide>.grow').forEach(e=>e.scrollTop=0)
     }
     if(pick)pick.onchange=field.oninput
     filter()
