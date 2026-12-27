@@ -1,0 +1,125 @@
+// CDLOD terrain: instanced quarter patches displaced from the height texture.
+import * as T from 'three'
+import {size,half,villages} from './layout.js'
+import {N,field,mask,changed,height} from './world.js'
+import {noiseGLSL,sky} from './gfx.js'
+export const land={heightMap:{value:null},maskMap:{value:null}}
+export const heightGLSL=`
+uniform highp sampler2D heightMap;
+float ground(vec2 p){return textureLod(heightMap,(p+${half.toFixed(1)}+.5)/${N.toFixed(1)},0.).r;}
+vec3 groundNormal(vec2 p,float e){return normalize(vec3(ground(p-vec2(e,0.))-ground(p+vec2(e,0.)),2.*e,ground(p-vec2(0.,e))-ground(p+vec2(0.,e))));}
+`
+const loader=new T.TextureLoader()
+export async function layers(url,count,srgb,renderer){
+  const img=await loader.loadAsync(url),w=img.image.width,h=img.image.height/count
+  const c=new OffscreenCanvas(w,h*count),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img.image,0,0)
+  const t=new T.DataArrayTexture(new Uint8Array(g.getImageData(0,0,w,h*count).data.buffer),w,h,count)
+  t.format=T.RGBAFormat;t.type=T.UnsignedByteType;t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter
+  t.generateMipmaps=true;t.anisotropy=8;if(srgb)t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;img.dispose();return t
+}
+export async function createTerrain(gfx,surfaces){
+  const {renderer,scene}=gfx
+  renderer.getContext().getExtension('OES_texture_float_linear')
+  const hm=new T.DataTexture(field,N,N,T.RedFormat,T.FloatType);hm.minFilter=hm.magFilter=T.LinearFilter;hm.needsUpdate=true
+  const mm=new T.DataTexture(mask,768,768,T.RGBAFormat);mm.minFilter=mm.magFilter=T.LinearFilter;mm.needsUpdate=true
+  land.heightMap.value=hm;land.maskMap.value=mm
+  const {ground:ga,groundN:gn}=surfaces
+  const Q=16,geo=new T.InstancedBufferGeometry(),pos=[],idx=[]
+  for(let j=0;j<=Q;j++)for(let i=0;i<=Q;i++)pos.push(i,0,j)
+  for(let j=0;j<Q;j++)for(let i=0;i<Q;i++){const a=j*(Q+1)+i,b=a+1,c=a+Q+1,d=c+1;if((i+j)&1)idx.push(a,c,b,b,c,d);else idx.push(a,c,d,a,d,b)}
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(idx)
+  const MAX=1400,patch=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4);patch.setUsage(T.DynamicDrawUsage);geo.setAttribute('patch_',patch)
+  const eye={value:new T.Vector3()},leaf=32,LEVELS=5,range=Array.from({length:LEVELS},(_,l)=>leaf*2**l*2.6)
+  const vertex=`uniform vec3 eye;attribute vec4 patch_;varying vec3 vWorld;${heightGLSL}
+    vec3 landVertex(){float s=patch_.z;vec2 g=position.xz;vec2 w=patch_.xy+g*s;float d=distance(vec3(w.x,ground(w),w.y),eye);
+      float k=smoothstep(.72,.96,d/patch_.w);w-=fract(g*.5)*2.*s*k;return vec3(w.x,ground(w),w.y);}`
+  const mat=new T.MeshStandardMaterial({roughness:1,metalness:0})
+  mat.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,land,{eye,ga:{value:ga},gn:{value:gn},time:sky.time,wetness:gfx.wetness})
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+vertex)
+      .replace('#include <beginnormal_vertex>','vec3 lv=landVertex();vec3 objectNormal=vec3(0.,1.,0.);')
+      .replace('#include <begin_vertex>','vec3 transformed=lv;vWorld=lv;')
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+      varying vec3 vWorld;uniform vec3 eye;uniform sampler2D maskMap;uniform highp sampler2DArray ga,gn;uniform float time,wetness;${heightGLSL}${noiseGLSL}
+      vec4 lA[5];vec3 landN;float landRough,landAO;vec3 landC;
+      void taps(vec2 uv,float layer,float blend,out vec3 c,out vec3 n){
+        vec2 u2=mat2(.8,.6,-.6,.8)*uv*.83+.37;c=mix(texture(ga,vec3(uv,layer)).rgb,texture(ga,vec3(u2,layer)).rgb,blend);
+        vec3 a=texture(gn,vec3(uv,layer)).xyz,b=texture(gn,vec3(u2,layer)).xyz;b.xy=(b.xy*2.-1.)*mat2(.8,.6,-.6,.8);a.xy=a.xy*2.-1.;n=mix(a,b,blend);
+      }
+      // Worn setts laid in rings round each market. x,y: slope along and across the ring. z: stone height. w: stone tone.
+      vec4 setts(vec2 q,float s){float r=length(q),row=floor(r/s),mid=(row+.5)*s,n=max(6.,floor(6.2832*mid/(s*1.45))),a=(atan(q.y,q.x)/6.2832+.5)*n+mod(row,2.)*.5+vnoise(vec2(row*7.3,1.))*2.,c=mod(floor(a),n);
+        vec2 id=vec2(row,c),j=vec2(vnoise(id*3.7+.5),vnoise(id*5.1+20.))-.5;vec2 u=vec2(fract(r/s),fract(a))*2.-1.+j*.10;vec2 e=abs(u);float d=max(pow(e.x,1.2),pow(e.y,1.15));
+        vec2 g=sign(u)*pow(min(e,vec2(1.)),vec2(6.));vec2 er=q/max(r,.01),et=vec2(-er.y,er.x);vec2 sl=er*g.x+et*g.y*.8+j*.12;return vec4(sl,1.-smoothstep(.80,.98,d),vnoise(id*9.1+3.));}
+      void shadeLand(){
+        vec2 p=vWorld.xz;vec4 m=texture2D(maskMap,(p+${half.toFixed(1)})/${size.toFixed(1)});float dist=distance(vWorld,eye);
+        vec3 N=groundNormal(p,.9);float slope=1.-N.y;
+        float n1=vnoise(p*.071),n2=vnoise(p*.31+9.),n3=vnoise(p*1.3);
+        float blend=smoothstep(.35,.65,vnoise(p*.17+31.));
+        float w[5];
+        float path=smoothstep(.25,.7,m.r+(n3-.5)*.35);
+        float wet=clamp(m.g*1.1-.18+(n2-.5)*.7,0.,1.)*smoothstep(3.4,.5,vWorld.y);
+        wet=max(wet,smoothstep(.75,.05,vWorld.y));
+        float rock=max(smoothstep(.17,.33,slope+(n2-.5)*.1),smoothstep(.25,.8,m.b+(n1-.5)*.7));
+        float litter=smoothstep(.36,.66,n1*.55+n2*.35+m.a*.22);
+        w[3]=rock;w[4]=path*(1.-rock);float r=(1.-rock)*(1.-path);w[2]=r*wet;r*=1.-wet;w[0]=r*litter;w[1]=r*(1.-litter);
+        vec3 cs=vec3(0.),ns=vec3(0.);float hs=0.,total=0.;vec2 uv=p/2.4;
+        vec3 c,n;float hb[5];float top=0.;
+        vec3 C[5];vec3 NN[5];
+        for(int i=0;i<5;i++){hb[i]=0.;if(w[i]<.02)continue;
+          if(i==3){vec3 an=abs(N);vec2 side=an.x>an.z?vWorld.zy:vWorld.xy;vec3 c2,n2_;taps(uv*.55,3.,blend,c,n);if(slope>.12){taps(side/4.4,3.,blend,c2,n2_);float k=smoothstep(.16,.4,slope);c=mix(c,c2,k);n=mix(n,n2_,k);}}
+          else taps(uv,float(i),blend,c,n);
+          C[i]=c;NN[i]=n;hb[i]=w[i]+n.z*.55*min(1.,w[i]*4.);top=max(top,hb[i]);}
+        for(int i=0;i<5;i++){float b=max(0.,hb[i]-top+.2);if(hb[i]<=0.||b<=0.)continue;cs+=C[i]*b;ns+=NN[i]*b;total+=b;}
+        cs/=total;ns/=total;hs=ns.z;
+        float far=smoothstep(12.,90.,dist);
+        // Large, slow colour drift keeps the floor from reading as a tile.
+        float macro=vfbm(p*.013+4.);cs*=mix(.62,1.32,macro)*mix(vec3(1.05,1.,.88),vec3(.88,1.04,.92),n1);
+        cs=mix(cs,vec3(dot(cs,vec3(.3,.6,.1)))*vec3(.92,1.,.8),.12);
+        float puddle=smoothstep(.62,.74,vnoise(p*.23+70.)+wetness*.2)*(1.-rock)*smoothstep(.06,.015,slope)*max(w[2],max(w[4]*.5,wetness*.7))*smoothstep(.6,.25,hs-.0);
+        float shore=smoothstep(.55,-.05,vWorld.y);
+        float damp_=clamp(max(max(shore,w[2]*.75),wetness*.8)+m.g*.15,0.,1.);
+        cs*=mix(1.,.52,damp_);cs=mix(cs,cs*vec3(.35,.4,.3),puddle*.8);
+        if(vWorld.y<0.){float depth=-vWorld.y;vec2 q=p*.55;float ca=pow(1.-abs(vnoise(q+time*.35)-vnoise(q*1.17-time*.31+5.)),9.);cs*=1.+ca*1.4*exp(-depth*.8);cs=mix(cs,vec3(.05,.07,.03),.35*smoothstep(0.,2.5,depth));}
+        landC=cs;landRough=mix(mix(.93,.58,damp_)-.12*w[3]*damp_,.04,puddle);
+        landAO=mix(1.,.45+.75*hs,.75*(1.-far*.6))*mix(1.,.62,m.a*smoothstep(.0,.4,1.-path));
+        float s=(1.15-.75*far)*(1.-puddle);vec3 T_=normalize(vec3(N.y,-N.x,0.)),B_=cross(T_,N);
+        float R=length(p),pave=0.;vec2 hub=p;float unit=.44;
+        if(R<124.){float a=atan(p.y,p.x)/.785398,spoke=abs(fract(a+.5)-.5)*.785398*R;pave=smoothstep(38.5,36.5,R);
+          for(int i=0;i<3;i++){float c=i==0?59.6:i==1?78.2:92.6;pave=max(pave,smoothstep(3.1,2.2,abs(R-c)));}pave=max(pave,smoothstep(2.9,2.1,spoke)*step(30.,R)*smoothstep(122.,119.,R));}
+        else{${villages.map(v=>`{vec2 q=p-vec2(${v.x.toFixed(1)},${v.z.toFixed(1)});if(dot(q,q)<260.){hub=q;unit=.62;pave=smoothstep(14.6,13.,length(q));}}`).join('')}}
+        vec4 st=vec4(0.);
+        if(pave>.01){st=setts(hub,unit);float fade=smoothstep(26.,70.,dist);pave*=smoothstep(.14,.34,vnoise(p*.33+50.)*.7+vnoise(p*1.7)*.3+.10*fade);st.z=mix(st.z,.82,fade);st.xy*=1.-fade;
+          vec3 stone=mix(vec3(.105,.098,.085),vec3(.225,.205,.17),st.w)*mix(.8,1.2,n1)*(.86+.28*n3);stone=mix(stone,vec3(.05,.075,.028),smoothstep(.56,.8,vnoise(p*.55+12.))*.55);
+          float k=pave*st.z;cs=mix(cs*mix(1.,.62,pave),stone*mix(1.,.62,damp_),k);landC=cs;landRough=mix(landRough,mix(.78,.34,wetness),k*(1.-puddle));landAO=mix(landAO,.55+.45*st.z,pave);ns.xy=mix(ns.xy,ns.xy*.35,k);}
+        landN=normalize(N*max(.2,sqrt(max(0.,1.-dot(ns.xy,ns.xy))))+(T_*ns.x-B_*ns.y)*s+vec3(st.x,0.,st.y)*.55*pave*(1.-puddle));
+      }`)
+      .replace('#include <map_fragment>','shadeLand();diffuseColor.rgb=landC;')
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=landRough;')
+      .replace('#include <normal_fragment_begin>','vec3 normal=normalize((viewMatrix*vec4(landN,0.)).xyz);vec3 nonPerturbedNormal=normal;')
+      .replace('#include <normal_fragment_maps>','')
+      .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=landAO;reflectedLight.indirectSpecular*=landAO*landAO;reflectedLight.directDiffuse*=mix(1.,landAO,.35);')
+  }
+  const mesh=new T.Mesh(geo,mat);mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.castShadow=true;scene.add(mesh)
+  mesh.customDepthMaterial=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...land,eye},vertexShader:vertex+'void main(){gl_Position=projectionMatrix*viewMatrix*vec4(landVertex(),1.);}',fragmentShader:'void main(){gl_FragColor=vec4(1.);}'})
+  let n=0
+  const near=(x,z,s,y,r)=>{const dx=Math.max(x-eye.value.x,0,eye.value.x-x-s),dz=Math.max(z-eye.value.z,0,eye.value.z-z-s),dy=Math.max(0,eye.value.y-y);return dx*dx+dz*dz+dy*dy<r*r}
+  function visit(x,z,s,l){
+    const h=s/2
+    if(l===0||!near(x,z,s,46,range[l-1])){for(let k=0;k<4;k++)put(x+(k&1)*h,z+(k>>1)*h,h,l);return}
+    for(let k=0;k<4;k++){const a=x+(k&1)*h,b=z+(k>>1)*h;if(near(a,b,h,46,range[l-1]))visit(a,b,h,l-1);else put(a,b,h,l)}
+  }
+  const put=(x,z,s,l)=>{if(n<MAX)patch.setXYZW(n++,x,z,s/Q,l===LEVELS-1?1e6:range[l])}
+  const last=new T.Vector3(1e9)
+  function update(cam){
+    while(changed.length){const [a,b,c,d]=changed.shift();upload(a,b,c,d)}
+    if(last.distanceToSquared(cam)<1)return;last.copy(cam);eye.value.copy(cam);n=0
+    const S=leaf*2**(LEVELS-1);for(let x=-half;x<half;x+=S)for(let z=-half;z<half;z+=S)visit(x,z,S,LEVELS-1)
+    geo.instanceCount=n;patch.clearUpdateRanges();patch.addUpdateRange(0,n*4);patch.needsUpdate=true
+  }
+  function upload(x0,z0,x1,z1){
+    if(x1-x0>400){hm.needsUpdate=true;return}
+    const w=x1-x0+1,h=z1-z0+1,d=new Float32Array(w*h);for(let j=0;j<h;j++)for(let i=0;i<w;i++)d[j*w+i]=field[(z0+j)*N+x0+i]
+    const t=new T.DataTexture(d,w,h,T.RedFormat,T.FloatType);t.needsUpdate=true;renderer.copyTextureToTexture(t,hm,null,new T.Vector2(x0,z0));t.dispose()
+  }
+  return {mesh,update,get patches(){return n}}
+}

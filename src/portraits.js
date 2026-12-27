@@ -1,0 +1,30 @@
+// Beast and townsfolk portraits for the menus: a small second renderer that draws the real
+// models, once for a card or every frame for the beast on show.
+import * as T from 'three'
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+import {fit,model} from '../ape/scene.js'
+import {species,tints,cloneClips} from './beasts.js'
+const {sin,cos,max,PI}=Math
+export function createPortraits(G){
+  let R=null,scene,cam,key;const bodies=new Map(),shots=new Map(),queue=[];let busy=false
+  function setup(){
+    R=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.12;R.shadowMap.enabled=true
+    scene=new T.Scene();const pm=new T.PMREMGenerator(R);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.55
+    key=new T.DirectionalLight(0xffe2b8,3.4);key.position.set(-3,5,4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-1.4,right:1.4,top:1.4,bottom:-1.4,near:.1,far:16});key.shadow.normalBias=.03
+    const rim=new T.DirectionalLight(0x7fd8c8,3.2);rim.position.set(3,2.4,-4);const floor=new T.Mesh(new T.CircleGeometry(3,48),new T.ShadowMaterial({opacity:.45}));floor.rotation.x=-PI/2;floor.receiveShadow=true;floor.name='floor';scene.add(key,rim,floor);cam=new T.PerspectiveCamera(26,1,.1,60)}
+  // A Meebit, as 'mb-8506'. Made for one picture or one visit, then let go.
+  async function meebit(n){const f=await G.folk?.crowd.figure(n);if(!f)return null;const g=new T.Group(),k=1.62/f.h;g.add(f.mesh);g.scale.setScalar(k);g.userData={h:1.62,b:f,off:f.off};return g}
+  function body(kind,tint=0){if(kind.startsWith('mb-'))return meebit(+kind.slice(3));const id=kind+':'+tint;if(!bodies.has(id))bodies.set(id,(async()=>{
+    const s=species[kind],raw=await model(s.model||kind);if(s.rig)raw.animations=await cloneClips(s.rig,raw);const b=fit(raw,1,0),tone=tints[tint]?.c;raw.traverse(o=>{if(o.isMesh){o.material=o.material.clone();if(tone){const c=o.material.color;c.setRGB(c.r*tone[0],c.g*tone[1],c.b*tone[2])}}})
+    b.animate?.('idle',.6);b.updateMatrixWorld(true);const box=new T.Box3().setFromObject(b,true),size=box.getSize(new T.Vector3()),mid=box.getCenter(new T.Vector3()),g=new T.Group();g.add(b);b.position.set(-mid.x,-box.min.y,-mid.z);const k=1.7/max(size.y*1.05,Math.hypot(size.x,size.z)*.86);g.scale.setScalar(k);g.userData={h:size.y*k,b};return g})());return bodies.get(id)}
+  // Large beasts have a low camera; it is what makes them look large.
+  function render(g,w,h,yaw,zoom=1,low=0,face=false){R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();const d=4.6/zoom*max(1,1.05/cam.aspect),H=g.userData.h;cam.position.set(0,H*.62+.35+low,d);cam.lookAt(0,H*.47+low,0);if(face){cam.position.set(0,H*.9,2.35);cam.lookAt(0,H*.8,0)}g.rotation.y=yaw;scene.add(g);R.render(scene,cam);scene.remove(g)}
+  async function pump(){if(busy)return;busy=true;while(queue.length){const id=queue.shift(),[kind,t]=id.split(':');try{if(!R)setup();const g=await body(kind,+t);if(!g)continue;const off=g.userData.off;render(g,220,220,off?.4:.62,1.12,0,!!off);off?.();const url=R.domElement.toDataURL('image/webp',.9);shots.set(id,url);document.querySelectorAll(`[data-mug="${id}"]`).forEach(e=>{e.style.backgroundImage=`url(${url})`;e.classList.add('ready')})}catch(e){console.error('portrait',id,e)}await new Promise(r=>setTimeout(r))}busy=false}
+  const live={id:'',g:null,yaw:.6,spin:0,act:0}
+  return {
+    mug(kind,tint=0,cls=''){const id=kind+':'+(tint||0),u=shots.get(id);if(!u&&!queue.includes(id)){queue.push(id);setTimeout(pump)}return `<i class="mug ${u?'ready ':''}${cls}" data-mug="${id}"${u?` style="background-image:url(${u})"`:''}></i>`},
+    turn(d){live.yaw+=d;live.spin=0;live.held=2.5},cheer(){live.act=1.5},
+    tick(dt,canvas){const id=canvas.dataset.live;if(live.wait>G.t&&live.miss===id)return;live.miss=id;if(live.id!==id){live.g?.userData.off?.();live.id=id;live.g=null;canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);live.yaw=.6;live.act=0;if(!R)setup();const [k,t]=id.split(':');body(k,+t).then(g=>{if(live.id===id&&g)live.g=g;else{g?.userData.off?.();if(live.id===id){live.id='';live.wait=G.t+4}}}).catch(e=>console.error('portrait',id,e))}
+      const g=live.g;if(!g)return;live.held=max(0,(live.held||0)-dt);if(!live.held){if(g.userData.off){live.sway=(live.sway||0)+dt;live.yaw+=(.3+Math.sin(live.sway*.5)*.55-live.yaw)*Math.min(1,dt*2)}else live.yaw+=dt*.22}live.act=max(0,live.act-dt);g.userData.b.animate?.(live.act>0?'attack':'idle',dt);const q=Math.min(2,devicePixelRatio||1),w=Math.round(canvas.clientWidth*q),h=Math.round(canvas.clientHeight*q);if(w<8||h<8)return;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+      const tall=h>q*300;render(g,w,h,live.yaw,tall?.86:1,tall?.2:0);const c=canvas.getContext('2d');c.clearRect(0,0,w,h);c.drawImage(R.domElement,0,0)}}
+}

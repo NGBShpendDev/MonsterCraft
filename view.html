@@ -1,0 +1,23 @@
+<!doctype html><meta charset=utf8><style>body{margin:0;background:#000;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style><canvas id=c></canvas>
+<script type=importmap>{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/"}}</script>
+<script type=module>
+import * as T from 'three'
+import {createGraphics} from './src/gfx.js'
+import {loadWorld,height} from './src/world.js'
+import {createTerrain} from './src/terrain.js'
+import {createWater} from './src/water.js'
+import {createFlora} from './src/flora.js'
+import {loadSurfaces} from './src/surfaces.js'
+const q=new URLSearchParams(location.search),g=createGraphics(document.querySelector('#c'));window.g=g
+try{
+const t0=performance.now();await loadWorld();const s=await loadSurfaces(),ter=await createTerrain(g,s),wat=await createWater(g),flo=await createFlora(g,s);window.flo=flo
+console.log('loaded',Math.round(performance.now()-t0),JSON.stringify(flo.counts()))
+window.at=(x,z,h,yaw,pitch)=>{g.camera.position.set(x,Math.max(height(x,z),0)+h,z);g.camera.rotation.set(pitch,yaw,0,'YXZ')}
+window.clock=+(q.get('t')??.36);window.cloud=+(q.get('o')??.1);window.gloom=0
+window.step=(t,dt=.016)=>{const c=g.camera.position;g.weather(clock,cloud,gloom,t);ter.update(c);wat.update(c,g.wetness.value);flo.update(c,[],.5);g.render(dt,c)}
+at(...(q.get('p')||'26,262,2,0,0').split(',').map(Number))
+let t=10;for(let i=0;i<4;i++)step(t+=.016,2)
+window.ready=true
+if(q.get('run')){let l=performance.now();(function f(n){requestAnimationFrame(f);step(t+=.016);l=n})(l)}
+}catch(e){console.error(e.stack);window.ready='error'}
+</script>
