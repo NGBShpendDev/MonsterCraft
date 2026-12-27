@@ -25,7 +25,7 @@ export function upgrade(s){
   s.bow=weapons[held].school==='bow'?held:bows.sort((a,b)=>weapons[b].power-weapons[a].power)[0];s.weapon=weapons[held].school==='bow'?s.arms.filter(k=>weapons[k].school!=='bow').sort((a,b)=>weapons[b].power-weapons[a].power)[0]:held
   s.hand='melee';s.arrow='arrow';s.bag={...s.bag,arrow:(s.bag?.arrow||0)+24};s.vest=coat[s.robe]||'classic';s.vests=[...new Set(['classic',...(s.robes||[]).map(k=>coat[k]||'classic'),s.vest])];s.showArmour=false
   delete s.robe;delete s.robes;delete s.style;s.school=schoolOf(s);s.v=3;s.changed=1;return s}
-export const lookOf=s=>({hand:s.hand,weapon:s.weapon,bow:s.bow||'',school:weapons[s.weapon]?.school||'brawn',gear:s.gear,armour:!!s.showArmour,vest:s.vest})
+export const lookOf=s=>({...(Number.isInteger(s.meebit)&&s.meebit>0&&s.meebit<=20000?{meebit:s.meebit}:{}),hand:s.hand,weapon:s.weapon,bow:s.bow||'',school:weapons[s.weapon]?.school||'brawn',gear:s.gear,armour:!!s.showArmour,vest:s.vest})
 export function createSurvival(G){
   const S=G.stats,p=G.p,P=G.player
   const save=()=>G.save,K=id=>G.growth.rank(id),Mx=t=>G.growth.mastery(t).level-1,chance=n=>random()<n
@@ -233,6 +233,7 @@ export function createSurvival(G){
     if(G.rooms.active)return G.rooms.prompt()
     const entry=!P.mount&&G.rooms.entry(p);if(entry)return entry
     const c=[],add=(d,w,o)=>{if(d<2.6+w)c.push({s:d-w,...o})}
+    const bed=G.garden?.offer();if(bed)c.push({s:-.95,...bed})
     const bt=G.pets.offer();if(bt)return bt;const gr=G.pets.greet();if(gr)c.push(gr)
     const dm=G.net.peers?[...G.net.peers.values()].find(q=>q.dead&&hypot(q.pos.x-p.x,q.pos.z-p.z)<3):null;if(dm)return {label:'Help '+dm.name+' up',hold:1.6,assist:true,x:dm.pos.x,z:dm.pos.z,type:'foraging',valid:()=>G.net.peers.has(dm.id)&&dm.dead&&hypot(dm.pos.x-p.x,dm.pos.z-p.z)<3,run:()=>{G.net.send('help',{to:dm.id})}}
     for(const m of G.beasts)if(m.dead&&m.carves>0&&m.deadT>.8)add(hypot(m.pos.x-p.x,m.pos.z-p.z)-m.r,m.boss?4:1.4,{label:'Carve '+m.s.name+' · '+m.carves+' left',repeat:'carve',valid:()=>!m.gone&&m.carves>0,hold:m.boss?1.1:.7,type:'craft',x:m.pos.x,z:m.pos.z,run:()=>{m.carves--;drop(m);if(m.boss&&!m.trophy){m.trophy=1;G.give('trophy-'+m.kind,1)}else if(m.boss&&random()<.5)G.give('trophy-'+m.kind,1,true);if(!m.carves){m.carved=true;if(!m.boss)m.deadT=max(m.deadT,2)}}})

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {skies} from './sky.js'
+import {createGarden} from './garden.js'
 import {createRiver} from './river-log.js'
 import {createTrails} from './trails.js'
 import {createGraphics} from './gfx.js'
@@ -81,7 +82,7 @@ async function boot(){
   step(6,'Raising the land');const [s]=await Promise.all([loadSurfaces(),loadWorld()])
   step(24,'Growing the swamp');[G.terrain,G.water,G.flora]=await Promise.all([createTerrain(G.gfx,s),createWater(G.gfx),createFlora(G.gfx,s)]);G.flora.near=treesNear
   step(48,'Opening the market');G.town=await createTown(G,s);G.overlay.userData.lit=G.scene;G.fx=effects(G.overlay)
-  step(60,'Waking the ape');G.input=createInput(document.querySelector('#view'));G.siege=createSiege(G);createUI(G);createNet(G)
+  step(60,'Waking the ape');G.input=createInput(document.querySelector('#view'));G.siege=createSiege(G);createUI(G);createNet(G);G.input.connect(G)
   G.hero=await createHero(load,lookOf(G.save));G.scene.add(G.hero.root);createPlayer(G);G.player.reset(start.x,start.z,start.yaw)
   // a soft halo sprite for sparks and spells
   const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.25,'#fff8');r.addColorStop(1,'#0000');g.fillStyle=r;g.fillRect(0,0,64,64);const halo=new T.CanvasTexture(c)
@@ -89,7 +90,7 @@ async function boot(){
   G.fx.dust??=(at,n=8)=>G.fx.emit(at,0x9a8a68,1.2,n)
   step(72,'Waking the beasts');createBuild(G,s);G.beastsys=createBeasts(G);G.foes=()=>{const l=G.beasts.filter(m=>!m.dead);if(G.world?.pvp&&!settlementAt(G.p.x,G.p.z,0))for(const p of G.net.peers.values())if(!p.dead&&!settlementAt(p.pos.x,p.pos.z,0))l.push(p);return l}
   G.actors=()=>{const l=[];for(const m of G.beasts)if(!m.dead)l.push({pos:m.pos,solid:m.solid??m.r*.8,h:m.h});for(const p of G.net.peers.values())if(!p.dead)l.push(p);for(const e of G.pets.out)if(!e.fallen&&!e.mounted&&e.order==='stay')l.push({pos:e.pos,solid:e.r*.45,h:e.h});for(const n of G.folk.named)l.push({pos:n.pos,solid:.45,h:n.h});for(const n of G.folk.people)if(!n.asleep&&(n.d??0)<12&&Math.abs(n.x-G.p.x)<4&&Math.abs(n.z-G.p.z)<4)l.push({pos:n,solid:.32,h:1.75});return l}
-  createGrowth(G);createPets(G);G.survival=createSurvival(G);await createCombat(G);G.trails=createTrails(G);G.river=createRiver(G)
+  createGrowth(G);createPets(G);G.survival=createSurvival(G);await createCombat(G);G.trails=createTrails(G);G.river=createRiver(G);G.garden=createGarden(G)
   step(86,'Calling the crowd');G.folk=await createFolk(G);G.ambience=createAmbience(G);G.settings();step(100,'Ready')
 }
 G.play=async({fresh:again,code,create,pvp}={})=>{
@@ -136,9 +137,9 @@ function autoPause(){
 addEventListener('blur',autoPause)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)autoPause()})
 G.tick=dt=>{
-  if(G.net.reconnecting){G.input.end();return}
   G.input.poll(dt);const I=G.input
-  if(!G.playing){G.t+=dt;I.end();return}
+  if(G.net.reconnecting){I.end();return}
+  if(!G.playing){G.ui.preview?.(dt);G.t+=dt;I.end();return}
   G.ui.tick(dt,I)
   if(paused()){
     G.player.guarding=false
@@ -151,7 +152,7 @@ G.tick=dt=>{
   if(live&&!G.player.mount)G.build.tick(dt,I);if(live&&!G.build.active){if(G.player.mount)G.pets.rideInput(I);else G.combat.input(I)}
   let d=dt;if(freeze>0){freeze-=dt;d=dt*.06}
   if(G.rooms.active)G.rooms.tick(dt,I);else G.player.tick(d,G.t)
-  G.combat.tick(d);G.beastsys.tick(d);G.pets.tick(d,I);G.fx.tick(d);freeze=max(freeze,G.combat.freeze());G.survival.tick(dt,I);G.trails.tick(dt);G.river.tick(dt,I);G.net.tick(dt)
+  G.combat.tick(d);G.beastsys.tick(d);G.pets.tick(d,I);G.fx.tick(d);freeze=max(freeze,G.combat.freeze());G.survival.tick(dt,I);G.trails.tick(dt);G.river.tick(dt,I);G.garden.tick(dt);G.net.tick(dt)
   dangerT-=dt;if(dangerT<=0){dangerT=.4;let k=0;for(const m of G.beasts)if(!m.dead&&(m.state==='chase'||m.act)&&hypot(m.pos.x-G.p.x,m.pos.z-G.p.z)<34)k=max(k,m.boss?2:1);G.danger=k}
   if(G.build.active!==G._ba){G._ba=G.build.active;G.hud.build()}
   if(dirty&&G.t>saveAt){saveAt=G.t+4;G.saveNow()}else if(G.t>saveAt+25){saveAt=G.t;G.saveNow()}
@@ -164,10 +165,10 @@ G.draw=dt=>{
   if(!G.playing&&!G.hold){orbit+=dt*.012;const r=74;c.position.set(Math.sin(orbit)*r,21,Math.cos(orbit)*r);c.lookAt(Math.sin(orbit+2.6)*30,7,Math.cos(orbit+2.6)*30);G.hero.root.visible=false}
   const shot=G.field?.shot
   if(shot)G.field.frame()
-  const clock=shot?.clock>=0?shot.clock:G.world?.clock??.665;G.gfx.weather(clock,min(1,(G.rain||0)*1.15+.06),G.gloom||0,G.t,G.ambience?.flash()||0)
+  const clock=shot?.clock>=0?shot.clock:G.world?.clock??.665;G.gfx.weather(clock,min(1,(G.rain||0)*1.15+.06),G.gloom||0,G.t,G.ambience?.flash()||0,G.world?.day||1)
   if(G.rooms?.active){G.folk.update(dt,c);G.rooms.draw(dt);return}
-  G.rooms?.outside();G.terrain.update(c.position);G.water.update(c.position,G.rain||0);G.flora.update(c.position,[G.p,...[...G.net.peers.values()].map(p=>p.pos)],.5,G.player.mount?.t.fly?G.hero.root.position:null);c.updateMatrixWorld();const at=G.playing?G.p:c.position;G.town.update(dt,c,at,G.gfx.state.night||0)
-  if(G.folk){const keep=G.p;if(!G.playing)G.p=c.position;G.folk.update(dt,c);G.p=keep}G.ambience?.tick(dt,G.t);G.gfx.render(dt,at,{underwater:c.position.y<-.05,exposure:shot?2**shot.exposure:1})}
+  G.rooms?.outside();G.garden.frame();G.terrain.update(c.position);G.water.update(c.position,G.rain||0);G.flora.update(c.position,[G.p,...[...G.net.peers.values()].map(p=>p.pos)],.5,G.player.mount?.t.fly?G.hero.root.position:null);c.updateMatrixWorld();const at=G.playing?G.p:c.position;G.town.update(dt,c,at,G.gfx.state.night||0)
+  if(G.folk){const keep=G.p;if(!G.playing)G.p=c.position;G.folk.update(dt,c);G.p=keep}G.ambience?.tick(dt,G.t);G.gfx.render(dt,at,{underwater:c.position.y<-.05,exposure:shot?2**shot.exposure:1});G.garden.restore()}
 // ---- hooks for checking the game by hand
 G.run=(n,dt=1/60)=>{for(let i=0;i<n;i++)G.tick(dt);G.draw(dt)}
 G.view=(x,z,h,yaw,pitch)=>{G.hold=true;const c=G.camera;c.position.set(x,max(height(x,z),0)+h,z);c.rotation.set(pitch,yaw,0,'YXZ');for(let i=0;i<4;i++)G.draw(.4)}
@@ -184,6 +185,19 @@ boot().then(async()=>{
       else if(flight||q.has('taming'))await G.pets.practice(flight)
     }
   }
-  G.ui.ready();if(G.practice==='bestiary')G.ui.open('beasts','sovereign');else if(q.has('siege'))G.siege.open()}else G.ui.title();G.draw(.1);window.ready=true;if(q.has('hold'))return
-  let l=performance.now();(function f(n){requestAnimationFrame(f);const ms=n-l,dt=min(.05,max(.001,ms/1000));l=n;G.tick(dt);G.draw(dt);if(G.save.settings.pace!==false&&!document.hidden)G.gfx.pace(ms)})(l)
+  G.ui.ready();if(G.practice==='bestiary')G.ui.open('beasts','sovereign');else if(q.has('siege'))G.siege.open();else if(q.has('garden')&&q.has('clean'))G.garden.practice()}else G.ui.title();G.draw(.1);window.ready=true;if(q.has('hold'))return
+  // Reuse the last world frame beneath paused solo menus. Keep the UI,
+  // character turntable, map and input live, and redraw on a resize.
+  let l=performance.now(),frozen=false,lastQuality
+  addEventListener('resize',()=>{frozen=false})
+  document.addEventListener('visibilitychange',()=>{frozen=false})
+  ;(function frame(n){
+    requestAnimationFrame(frame)
+    const ms=n-l,dt=min(.05,max(.001,ms/1000))
+    l=n;G.tick(dt)
+    const still=paused()&&G.ui.page!=='garden'&&!G.field?.shot&&!G.vault?.active&&!G.siege?.active
+    if(!still||!frozen||lastQuality!==G.save.settings.quality)G.draw(dt)
+    frozen=still;lastQuality=G.save.settings.quality
+    if(!still&&G.save.settings.pace!==false&&!document.hidden)G.gfx.pace(ms)
+  })(l)
 }).catch(e=>{console.error(e.stack);step(100,'Something went wrong: '+e.message);window.ready='error'})

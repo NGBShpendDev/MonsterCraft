@@ -1,8 +1,10 @@
-import {items,weapons,gear,sets,tools,vests,price} from './items.js'
+import {items,weapons,gear,sets,tools,vests} from './items.js'
 import {belt,equipmentStats,healAmount,potionIssue} from './loadout.js'
 import {styles} from '../ape/styles.js'
 
-const kinds={food:'Food',material:'Material',ammo:'Ammunition',potion:'Potion',trophy:'Trophy',tack:'Tack',bait:'Bait'}
+import {tints,kinds,sellEach,timedEffect,recovery,reduction} from './armory.js'
+import {notches} from './armory-sets.js'
+
 const value=(key,v,tone='')=>`<div class="tip-value"><span>${key}</span><b class="${tone}">${v}</b></div>`
 const change=(label,n)=>n?value(label,(n>0?'+':'')+Math.round(n*10)/10,n>0?'positive':'negative'):''
 const current=(s,g)=>s.gear[g.slot]===g.id
@@ -23,33 +25,47 @@ function equipment(G,g){
     }
   }
   const set=sets[g.set],pieces=counts[g.set],first=2-discount,full=4-discount
+  if(!worn&&stats.armour!==G.stats.armour)details+=value('Armour reduction',reduction(G.stats.armour)+'% → '+reduction(stats.armour)+'%')
+  details+=notches(G.setCount[g.set]||0,pieces,discount)
   const footer=pieces>=full?'Set active · '+set.two+' · '+set.four:
     pieces>=first?`Next bonus · ${pieces}/${full} · ${set.four}`:`Next bonus · ${pieces}/${first} · ${set.two}`
-  return {name:g.name,color:set.color,kind:set.name+' · Armour',details,
-    desc:worn?'Currently equipped':old?'Compared with '+old.name:'Empty slot',footer}
+  return {name:g.name,color:set.color,kind:set.name+' · Tier '+g.tier,details,
+    desc:worn?'Currently equipped':(s.owned.includes(g.id)?'Owned':'Unowned')+' · '+(old?'Compared with '+old.name:'Empty slot'),footer}
 }
 function itemData(G,id,anchor){
-  const s=G.save,it=items[id],cost=anchor.closest('.cost')
+  const s=G.save,it=items[id],cost=anchor.closest('.cost,[data-material]')
   if(it){
-    const count=G.count(id),amount=Math.max(1,Math.round(price(id,true)*(1+.1*G.growth.rank('haggle'))))
+    const count=G.count(id),amount=sellEach(G,id)
     const use=belt(s),key=use.potion===id?'R':use.food===id?'V':use.ammo===id?'X':''
-    const required=cost?Number(cost.textContent.split('/')[1]):0
+    const required=cost?Number(cost.dataset.required||cost.textContent.split('/')[1]):0
     let details=''
-    for(const [label,n] of [['Health',healAmount(G,it)],['Mana',it.mana],['Stamina',it.stamina],['Hunger',it.food],['Arrow power',it.power]])details+=change(label,n)
-    if(it.buff)details+=value('Duration',Math.round(it.buff[1]*(1+.4*G.growth.rank('feast')))+' s')
+    const gains=recovery(G,it)
+    for(const {label,amount} of gains)details+=change(label,amount)
+    if(gains.length)details+=`<div class="tip-now">${gains.map(({label,now,after,max})=>
+      `<div>${label} <b>${now} → ${after}</b><i style="--start:${100*Math.min(now,after)/max}%;--end:${100*Math.max(now,after)/max}%" class="${after<now?'risk':''}"></i></div>`).join('')}</div>`
+    if(it.kind==='ammo'){
+      const prior=items[use.ammo]
+      details+=value('Arrow power',it.power)+value('Recovery',Math.round(100*it.keep)+'%')
+      if(prior&&use.ammo!==id)details+=change('Power vs '+prior.name,it.power-prior.power)
+    }
+    if(it.buff)details+=value('Buff',timedEffect(G,it))
+    if(it.cure){
+      const active=Object.keys(G.ail).filter(k=>G.ail[k]>G.t)
+      if(active.length)details+=value('Clears',active.join(' · '),'positive')
+    }
     details+=value('In pack',count)
     if(required)details+=value('For this recipe',count>=required?'Enough':'Need '+(required-count)+' more',count>=required?'positive':'negative')
-    if(amount&&it.value)details+=value('Sell each',amount+(amount===1?' coin':' coins'))
+    if(amount&&it.value)details+=value('Sell each · Stack',amount+' · '+(amount*count)+' coins')
     const footer=[key?'Quick slot · '+key:'',potionIssue(G,it),s.favourites?.includes(id)?'★ Favourite':''].filter(Boolean).join(' · ')
-    return {name:it.name,kind:kinds[it.kind]||'Item',desc:it.desc,details,footer}
+    return {name:it.name,color:tints[it.kind],kind:kinds[it.kind]||'Item',desc:it.desc,details,footer}
   }
   if(gear[id])return equipment(G,gear[id])
   if(id.startsWith('arm-')){
     const key=id.slice(4),w=weapons[key]
     if(!w)return
     const equipped=w.school==='bow'?s.bow:s.weapon,prev=weapons[equipped]
-    return {name:w.name,kind:styles[w.school].name,color:styles[w.school].color,desc:w.desc,
-      details:value('Power',w.power)+(prev&&key!==equipped?change('Power vs '+prev.name,w.power-prev.power):''),
+    return {name:w.name,kind:styles[w.school].name+' · Tier '+w.tier,color:styles[w.school].color,desc:w.desc,
+      details:value('Power',w.power)+(w.chop?value('Woodcutting','× '+w.chop):'')+(prev&&key!==equipped?change('Power vs '+prev.name,w.power-prev.power):''),
       footer:key===equipped?'Equipped':s.arms.includes(key)?'In your armoury':'Craft to unlock'}
   }
   if(id.startsWith('vest-')&&vests[id.slice(5)])return {name:vests[id.slice(5)][0],kind:'Vest',desc:'Changes your appearance only.'}
@@ -64,7 +80,7 @@ export function createTooltips(G,{root,menu,pic,esc,glyph},calm){
   tip.id='field-tip';tip.hidden=true;tip.setAttribute('role','tooltip')
   root.append(tip)
   let timer,active,lastTime=0
-  const selector='.talent,.stack,.outfit-slot,.fitting-list button,.cost:has([data-art]),.belt button,.row>[data-art],.cell:has([data-art]),.gift:has([data-art]),.gearc:has([data-art])'
+  const selector='.ingredient[data-material],.set-piece,.pack-plan [data-do=recipeLink],.talent,.stack,.outfit-slot,.fitting-list button,.cost:has([data-art]),.belt button,.row>[data-art],.cell:has([data-art]),.gift:has([data-art]),.gearc:has([data-art])'
   function hide(){
     clearTimeout(timer)
     if(!tip.hidden)lastTime=performance.now()
@@ -72,7 +88,7 @@ export function createTooltips(G,{root,menu,pic,esc,glyph},calm){
     if(active?.getAttribute('aria-describedby')===tip.id)active.removeAttribute('aria-describedby')
     active=null
   }
-  function show(a){
+  function show(a,refresh=false){
     if(menu.hidden||!a.isConnected||a!==active)return
     const id=(a.matches('[data-art]')?a:a.querySelector('[data-art]'))?.dataset.art
     const data=a.matches('.talent')?
@@ -81,9 +97,14 @@ export function createTooltips(G,{root,menu,pic,esc,glyph},calm){
     if(!data)return
     const {name,desc,details,kind,color,footer}=data
     tip.style.setProperty('--tone',color||'#f0cd87')
-    tip.innerHTML=`<div class="tip-head">${id?pic(id):a.querySelector('.seal>.glyph')?.outerHTML||glyph('skills')}
+    tip.classList.toggle('artifact',!!id)
+    // Effects can change while a shared world keeps running behind the menu.
+    if(items[id]&&['food','potion'].includes(items[id].kind))timer=setTimeout(()=>show(a,true),250)
+    const html=`<div class="tip-head">${id?pic(id):a.querySelector('.seal>.glyph')?.outerHTML||glyph('skills')}
       <div><small>${esc(kind)}</small><strong>${esc(name)}</strong></div></div>
       ${desc?'<p>'+esc(desc)+'</p>':''}${details?'<div class="tip-stats">'+details+'</div>':''}${footer?'<footer>'+esc(footer)+'</footer>':''}`
+    if(refresh&&tip._last===html)return
+    tip.innerHTML=html;tip._last=html
     a.setAttribute('aria-describedby',tip.id)
     tip.hidden=false
     const r=a.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight,gap=14
@@ -101,7 +122,7 @@ export function createTooltips(G,{root,menu,pic,esc,glyph},calm){
     const y=side?r.top+(r.height-h)/2:r.top>h+gap?r.top-gap-h:r.bottom+gap
     tip.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+'px'
     tip.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+'px'
-    if(!calm())tip.animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:120,easing:'ease-out'})
+    if(!refresh&&!calm())tip.animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:120,easing:'ease-out'})
   }
   function request(a,keyboard=false){
     if(!a||a===active||menu.hidden)return
@@ -110,10 +131,37 @@ export function createTooltips(G,{root,menu,pic,esc,glyph},calm){
     timer=setTimeout(()=>show(a),keyboard?120:recent?65:320)
   }
   const anchor=el=>el?.closest?.(selector)
+  // A stationary hold previews an item on a touch screen. Dragging to
+  // scroll cancels the hold, and releasing it never buys or equips anything.
+  let touch,blocked
+  menu.addEventListener('pointerdown',e=>{
+    blocked=null
+    if(e.pointerType!=='touch')return
+    const a=anchor(e.target)
+    if(a){
+      touch={a,x:e.clientX,y:e.clientY}
+      active=a
+      timer=setTimeout(()=>show(a),390)
+    }
+  })
+  menu.addEventListener('contextmenu',e=>{if(touch)e.preventDefault()})
+  menu.addEventListener('pointermove',e=>{
+    if(touch&&Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>10){touch=null;hide()}
+  })
+  menu.addEventListener('pointercancel',()=>{touch=null;hide()})
+  menu.addEventListener('pointerup',()=>{
+    if(touch&&!tip.hidden)blocked=touch.a
+    if(touch)hide()
+    touch=null
+  })
+  menu.addEventListener('click',e=>{
+    if(blocked?.contains(e.target)&&e.detail){e.stopPropagation();e.preventDefault()}
+    blocked=null
+  },true)
   menu.addEventListener('pointerover',e=>{if(e.pointerType!=='touch')request(anchor(e.target))})
   menu.addEventListener('pointerout',e=>{if(active&&active.contains(e.target)&&!active.contains(e.relatedTarget))hide()})
   menu.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible'))request(anchor(e.target),true)})
-  menu.addEventListener('focusout',hide)
+  menu.addEventListener('focusout',()=>{if(!touch)hide()})
   menu.addEventListener('pointerdown',hide,true)
   menu.addEventListener('scroll',hide,true)
   window.addEventListener('blur',hide)

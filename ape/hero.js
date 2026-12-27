@@ -19,19 +19,40 @@ function spark(){
   return new T.Sprite(new T.SpriteMaterial({map,color:0x43ffda,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,opacity:0}))
 }
 const palette=[0x43ffda,0x72faff,0xff8537,0xc495ff,0x80ccff,0xffdc64]
+let bind
 export async function createHero(load,look={}){
   const [model]=await Promise.all([load('hero/ape'),loadArms()])
   const root=new T.Group(),body=new T.Group(),staff=new T.Group(),bow=new T.Group(),tip=new T.Group(),glow=spark()
   root.add(body);body.add(model,staff,bow);staff.add(tip);tip.add(glow)
-  const cloth=[]
+  const cloth=[],skin=[]
   model.traverse(o=>{
-    if(!o.isMesh)return;o.castShadow=true;o.frustumCulled=false;o.material=o.material.clone();o.material.roughness=.76;o.material.metalness=.04
+    if(!o.isMesh)return;skin.push(o);o.castShadow=true;o.frustumCulled=false;o.material=o.material.clone();o.material.roughness=.76;o.material.metalness=.04
     if(/_(Head|Fur)_Cheetah_GEO/.test(o.name))o.material.onBeforeCompile=fur
     if(/Eyes_Heart/.test(o.name))lens(o.material)
     if(/BikerVest/.test(o.name))cloth.push([o.material,o.material.color.clone()])
   })
   model.getObjectByName('BAYC_Hat_FishermansHat_GEO').visible=false
   const rig=new Rig(model)
+  // Record the shared rest pose before the first animation or world transform.
+  bind??=Object.fromEntries(rig.list.map(b=>[b.name,b.matrixWorld.clone().invert()]))
+  const base=skin.filter(m=>m.visible)
+  let chosen=0,version=0,costume=null,ready=Promise.resolve(true)
+  function select(value){
+    const id=Number.isInteger(value)&&value>0&&value<=20000?value:0
+    if(id===chosen)return ready
+    chosen=id
+    const request=++version
+    costume?.release();costume=null
+    for(const m of base)m.visible=true
+    if(!id)return ready=Promise.resolve(true)
+    ready=import('../src/voxel-avatar.js').then(m=>request===version?m.acquire(id,rig,bind):null).then(next=>{
+      if(!next||request!==version){next?.release();return false}
+      costume=next;body.add(next.mesh)
+      for(const m of base)m.visible=false
+      return true
+    }).catch(()=>false)
+    return ready
+  }
   function socket(name){const m=new T.Group();rig.bones[name].add(m);m.quaternion.copy(rig.restWorld.get(rig.bones[name])).invert();return m}
   const sockets={},at=n=>sockets[n]??=socket(n),spine=at('spine_05')
   const holster=new T.Group();holster.position.set(0,-.02,-.235);spine.add(holster)
@@ -52,6 +73,7 @@ export async function createHero(load,look={}){
   }
   // look: {hand:'melee'|'bow'|'magic', weapon, school, bow, gear, armour, vest}
   function equip(q={}){
+    select(q.meebit)
     const hand=q.hand||'melee',weapon=q.weapon||'fists',school=q.school||'brawn',b=q.bow||'',key=[hand,weapon,b].join()
     if(held.key!==key){
       staff.remove(...staff.children.filter(o=>o!==tip));bow.remove(...bow.children.filter(o=>o!==string.group));holster.remove(...holster.children.filter(o=>o!==quiver))
@@ -86,5 +108,5 @@ export async function createHero(load,look={}){
     return contact
   }
   equip(look);update(0,0,{})
-  return {root,tip,staff,bow,string,update,equip,rig,get held(){return held}}
+  return {root,tip,staff,bow,string,update,equip,rig,select,get chosen(){return chosen},get held(){return held}}
 }

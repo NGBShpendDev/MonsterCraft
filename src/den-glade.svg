@@ -1,0 +1,33 @@
+<svg viewBox="0 0 680 760" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" preserveAspectRatio="xMidYMid slice">
+<defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#091c21"/><stop offset=".33" stop-color="#396560"/><stop offset=".59" stop-color="#dcb976"/><stop offset=".82" stop-color="#245451"/><stop offset="1" stop-color="#0b1e21"/></linearGradient>
+  <radialGradient id="halo"><stop stop-color="#ffe0a2" stop-opacity=".84"/><stop offset="1" stop-color="#e5ad6c" stop-opacity="0"/></radialGradient>
+  <linearGradient id="bank" x2="0" y2="1"><stop stop-color="#626952"/><stop offset=".4" stop-color="#283d35"/><stop offset="1" stop-color="#102824"/></linearGradient>
+  <linearGradient id="lake" x2="1" y2="0"><stop stop-color="#183938"/><stop offset=".6" stop-color="#a79160"/><stop offset=".62" stop-color="#dcbd80"/><stop offset="1" stop-color="#204c48"/></linearGradient>
+  <path id="pine" d="M-1 0v-15l-18 4 11-14-10 4 12-17-8 4 10-16-5 3 9-29 8 28-4-3 10 17-8-4 12 17-8-4 9 14-17-4V0"/>
+  <g id="forest"><use xlink:href="#pine" transform="translate(14) scale(.62)"/><use xlink:href="#pine" x="31"/><use xlink:href="#pine" transform="translate(50) scale(.8)"/><use xlink:href="#pine" transform="translate(70) scale(1.3)"/><use xlink:href="#pine" x="94"/><use xlink:href="#pine" transform="translate(108) scale(.7)"/></g>
+  <g id="frond"><path d="M0 0Q-4-47-46-90Q-12-65-10-34L-24-102Q-5-79-2-29L10-126Q15-88 6-41L31-100Q23-57 7-28L57-75Q15-22 13 0Z"/></g>
+  <g id="cypress">
+    <path d="M0 551l55-33 15-42 21-161-7-78-26-43-25-16-33-3V0h153l-22 98-15 75 47-29 44-61-29 63-65 66-4 144 12 106 19 48 52 33-79-14-10 11-37-5z"/>
+    <path d="M0 0h317l-23 54-57 4-18 27-71 31-54-18-13 22-81 29z"/>
+    <path fill="none" stroke="currentColor" stroke-width="3" d="M46 126q11 43-1 108M166 149q15 34-6 103M183 133q10 68-10 75M251 43q22 43-10 104"/>
+    <path opacity=".24" fill="#99ac84" d="M108 232l-10 138 8 91 14 41 47 30-28-22-18-48-12-106z"/>
+  </g>
+</defs>
+<path fill="url(#sky)" d="M0 0h680v760H0z"/>
+<circle fill="url(#halo)" cx="425" cy="303" r="222"/><circle fill="#ffdda0" cx="425" cy="303" r="58"/>
+<g fill="none" stroke="#ffe8ac" opacity=".54"><circle cx="425" cy="303" r="68"/><circle cx="425" cy="303" r="80" stroke-dasharray="1 5"/></g>
+<path fill="#eed79b" opacity=".27" d="M47 256l240-15-23 8 119 6-235 9zm233 55 380-23v15zm94-89 215-14 40 11z"/>
+<path fill="#577663" d="M0 363l240-87 81 49 41-16 106 61 114-99 98 48v170H0z"/>
+<path fill="#385b51" d="M0 238l175 101 58-18 187 100 155-114 105 10v145H0z"/>
+<g fill="#254d44"><use xlink:href="#forest" transform="translate(96 420) scale(1.3)"/><use xlink:href="#forest" transform="translate(222 449) scale(1.2)"/><use xlink:href="#forest" transform="translate(339 449) scale(.7)"/><use xlink:href="#forest" transform="translate(409 440)"/><use xlink:href="#forest" transform="translate(489 429) scale(1.6)"/></g>
+<path fill="#163f38" d="M0 352l200 62 120 24 75 4 151-51 134-94v179H0z"/>
+<path fill="url(#lake)" d="M0 425l214 19 188 2 278-23v133H0z"/>
+<path fill="#f9da8d" opacity=".55" d="M233 455h279l-130 3zm-34 29 245-5 83 3zm135-15 224-3-130 4zm-96 37 289-5-117 6z"/>
+<g fill="#112f2b" color="#17342e"><use xlink:href="#cypress" transform="translate(75 50) scale(.76)"/><use xlink:href="#cypress" transform="translate(600 89) scale(-.53 .72)"/></g>
+<path fill="url(#bank)" d="M0 472l135 27 223 2 180-8 142-28v295H0z"/>
+<g fill="#081f1c" color="#132d28"><use xlink:href="#cypress" transform="translate(-23 0) scale(.96 1.04)"/><use xlink:href="#cypress" transform="translate(730 -49) scale(-1.1 1.16)"/></g>
+<g fill="#132e22"><use xlink:href="#frond" x="126" y="583"/><use xlink:href="#frond" x="528" y="589"/><use xlink:href="#frond" transform="translate(605 519) scale(.7)"/></g>
+<g fill="#091e1b"><path d="M0 466l119 102 162 22 84-14 160-12 155-84v280H0z"/><use xlink:href="#frond" transform="translate(80 609) scale(1.6)"/><use xlink:href="#frond" transform="translate(574 612) scale(1.35)"/></g>
+<path stroke="#ebcf8c" stroke-width="2" stroke-linecap="round" opacity=".45" d="M139 528h35m310-8h35m-255 35h30m66-12h16m88-2h19m-84-15h42"/>
+</svg>

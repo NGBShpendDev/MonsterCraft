@@ -4,7 +4,9 @@ An open-world swamp survival game for one to four players. Hunt nine great beast
 
 ## Play
 
-[Play on SwampDock](https://www.theswampdock.com/mirewild/) with a keyboard and mouse. Choose **Start solo** or **Host world**. In a shared world press **Esc** and copy the link or code. Three friends can join. A link fills in the code and lets each friend choose a name before joining.
+[Play on SwampDock](https://www.theswampdock.com/mirewild/) with a keyboard and mouse or a controller. A new character starts as the ape. For a different look, choose **Meebit** and pick a number from 1 to 20,000. The game loads that model over the internet. You can switch back to **Ape** on the title screen and keep your progress.
+
+Choose **Start solo** or **Host world**. In a shared world press **Esc** and copy the link or code. Three friends can join. A link fills in the code and lets each friend choose a name before joining.
 
 - **Enter** opens chat. **N** pings ahead. Stand near a fallen teammate and hold **E** to revive them.
 - The first player hosts the hunt. If they leave, another player takes over. Only the current host can turn on fighting between players.
@@ -18,6 +20,23 @@ For local or shared play, double-click `play.command`. Keep the window it opens 
 
 Characters save in each player's own browser. Menu, Settings has graphics quality, sound and camera options.
 
+## DualSense
+
+Connect your controller, focus the game tab and press a button. **Options** opens settings for stick speed, dead zone and vibration. **Create** opens Field actions. Vibration and touchpad clicks depend on browser support.
+
+| Control | Action |
+| --- | --- |
+| Left stick and L3 | Move and toggle sprint |
+| Right stick and R3 | Look and lock on |
+| Cross, Circle, Square, Triangle | Jump, dodge, interact, change style |
+| L1, L2, R2 | Guard or change arrows, aim, attack |
+| R1 + Cross, Circle, Square, Triangle | Use abilities 1 through 4 |
+| R1 + L1, L2, R2 | Finisher, go low, swing or glide |
+| D-pad up, down, left, right | Quick item, food, Pack, map |
+| R1 + D-pad up, down, left, right | Ride, whistle, tame, build |
+
+In menus use Cross to select, Circle to go back, L1 and R1 to switch tabs and R3 for a pointer. Select a text field with Cross to use the on-screen keyboard.
+
 ## Craft and fight
 
 - Press **J** to make your first weapon. Your ape starts with bare hands and enough timber and fibre to make a wooden bow and eight arrows.
@@ -25,6 +44,19 @@ Characters save in each player's own browser. Menu, Settings has graphics qualit
 - Press **G** to cycle through melee, bow and magic. Use **1–4** for moves, **Z** for a charged finisher and **Q** to dodge.
 - Watch the weapon and the target for the moment of contact. A thrown spear returns to your hand, arrows can lodge in moving creatures, and teammates see your hits and guards.
 - Press **I** to equip weapons and toggle visible armour. Open **K** to train your skills or change your finisher. Press **H** for all controls.
+
+## Reading the HUD
+
+- Hold **Backquote** (the key below Esc on a US keyboard) to see move costs, cooldowns, quick supplies and your five most recent finds. The striped sections of your meters preview how much your selected potion or food can restore. Time keeps moving.
+- The number over the compass is your heading in degrees. Triangles on the minimap edge point to distant targets. Choose **Esc → Interface → Field HUD** to change the map radius, turn the map with your character, hide the map, show move names or fade the lower HUD while exploring.
+- The fade lifts when a threat approaches, a resource runs low, or you use an action. The overview also brings your gauges back. The ring around **E** shows how close your current action is to completion.
+
+## Finding things in the menus
+
+- Press **/** to search in Craft, the stable, the field guide, Town, shops, chests or the controls list. In Craft, use **All recipes** to search across categories. Press **Enter** and use the arrow keys to browse matches.
+- In **Hunts** (**L**), select a trophy to inspect its beast, then track it or put a marker on the map. Choose **Pin to HUD** on a job to focus on that contract. Unpin to see the other jobs again.
+- On either map (**M**), scroll to zoom and drag to pan. Click to place a marker. Select the percentage to reset the view. With the map focused, use the arrow keys, plus, minus or zero.
+- Shop quantities apply to the unit price and show the total before buying or selling. Chest transfers default to a full stack. Choose **1**, **5** or **10** to split a stack instead.
 
 ## Skill trees
 
@@ -34,11 +66,12 @@ Choose **Pin goal** to follow your next step on the HUD. Your goal returns when 
 
 ## Pack and HUD
 
-- Open the Pack with **I**. Press **/** to search, then **Enter** and the arrow keys to browse. Filter by category, sort by quantity or stack value, or star items to find them later. Choose a recipe in the item details to open it in Craft.
-- Choose an equipment slot, then a piece to preview. Drag the hunter to turn. Check the stat changes and set bonuses before you equip it.
-- Select a potion for **R** or food for **V**. When you run out, the belt uses a fallback if one is available. Restocking brings back your preferred item. Choose auto-select to clear the preference.
+- Open the Pack with **I**. Press **/** to search, then **Enter** and the arrow keys to browse. Filter by category, sort by quantity or stack value, or star items to find them later. Search by name, effect or recipe, including the materials for a specific armour piece. The list view shows unit prices and stack values. The total follows your filter. Open a recipe in Craft or pin it right in the Pack. The pickup feed tracks ingredients for your pin.
+- Choose an equipment slot, then a piece to preview. Drag the hunter to turn, use the rotation buttons or zoom in. The boots camera focuses on your legs. Compare stat changes, armour reduction and set bonuses before you equip a piece.
+- Choose **Sets** to browse all five armour sets. Try the full set or only the pieces you own. Equip owned pieces when safe, leaving unrelated slots alone. You can restore your previous armour during this Pack session. Lower stat caps can reduce your current resources. Restoring armour does not refill them.
+- Select or drag a potion to **R**, food to **V** or arrows to **X**. **X** cycles ammunition in play. A curved arrow marks a backup meal or potion on the HUD. Hold Backquote for its name. When you run out, the belt uses a fallback if one is available. Restocking brings back your preferred item. Choose auto-select to clear the preference.
 - Press **Esc** to change the HUD size, contrast, resource values or starter tips. The combat bar shows the active weapon, finisher charge and missing stamina, mana or arrows.
-- Hover over supplies, recipe ingredients or gear to see effects and comparisons. Keyboard focus also opens the item card. Choose **Calmer effects and camera** to reduce interface motion.
+- Hover over supplies, recipe ingredients or gear to see effects and comparisons. Keyboard focus or a touch hold also opens the item card. The bars show current resources and the actual change up to the cap. Choose **Calmer effects and camera** to reduce interface motion.
 
 ## Build a home and defend it
 
@@ -54,7 +87,10 @@ The host can press **E** at a war standard to start Castle Wars or at an ember b
 
 - Solo play pauses in menus and when you leave the window. Shared worlds keep running. Continuing restores your vitals, timed effects and world marker. Reopening after a death returns you home at the usual coin cost.
 - Press **M** to mark a town, home, nearby station or any point on the map. Follow the arrow and distance at the upper right. The dashed line shows the direct bearing, including across water.
-- Press **J** to show craftable items, pin a recipe or make up to five batches. The buttons show how many items you get before cooking bonuses. Hover over the larger batch for its total material cost.
+- Press **J** for the workshop. Sort by **Closest first** to see what you can make now and which recipes need the fewest extra supplies. Star a design to save it. **Recently made** lists the last eight different recipes you made this session.
+- Drag the preview to see a weapon or armour piece from another angle, or select **Item art**. Check stat changes and set bonuses before spending your materials. **Make & equip** puts the new item on immediately.
+- For supplies, use **−**, **+** or **Max** to plan up to five batches. The materials list shows the full cost and what will remain. The output is the guaranteed quantity before possible cooking bonuses. Follow an ingredient marked **›** to its recipe and use **Back** to return.
+- Pin a multi-batch order to track the remaining costs and output on the HUD. The order counts down as you craft and clears at completion. Single-batch pins stay until you unpin them. A missing station has a map shortcut. Replacing a marker changes your existing destination.
 - Press **L** to find the board that owes you a reward, or abandon an unfinished job. Gathering jobs count resources harvested in the field.
 - Tap **E** once to gather, hold it to keep gathering or carving, and move or dodge to stop. Hold **E** beside a fallen friend until the revive finishes.
 - Face the water and press **E** to cast. When the float dips, press **E** again. Reel within 0.38 seconds for four extra XP.
@@ -63,9 +99,11 @@ The host can press **E** at a war standard to start Castle Wars or at an ember b
 
 ## Tame, level and grow
 
+- **Browse your stable.** Search by name, role or trait. **Compare** shows differences at the companions’ current levels without changing your team. Under **Skills**, the first choice at each tier is free. Confirm a replacement to pay the displayed cost.
+- **Plan a tame.** In **O → Field guide**, star a species to save it. **Prepared** checks your mastery, trophies, stable space and bait. You still need to find the beast and get close enough. The HUD tracks its health against the bait threshold.
 - **Find a beast.** Open **O → Field guide**, select a species you have seen and choose **Track for taming**. A paw on the compass marks a nearby sighting. Your companions leave that species alone. The guide lists bait, missing ingredients and a shortcut to the recipe.
 - **Earn trust.** Throw Sweet Bait with **T** from within 19 m of a Moss Stag before approaching. Other beasts need their preferred bait and low health. Stand close, hold **E** during green, release at the bell and wait for green again. A well-timed release earns extra trust and two starting bond points, up to six. Three misses end the attempt.
-- **Look after your companions.** Open **O → Companions** to feed them, check bond and preview movement. Hold **E** nearby to pet one. **T** gives orders when you have no eligible bait target. **Y** calls your team or sends them home.
+- **Look after your companions.** Open **O → Stable** to feed them, check bond and preview movement. Drag the model to turn it, adjust zoom or pause a pose. Hold **E** nearby to pet one. **T** gives orders when you have no eligible bait target. **Y** calls your team or sends them home.
 - **Ride.** A rideable companion needs two hearts and a Mire Saddle. Press **U** nearby or choose **Ride now** in the stable. Land before dismounting with **U**.
 - **Fly.** Hold **Space** to climb and **W** to move forward. Release Space to glide. **C** dives and **Shift** adds speed. **F** extends Stormwing’s glide or activates one of the [six new flight techniques](BEASTS.md#six-mounts-from-mudtopia). [Try the Fire Drake on SwampDock](https://www.theswampdock.com/mirewild/?solo&clean&wyvern) in a temporary world.
 
@@ -124,6 +162,11 @@ node tools/test-flight-coop.mjs
 node tools/test-trails.mjs
 node tools/test-interface.mjs
 node tools/test-skills-ui.mjs
+node tools/test-folio.mjs
+node tools/test-watch.mjs
+node tools/test-armory.mjs
+node tools/test-workbench.mjs
+node tools/test-menagerie.mjs
 node --test tools/test-land.mjs
 ```
 

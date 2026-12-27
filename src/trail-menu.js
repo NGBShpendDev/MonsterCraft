@@ -57,7 +57,8 @@ export function trailPage({G,view,chapter,count,data,lights,routes,rank,medals,k
   </div>`
 }
 
-// North-up, 180 m wide. All projections share the scale of the world chart.
+import {rim} from './watch-hud-nav.js'
+// Apply the same rotation to terrain, streets, actors and the player.
 export function createRadar(G){
   const canvas=document.createElement('canvas'),map=new Image()
   map.src='data/map.webp'
@@ -99,18 +100,27 @@ export function createRadar(G){
   function draw(target,lights){
     if(G.save.settings.radar===false||G.build.active||G.ui.modal||!map.naturalWidth)return hide()
     canvas.hidden=false
-    const p=G.p,k=300/180,span=size*k
+    const {watchNorth,watchZoom}=G.save.settings
+    const radius=[90,55,150][watchZoom]||90,angle=watchNorth?-G.player.yaw:0
+    const p=G.p,k=128/radius,span=size*k
+    const label='Minimap · '+(watchNorth?'heading up':'north up')+' · '+radius+' m'
+    if(canvas.getAttribute('aria-label')!==label)canvas.setAttribute('aria-label',label)
     g.fillStyle='#102523';g.fillRect(0,0,300,300)
+    g.save();g.translate(150,150);g.rotate(angle);g.translate(-150,-150)
     g.drawImage(map,150-span/2-p.x*k,150-span/2-p.z*k,span,span)
-    const city=hypot(p.x,p.z)<220
+    const city=hypot(p.x,p.z)<radius+130
     if(city)g.drawImage(town??=streets(),150-(128+p.x)*k,150-(128+p.z)*k,256*k,256*k)
     g.fillStyle='#07141b47';g.fillRect(0,0,300,300)
     function pin(q,color,r,edge=false){
       if(!q)return
       const x=(q.x-p.x)*k,y=(q.z-p.z)*k,d=hypot(x,y)
-      if(!edge&&d>144)return
-      const a=d>133?133/d:1
-      g.beginPath();g.arc(150+x*a,150+y*a,r,0,2*PI)
+      if(!edge&&d>125)return
+      const a=d>114?114/d:1
+      g.beginPath()
+      if(edge&&d>114){
+        g.save();g.translate(150+x*a,150+y*a);g.rotate(Math.atan2(y,x))
+        g.moveTo(10,0);g.lineTo(-8,-8);g.lineTo(-5,0);g.lineTo(-8,8);g.closePath();g.restore()
+      }else g.arc(150+x*a,150+y*a,r,0,2*PI)
       g.lineWidth=3;g.strokeStyle='#061315';g.fillStyle=color;g.fill();g.stroke()
     }
     if(city)for(const v of wards)pin(v,G.save.seen.includes(v.id)?'#7dc2a7':'#ffe9aa',5)
@@ -126,8 +136,7 @@ export function createRadar(G){
     g.fillStyle='#fff4c34d';g.fill()
     g.beginPath();g.moveTo(0,-19);g.lineTo(13,13);g.lineTo(0,8);g.lineTo(-13,13);g.closePath()
     g.strokeStyle='#081619';g.lineWidth=5;g.stroke();g.fillStyle='#fff';g.fill();g.restore()
-    g.fillStyle='#091919d9';g.fillRect(132,0,36,32)
-    g.fillStyle='#ffdc99';g.font='bold 22px serif';g.textAlign='center';g.fillText('N',150,25)
+    g.restore();rim(g,angle)
   }
   return {draw,hide}
 }

@@ -1,9 +1,12 @@
 // The game's own server: files over HTTP, worlds over a WebSocket.
 import http from 'node:http'
+import {createGzip} from 'node:zlib'
+import {pipeline} from 'node:stream'
 import {createReadStream,statSync,existsSync,readFileSync,writeFileSync,renameSync,mkdirSync} from 'node:fs'
 import {networkInterfaces} from 'node:os'
 import {WebSocketServer} from 'ws'
 import {sieges} from './siege-room.js'
+import {advanceGarden,gardenRequest} from './src/garden-rules.js'
 import {fortKinds,allowFort} from './src/fort-rules.js'
 import {applyOp,checkOp,freshWorld} from './src/rules.js'
 import {extname,join,normalize,dirname} from 'node:path'
@@ -20,11 +23,24 @@ export const server=http.createServer((q,r)=>{
   give(q,r,file)
 })
 function give(q,r,file){
-  const s=statSync(file),tag=`"${s.size}-${s.mtimeMs|0}"`
+  const s=statSync(file),ext=extname(file)
+  // Compress text on the LAN. Grids already use their own gzip stream and
+  // must reach the terrain decoder unchanged.
+  const compressible=s.size>=1024&&/^(?:\.m?js|\.css|\.html|\.json|\.svg)$/.test(ext)
+  const gzip=/(?:^|,)\s*gzip\s*(?:;\s*q=([\d.]+)\s*)?(?=,|$)/i.exec(q.headers['accept-encoding']||'')
+  const compress=compressible&&gzip&&Number(gzip[1]??1)>0
+  const tag=`"${s.size}-${s.mtimeMs|0}${compress?'-gz':''}"`
+  if(compressible)r.setHeader('Vary','Accept-Encoding')
+  r.setHeader('ETag',tag)
+  r.setHeader('Cache-Control','no-cache')
   if(q.headers['if-none-match']===tag){r.writeHead(304);return r.end()}
-  r.writeHead(200,{'content-type':types[extname(file)]||'application/octet-stream','content-length':s.size,etag:tag,'cache-control':'no-cache'})
+  r.setHeader('Content-Type',types[ext]||'application/octet-stream')
+  if(compress)r.setHeader('Content-Encoding','gzip')
+  else r.setHeader('Content-Length',s.size)
   if(q.method==='HEAD')return r.end()
-  createReadStream(file).pipe(r)
+  const streams=[createReadStream(file)]
+  if(compress)streams.push(createGzip({level:4}))
+  pipeline(...streams,r,err=>{if(err)r.destroy()})
 }
 // ---- worlds. Up to four players share one; a save file per world code.
 const saves=join(root,'saves'),rooms=new Map(),clean=s=>String(s||'').replace(/[^\p{L}\p{N} _'-]/gu,'').trim().slice(0,18)
@@ -47,9 +63,19 @@ wss.on('connection',ws=>{
     const host=r.host===me.pid,out={...m,from:me.pid}
     switch(m.t){
       case 'siegeTable':r.sieges.receive(me,m,msg=>send(me,msg));break
-      case 'me':if(Array.isArray(m.d)&&m.d.length<40){me.pos=m.d;tell(r,out,me)}break
+      case 'garden':{
+        const result=gardenRequest(r.world,me,m)
+        if(!result)return
+        if(result.receipt){
+          r.dirty=true
+          tell(r,{t:'garden',state:result.state,fx:{op:result.receipt.op,i:result.receipt.i}},me)
+        }
+        send(me,result)
+        break
+      }
+      case 'me':if(Array.isArray(m.d)&&m.d.length<40){me.pos=m.d;me.inside=m.inside||null;tell(r,out,me)}break
       case 'mon':case 'atk':case 'ev':if(host)tell(r,out,me);break
-      case 'clock':if(host){for(const k of ['clock','day','rainAim'])if(Number.isFinite(m[k]))r.world[k]=m[k];r.dirty=true;tell(r,out,me)}break
+      case 'clock':if(host){for(const k of ['clock','day','rainAim'])if(Number.isFinite(m[k]))r.world[k]=m[k];advanceGarden(r.world);r.dirty=true;tell(r,out,me)}break
       case 'hit':{if(!Number.isFinite(m.n)||m.n<0||m.n>4000)break;const h=r.players.get(r.host);out.by=me.pid;if(h)send(h,out);break}
       case 'pvp':{const t=r.players.get(m.to);if(!r.world.pvp||!t||t===me||!t.pos||!me.pos||!Number.isFinite(m.n))break;if(now-me.hitAt>1000){me.hitAt=now;me.hits=0}if(++me.hits>9||Math.hypot(t.pos[0]-me.pos[0],t.pos[2]-me.pos[2])>42)break;out.n=Math.max(1,Math.min(140,m.n));send(t,out);break}
       case 'pets':if(Array.isArray(m.l)&&m.l.length<=2){me.pets=m.l;tell(r,out,me)}break

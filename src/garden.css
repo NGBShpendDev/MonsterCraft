@@ -1,0 +1,115 @@
+#ui #menu.p-garden{background:transparent;backdrop-filter:none}
+#ui #menu.p-garden .frame{
+  background:transparent;width:min(1460px,97vw);height:min(956px,95vh);
+  border-color:#cba861aa;box-shadow:0 0 0 100vmax #020907ba,0 16px 48px #020706ab
+}
+#menu.p-garden .frame main{display:block;padding:0;min-height:0;flex:1;overflow:hidden}
+#menu .gd{display:grid;height:100%;grid-template-columns:minmax(0,1fr) clamp(320px,30vw,410px);font:500 14px/1.4 inter;--soft:#b9d3c5;--lime:#b2e5ad;--hair:#cfe2aa30;letter-spacing:normal}
+#menu .gd button{font:600 14px/1.35 inter;min-height:40px;border-radius:5px;cursor:pointer;color:#fff5db;border:1px solid var(--hair);background:#2342364d}
+#menu .gd button:disabled{opacity:.62;cursor:default}
+#menu .gd :is(button:not(:disabled):hover,button[aria-pressed=true]){border-color:var(--gold);background:#85613446;color:#ffdb87}
+#menu .gd svg{width:21px;height:21px;flex:none}
+#menu .gd strong{color:#ffd384}
+#menu .gd small{display:block;font:700 11px/1.4 inter;letter-spacing:1.65px;color:var(--lime);text-transform:uppercase}
+#menu .gd h2,#menu .gd h3{margin:0;font:600 clamp(20px,2.15vw,32px)/1.25 cinzel;color:#fff3cf;letter-spacing:0}
+#menu .gd h3{font-size:clamp(19px,1.7vw,26px);display:flex;align-items:center;gap:11px}
+#menu .gd p{color:var(--soft);font:400 14px/1.56 inter;margin:10px 0 16px}
+.gd-field{display:flex;flex-direction:column;min-height:0;min-width:0;box-shadow:inset 0 0 38px #01100f80;background:linear-gradient(180deg,#051510db,transparent 25%,transparent 75%,#041714d9)}
+#menu .gd-head,.gd-supplies,.gd-pair,.gd-head>span,.gd-supplies span,.gd-item,.gd-summary>div,.gd-needs,.gd-needs span{display:flex;align-items:center;gap:8px}
+#menu .gd-head,.gd-pair{justify-content:space-between}
+#menu .gd-head{padding:clamp(12px,1.75vw,26px) clamp(14px,2.1vw,36px) 0;text-shadow:0 2px 4px #000}
+#menu .gd-head>span{color:#ffe3a5;background:#061813d9;border:1px solid var(--hair);padding:8px 14px;border-radius:24px;font-size:13px}
+#garden-lens{position:relative;flex:1;min-height:0}
+#menu .gd #garden-lens button{position:absolute;transform:translate(-50%,-50%);background:#0b201ced;border:1px solid #e1bf77aa;box-shadow:0 2px 8px #0009;height:34px;min-height:34px;border-radius:30px;padding:0 11px 0 4px;white-space:nowrap;display:flex;align-items:center;gap:6px;font-size:12px}
+#menu .gd #garden-lens b{display:grid;place-items:center;border-radius:50%;background:#a1dabc26;color:#ecf7e0;width:24px;height:24px;flex:none}
+#menu .gd #garden-lens .gd-ripe{background:#24573c;color:#d5ffb0;border-color:var(--lime)}
+#menu .gd #garden-lens :is(button[aria-pressed=true],button:hover){background:#ffe0a0;color:#302313;box-shadow:0 0 0 2px #312813,0 0 16px #ffcb5585;border-color:#ffecbf}
+#menu .gd #garden-lens :is(button[aria-pressed=true],button:hover) b{color:#ffe3a0;background:#392918}
+.gd-supplies{align-self:center;justify-content:space-evenly;gap:clamp(12px,2.25vw,42px);margin:0 8px 22px;padding:12px 22px;border:1px solid #fff6c545;border-radius:28px;color:#fff6d9;font-weight:600;background:#071815ee;font-size:13px}
+.gd-supplies span:first-child svg{color:#9ddfff}
+.gd-supplies span:nth-child(2) svg,.gd h3 svg{color:#ffd27b}
+.gd-supplies span:last-child svg,.gd-summary svg{color:#a5de9a}
+.gd-pane{background:radial-gradient(100% 66% at 0 0,#214538,#0d241f 80%,#0a1e19);display:flex;flex-direction:column;min-height:0;min-width:0;border-left:1px solid var(--edge)}
+#menu .gd-pane nav{display:flex;gap:7px;padding:16px;border-bottom:1px solid var(--hair)}
+#menu .gd-pane nav button{flex:1;min-width:0}
+.gd-body{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;padding:clamp(16px,2vw,29px)}
+.gd-body small{margin-bottom:10px}
+.gd-note{padding:15px 20px;color:var(--lime);background:#0002;font-size:13px;border-top:1px solid var(--hair)}
+.gd-item{gap:16px;margin:14px 0 22px}
+#menu .gd-item .pic{width:74px;height:74px;border-radius:50%;box-shadow:0 0 0 1px var(--crop),0 0 26px #bdffb72b}
+#menu .gd .gd-item h3{color:var(--crop)}
+.gd-bar{display:block;height:6px;overflow:hidden;border-radius:5px;margin-top:10px;background:#0006}
+.gd-bar i{display:block;height:100%;background:linear-gradient(90deg,#459d86,#bcf4a8)}
+.gd-summary{display:grid;gap:9px;margin:12px 0 18px;padding:15px;border-block:1px solid var(--hair);color:#fff6d9;background:#0316105c}
+#menu .gd-summary p{margin:0;font-size:13px}
+#menu .gd button.gd-cta{width:100%;background:linear-gradient(#ffdb91,#e9b668);color:#251b0b;min-height:46px;display:flex;justify-content:center;align-items:center;gap:9px;font-weight:700}
+#menu .gd button.gd-cta:hover:enabled{color:#271c08;background:#ffe2a3}
+.gd-seeds,.gd-orders{display:grid;gap:8px}
+#menu .gd-seeds button{display:flex;gap:12px;align-items:center;padding:9px 11px;text-align:left;width:100%}
+.gd-seeds button>span{flex:1}
+#menu .gd-seeds em{display:block;font:400 12px/1.4 inter;color:var(--soft);margin-top:2px}
+#menu .gd-seeds .pic{width:38px;height:38px}
+.gd-orders>div{border-top:1px solid var(--hair);padding:12px 0 6px}
+#menu .gd-orders button{width:100%;font-size:13px}
+.gd-needs{margin:9px 0;flex-wrap:wrap;font-size:13px;color:#ffb892}
+.gd-needs .gd-ok{color:var(--lime)}
+#menu .gd-needs .pic{width:28px;height:28px}
+.gd-away{background:radial-gradient(100% 100% at 50% 30%,#213f33,#071b18)}
+.gd-map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:20px;min-height:0;flex:1;align-content:center}
+#menu .gd-map button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:0;height:clamp(94px,23vh,200px);padding:6px 3px;background:#091f1b99}
+#menu .gd-map button[aria-pressed=true]{background:#70542755}
+#menu .gd-map button :is(.pic,svg){width:clamp(32px,7vh,68px);height:clamp(32px,7vh,68px);margin-bottom:5px;color:var(--lime)}
+#menu .gd-map button span{color:var(--soft);font-size:12px}
+.gd-map .gd-bar{width:70%;margin:4px 0;height:4px}
+@media(max-width:950px),(max-height:595px){
+  #menu .gd{grid-template-columns:minmax(0,1fr) min(42vw,328px)}
+  #menu .gd-head{padding:10px 14px 0}
+  #menu .gd-head>span{padding:6px;border:0;font-size:11px}
+  #menu .gd h2{font-size:19px}
+  #menu .gd-pane nav{padding:6px;gap:5px}
+  #menu .gd-pane nav button{font-size:13px;min-height:35px;padding:5px}
+  .gd-supplies{margin-bottom:8px;font-size:11px;padding:7px 10px;gap:12px}
+  .gd-supplies span{gap:5px}
+  .gd-note,.gd-body{padding:10px 13px}
+  .gd-note{font-size:12px}
+  #menu .gd-item .pic{width:46px;height:46px}
+  .gd-item{margin:5px 0 9px}
+  #menu .gd small{font-size:10px;margin-bottom:5px}
+  #menu .gd p{font-size:13px;margin:6px 0 10px}
+  #menu .gd #garden-lens button{font-size:11px;padding:0 6px 0 3px;min-height:30px;height:30px;gap:4px}
+  #menu .gd #garden-lens b{width:20px;height:20px}
+  .gd-map{gap:7px;padding:8px 10px;overflow:auto}
+}
+@media(max-width:700px) and (orientation:portrait){
+  #menu .gd{grid-template-columns:100%;grid-template-rows:43% minmax(0,1fr)}
+  #menu .gd-head>span{max-width:110px}
+  .gd-pane{border-left:none;border-top:1px solid var(--edge)}
+  #menu .gd-map button{height:85px;font-size:12px;gap:1px}
+  #menu .gd-map button :is(.pic,svg){width:30px;height:30px}
+}
+@media(max-height:520px){
+  #menu .gd-head small,.gd-map .gd-bar{display:none}
+  #menu .gd-head h2{font-size:16px}
+  .gd-supplies{padding:4px 8px}
+  .gd-map{gap:4px;padding:4px}
+  #menu .gd-map button{height:74px;gap:1px;font-size:12px}
+  #menu .gd-map button :is(.pic,svg){width:24px;height:24px;margin-bottom:1px}
+}
+
+@media(max-width:700px),(max-height:520px){
+  #menu .gd .gd-yield{margin:6px 0 9px;padding:7px 10px;gap:5px;font-size:12px}
+  #menu .gd .gd-yield svg{width:16px;height:16px}
+  #menu .gd .gd-body small{margin-bottom:5px}
+  #menu .gd .gd-cta{min-height:41px}
+  #menu .gd .gd-body .gd-item{margin:4px 0}
+}
+@media(max-height:520px){
+  #menu .gd .gd-item .pic{width:32px;height:32px}
+  #menu .gd .gd-yield{display:none}
+  #menu .gd .gd-item h3{font-size:17px}
+  #menu .gd .gd-note{padding-block:6px}
+}
+@media(min-height:720px) and (min-width:951px){
+  #menu .gd .gd-seeds button{padding-block:7px}
+  #menu .gd .gd-seeds{gap:6px}
+}

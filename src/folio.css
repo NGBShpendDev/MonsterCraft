@@ -1,0 +1,390 @@
+/* Amber, reed green and moonlit brass, shared with the mastery maps. */
+#menu{--leaf-pad:clamp(12px,1.6vw,24px);--pine:#081b1bd9;--vellum:#ffc978}
+#menu:is(.p-hunts,.p-craft,.p-board,.p-shop,.p-store,.p-town,.p-map,.p-settings,.p-help,.p-beasts) .frame main{
+  padding:0;gap:0;background:radial-gradient(ellipse at right top,#2744425c,transparent 62%);isolation:isolate
+}
+#menu :is(.hunters,.bulletin,.bench-grid,.market,.vault,.mapwrap,.guide,.town,.stable,.nobeasts,.set-list,.help) button{border-radius:3px}
+#menu :is(.hunters,.bulletin,.bench-grid,.market,.vault) :is(p,small,span){overflow-wrap:anywhere}
+#menu .ribbon,.folio-tools>span,.guide-search>span{display:block;color:var(--gold);font:700 10px/1.45 inter;letter-spacing:1.45px;text-transform:uppercase}
+#menu .folio-title{display:flex;gap:13px;align-items:center;min-height:48px}
+#menu .folio-title>.glyph{color:var(--gold);width:35px;height:35px;padding:5px;outline:1px solid var(--edge);outline-offset:2px;transform:rotate(0);border-radius:50%}
+#menu .folio-title h2{font-size:clamp(18px,1.72vw,25px);margin-top:2px}
+.thread-meter{height:3px;display:block;overflow:hidden;background:#bcebdd24;width:100%;flex:none}
+.thread-meter i{display:block;height:100%;background:linear-gradient(90deg,#c37842,var(--gold));box-shadow:0 0 9px #ffdf9a}
+.folio-scenery,.shopfront{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px var(--leaf-pad);border-bottom:1px solid var(--edge);background:linear-gradient(90deg,#0b2224 4%,#07161825 78%,#0b1a1c44),url(folio-port.svg) center 65%/cover}
+#menu .scene{position:relative;isolation:isolate;background:linear-gradient(#07141286,transparent 48%,#02100e38 81%,#041517),url(firmament.svg) center/cover}
+#menu .scene:before{content:"";position:absolute;pointer-events:none;left:50%;top:51%;width:min(80%,48vh);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;z-index:-1;border:1px solid #d9c48a36;box-shadow:0 0 0 5px #e3d19e0d,0 0 0 6px #e3d19e2b;background:repeating-conic-gradient(#e4d49570 0 .32deg,transparent .32deg 5deg);mask:radial-gradient(circle,transparent 67%,#000 67%)}
+#menu :is(.folio-tools,.guide-search){display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#menu .folio-find{display:flex;flex:1;align-items:center;min-height:38px;min-width:0;gap:10px;padding:0 11px;background:#020e0e95;border:1px solid #bcd9b940;border-radius:4px;cursor:text}
+#menu .folio-find:focus-within{border-color:var(--jade)}
+.folio-find>svg{width:17px;height:17px;fill:none;stroke:var(--dim);stroke-width:1.6;flex:none}
+#menu .folio-find input{background:none;border:0;outline:0;min-width:0;width:100%;flex:1;padding:6px 0;font:400 13px inter}
+#menu .folio-find input::placeholder{color:#acc3b9}
+#menu .folio-find kbd,#menu .assignments kbd{background:#122121;color:var(--dim);font:600 11px inter;border:1px solid var(--line);border-radius:3px;min-width:19px;padding:2px 4px;margin:0}
+#menu .no-results{color:#ffc78e}
+#menu :is(.pills,.amounts,.pose-controls,.jump-links){gap:5px}
+#menu :is(.pills,.amounts,.pose-controls,.jump-links) button{font:600 13px inter;padding:9px 13px;border-radius:3px}
+#menu:is(.p-beasts,.p-craft) main>.pills{padding:11px var(--leaf-pad);border-bottom:1px solid var(--edge);background:#07171670}
+#menu:is(.p-beasts,.p-craft) main>.pills .on{box-shadow:inset 0 -2px #f4ce83}
+#menu :is(.quarry-list,.assignments,.bulletin>section,.bulletin>aside,.market,.vault,.bench-library,.bench-preview){min-width:0;min-height:0}
+#menu .hunters,.bulletin,.bench-grid,.vault,.market{flex:1;min-height:0;min-width:0}
+/* Recipes and the inspection stand */
+.bench-grid{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(310px,1fr)}
+.bench-library{display:flex;flex-direction:column;gap:13px;padding:var(--leaf-pad)}
+#menu .bench-library .folio-find{flex:none}
+#menu .worktop{min-height:28px;flex-wrap:wrap}
+#menu .worktop small{font-size:12px}
+#menu .bench-list{padding:2px 6px 6px 0;gap:6px}
+#menu .bench-list .row{position:relative;gap:12px;cursor:pointer;flex:none;padding:10px}
+#menu .bench-list .row:has([data-inspect][aria-pressed=true]){background:linear-gradient(90deg,#f3bb591e,#b6d49e0b);border-color:var(--edge);box-shadow:inset 2px 0 var(--gold)}
+#menu .bench-list [data-inspect][aria-pressed]{background:none;border:0;padding:0;font-weight:700;white-space:normal;text-align:left;font-size:15px}
+#menu .bench-list [data-inspect][aria-pressed=false]{color:var(--ink)}
+#menu .bench-list .pic{border:1px solid #f4d18a30}
+#menu .bench-list h4{font-size:16px}
+#menu .bench-list h4 small{display:block;font-size:12px;margin:3px 0}
+#menu .bench-list .need{display:inline-block}
+#menu .make-actions{flex-wrap:wrap;justify-content:flex-end}
+#menu .bench-list .make-actions{max-width:32%}
+#menu .bench-preview{display:flex;flex-direction:column;overflow:auto;border-left:1px solid var(--edge);background:#03141382}
+#menu .bench-preview>*{flex:none}
+#menu .relic{height:clamp(125px,26vh,260px);display:grid;place-items:center;border-bottom:1px solid var(--edge);background:radial-gradient(circle,#f5b96c45,transparent 56%),linear-gradient(#1024208c,#10242047),url(mire.svg) bottom/cover}
+#menu .relic:before{width:auto;height:84%;border:1px solid #f3de9c99}
+#menu .relic .halo{position:absolute;height:75%;aspect-ratio:1;border-radius:50%;border:1px solid var(--edge);box-shadow:0 0 21px #f4c15e25,inset 0 0 26px #ffd18017;background:#08181687}
+#menu .relic .pic{width:auto;height:57%;aspect-ratio:1;z-index:1;filter:drop-shadow(0 9px 6px #0009);border-radius:8px}
+.formula{padding:var(--leaf-pad) var(--leaf-pad) 12px}
+.formula h2{font-size:clamp(19px,1.9vw,28px);margin:5px 0 8px}
+.formula p{color:#cedcd2;line-height:1.5;margin-bottom:15px}
+.ingredient{display:flex;gap:12px;align-items:center;border-top:1px solid var(--line);padding:8px 0;font-size:13px;font-weight:600}
+.ingredient>div{flex:1}
+.ingredient .thread-meter{margin-top:5px}
+.ingredient>.pic,.ingredient>.glyph{width:33px;height:33px;color:var(--gold)}
+.ingredient b{color:#ffb389}
+.ingredient.enough b{color:var(--jade)}
+.ingredient.enough .thread-meter i,.done .thread-meter i{background:var(--jade)}
+#menu .bench-preview>.make-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto;position:sticky;bottom:0;padding:12px var(--leaf-pad);background:#0d2221;border-top:1px solid var(--edge)}
+#menu .bench-preview>.make-actions button{flex:1;min-height:38px}
+#menu .bench-preview>.make-actions button:last-child:enabled{background:var(--gold);color:#201c10;font-weight:700}
+/* The trophy collection and paid jobs */
+#menu .hunters{display:grid;grid-template-columns:clamp(222px,22vw,306px) minmax(0,1fr) clamp(260px,24vw,340px)}
+#menu :is(.quarry-list,.assignments,.bulletin>.list){padding:var(--leaf-pad);gap:10px;overflow:auto;background:#06151485}
+#menu :is(.quarry-list,.assignments,.bulletin>.list)>*{flex:none}
+#menu .quarry-list{border-right:1px solid var(--edge);gap:6px}
+#menu .quarry-list .thread-meter{margin:9px 0}
+#menu .quarry{display:flex;align-items:center;gap:11px;min-height:54px;background:transparent;border-color:transparent;text-align:left;padding:7px;white-space:normal}
+#menu .quarry:hover{background:#b7eed612}
+#menu .quarry[aria-pressed=true]{box-shadow:inset 2px 0 var(--gold)}
+.quarry .pic,.quarry>.glyph:first-child{width:clamp(34px,3.35vw,48px);height:auto;aspect-ratio:1;border:1px solid var(--line);border-radius:50%;padding:0}
+.quarry>.glyph:first-child{padding:8px}
+.quarry span{flex:1;display:grid;gap:3px}
+.quarry small{font-size:11.5px;color:var(--dim)}
+.quarry .glyph:last-child{color:var(--gold);width:17px;height:17px}
+#menu .hunt-show{display:flex;flex-direction:column;align-items:stretch;text-align:center;min-height:0;overflow:auto;background:linear-gradient(#041718ef,transparent 47%,#07191880 65%,#041514 95%),url(firmament.svg) center bottom/cover}
+#menu .hunt-show:before{top:46%}
+.hunt-name{padding:clamp(14px,3.4vh,36px) 14px 0}
+.hunt-name h2{font-size:clamp(23px,2.7vw,40px);margin:6px 0}
+.hunt-name p,.no-jobs p,.sealed p{color:#c7d5cd;font-size:13px}
+.specimen{position:relative;min-height:165px;flex:1}
+.specimen canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;filter:drop-shadow(0 12px 7px #0009)}
+.hunt-info{padding:0 var(--leaf-pad) var(--leaf-pad)}
+.pose-controls,.hunt-actions,.amounts,.jump-links{display:flex;gap:9px;justify-content:center}
+#menu .pose-controls button{background:#0c1d1dd9;border-color:var(--line);padding:6px 13px}
+.tally{display:grid;grid-template-columns:repeat(3,1fr);padding:13px 0;border-block:1px solid var(--edge);margin:15px 0}
+.folio-line{display:grid;gap:5px;align-content:start}
+.folio-line+.folio-line{border-left:1px solid var(--line)}
+.folio-line span{font-size:11px;color:var(--dim)}
+.folio-line b{font:600 clamp(13px,1.25vw,18px) cinzel;text-transform:capitalize}
+.hunt-actions button,.no-jobs button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;flex:1}
+.sealed{display:grid;text-align:center;place-items:center;margin:auto;padding:20px;gap:10px;background:#061618a1}
+.sealed .glyph{width:54px;height:54px;color:var(--gold)}
+#menu .assignments{border-left:1px solid var(--edge)}
+#menu .assignments .job{background:#182e2b;border:1px solid var(--line);padding:13px}
+#menu .assignments .job-actions{flex-wrap:wrap}
+#menu .assignments .job-actions small{order:-1;width:100%}
+#menu .assignments .job-actions button{white-space:normal}
+.no-jobs{padding:15px 0;display:grid;gap:18px;border-block:1px solid var(--line)}
+.bulletin{display:grid;grid-template-columns:minmax(0,2fr) minmax(270px,1fr)}
+#menu .bulletin>section.list{gap:13px;border-right:1px solid var(--edge);background:transparent}
+#menu .bulletin .folio-scenery{margin:calc(-1 * var(--leaf-pad)) calc(-1 * var(--leaf-pad)) 8px;min-height:116px}
+.contract{display:flex;align-items:center;gap:15px;border:1px solid var(--line);background:#66887310;padding:16px}
+.contract>.glyph{color:var(--gold);width:32px;height:32px}
+.contract>div{display:grid;gap:5px;flex:1}
+/* Trade, chests and chart navigation */
+.market,.vault{display:flex;flex-direction:column}
+#menu .shopfront{min-height:105px;background-image:linear-gradient(90deg,#081d1f 6%,#081d1f20 53%,#081d1f 95%),url(folio-port.svg)}
+#menu :is(.market,.vault) .folio-tools{padding:16px var(--leaf-pad);border-bottom:1px solid var(--line)}
+#menu .folio-tools .folio-find{max-width:560px}
+.folio-tools>span{margin-left:auto}
+#menu .market>.list{padding:var(--leaf-pad);grid-template-columns:repeat(auto-fit,minmax(min(100%,405px),1fr));gap:10px}
+#menu .market-item{padding:13px;gap:12px}
+#menu .market-item>.pic{width:65px;height:65px}
+.market-item .grow b{font-size:16px}
+.market-item .quote{color:var(--jade);margin-top:8px}
+.deal{display:grid;justify-items:stretch;gap:4px}
+.deal .coin{justify-content:center}
+.deal button{padding:6px 10px;font-size:13px}
+.deal button:first-of-type{color:var(--gold);border:1px solid var(--edge)}
+.lockers{display:grid;grid-template-columns:1fr 1fr;min-height:0;flex:1}
+.lockers>section{display:flex;min-height:0;flex-direction:column;gap:15px;padding:var(--leaf-pad);min-width:0}
+.lockers>section:first-child{border-right:1px solid var(--edge);background:linear-gradient(#0d1f1b99,#031613cc),url(mire.svg) center bottom/100% auto no-repeat}
+.lockers .grid{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:9px}
+#menu .lockers .cell{width:100%;height:auto;min-height:135px;display:flex;flex-direction:column;gap:5px;padding:7px;align-items:center;white-space:normal;background:#122727d9;font:600 12px inter}
+#menu .lockers .cell:hover{background:#293c34}
+.lockers .cell span{margin-bottom:auto}
+.lockers .cell .pic{width:100%;height:auto;aspect-ratio:1;max-width:74px}
+.lockers .cell b{top:6px;bottom:auto;right:6px;background:#041011d9;border:1px solid var(--edge);border-radius:3px;padding:2px 6px;color:var(--gold)}
+.lockers .cell small{color:var(--jade);font-size:11px}
+#menu .mapwrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,32%);grid-template-rows:minmax(0,1fr);gap:0}
+#menu .mapwrap>aside{padding:var(--leaf-pad);height:100%;background:#061819bf;border-left:1px solid var(--edge)}
+#menu .mapwrap>aside button{white-space:normal}
+.cartography{display:flex;flex-direction:column;gap:12px;min-height:0;height:100%;padding:var(--leaf-pad);background:radial-gradient(circle,#0f2b2799,#071519cf),url(firmament.svg) center/cover}
+.map-window{flex:1;min-height:0;display:grid;place-items:center;container-type:size}
+.map-window:focus-visible{outline:1px solid var(--jade)}
+.chart-mask{width:min(100cqw,100cqh);aspect-ratio:1;overflow:hidden;outline:1px solid #e9d297ad;box-shadow:0 0 0 5px #051614,0 0 0 6px var(--edge)}
+#menu .cartography #mapc{display:block;width:100%;height:100%;max-width:none;max-height:none;touch-action:none;border-radius:0;box-shadow:none}
+#menu .panning #mapc{cursor:grabbing}
+.map-tools{display:flex;align-items:center;justify-content:center;gap:6px;padding-top:4px}
+.map-tools button{background:#081b18;border-color:var(--edge);color:var(--gold);min-width:38px;padding:6px 10px}
+.map-tools output{font:600 12px inter;min-width:132px;text-align:center;color:var(--dim)}
+/* Live portraits and roster tools */
+#menu .stable,#menu .guide{margin:0;border-top:0}
+#menu .stable .show.scene{background-image:linear-gradient(#02171aec,transparent 49%,#05191bd9),url(firmament.svg)}
+#menu .town .show.scene{background-image:linear-gradient(#05171acf,transparent 47%,#05171a26 68%,#05171acd),url(folio-port.svg)}
+#menu .stable .show canvas,#menu .guide .show canvas{filter:drop-shadow(0 11px 5px #05121088)}
+#menu .stable .show .nameplate{background:linear-gradient(#071917c7,transparent);padding-top:19px;pointer-events:none}
+#menu .stable .show .nameplate input{pointer-events:auto}
+#menu .stable .acts{padding:10px 12px;justify-content:center;gap:7px;flex-wrap:wrap}
+#menu .stable>.roster{width:clamp(192px,21vw,290px);border-right:1px solid var(--edge);display:flex;gap:9px}
+.roster-head{display:grid;gap:11px;position:sticky;top:0;z-index:1;background:#0e2221;padding:5px 0 9px}
+.town-counts{display:grid;grid-template-columns:repeat(3,1fr);text-align:center}
+.town-counts span{display:grid;color:var(--dim);font-size:11px;gap:2px}
+.town-counts b{color:var(--ink);font:600 19px cinzel}
+.town-counts span+span{border-left:1px solid var(--line)}
+#menu .town .jobs3 button{min-height:41px;border-radius:3px;padding:10px}
+#menu .town .faces{grid-template-columns:repeat(auto-fill,minmax(46px,1fr))}
+#menu .town .faces button{background:#38564c42;overflow:hidden}
+#menu .town .faces button.on{border-color:var(--gold);box-shadow:inset 0 -2px var(--gold)}
+#menu .stable .card,#menu .guide .card{border-left-color:var(--edge);background:#0618179e}
+#menu .guide .card{width:clamp(290px,33vw,435px);gap:13px}
+#menu .guide .show{flex:none;width:100%;height:clamp(155px,30vh,280px);border:1px solid var(--edge)}
+#menu .guide>.grow{padding:0 var(--leaf-pad) var(--leaf-pad);gap:12px}
+#menu .guide .beasts{grid-template-columns:repeat(auto-fit,minmax(108px,1fr))}
+#menu .guide .beast{background:linear-gradient(0deg,#061514ad,#24856a09);border:1px solid var(--line)}
+#menu .guide .beast.on{background:linear-gradient(0deg,#f0c56a23,#24856a09);border-color:var(--gold)}
+#menu .guide .beast b{white-space:normal}
+#menu .guide-search{padding:15px 0 11px;background:#112724;position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line)}
+#menu .guide-search .folio-find{min-width:130px}
+#menu .guide h4,.roster h4{color:var(--gold);font-size:16px}
+#menu .nobeasts{margin:0;justify-content:space-evenly;overflow:auto}
+#menu .nobeasts>div:first-child{padding:var(--leaf-pad)}
+#menu .nobeasts .scene{height:100%}
+#menu .nobeasts ol{list-style:none;counter-reset:tame;padding:0}
+#menu .nobeasts li{padding:10px 0 10px 43px;border-top:1px solid var(--line);position:relative;counter-increment:tame}
+#menu .nobeasts li:before{position:absolute;left:3px;top:12px;content:counter(tame);display:grid;place-items:center;font:600 14px cinzel;width:26px;height:26px;border:1px solid var(--edge);color:var(--gold);border-radius:50%}
+/* Pause and key reference */
+#menu.p-settings .cols{gap:0}
+#menu.p-settings .cols:not(:has(.room-pane)) .set-list{max-width:none;flex:1.1}
+#menu.p-settings .room-pane{padding:var(--leaf-pad)}
+#menu.p-settings .cols .set-list,#menu:is(.p-settings,.p-help) .detail{padding:var(--leaf-pad)}
+#menu.p-settings .set-list{background:#0b201ed9}
+#menu.p-settings .set-list>*{flex:none}
+#menu.p-settings .set-list .pause-actions{gap:7px;z-index:2;background:#0c2220;top:calc(-1 * var(--leaf-pad));padding:10px 0}
+#menu .set-list h3{font:600 clamp(21px,2vw,32px) cinzel;margin:7px 0 12px}
+#menu .jump-links{justify-content:flex-start;flex-wrap:wrap}
+#menu .set-list h4{display:flex;align-items:center;gap:9px}
+#menu .set-list h4>.glyph{width:18px;height:18px}
+#menu .set-list label{padding:10px 0;font-size:13px}
+#menu .set-list label:has(output) input{margin-left:auto}
+#menu .set-list output{color:var(--jade);min-width:3.5em}
+#menu .set-list input[type=checkbox]{appearance:none;width:36px;height:19px;border-radius:12px;background:#182e2f;border:1px solid #546864;padding:2px;display:grid;align-items:center}
+#menu .set-list input[type=checkbox]:before{display:block;content:"";width:13px;height:13px;border-radius:50%;background:#b3beb5}
+#menu .set-list input:checked{border-color:#98e7cb;background:#154c41}
+#menu .set-list input:checked:before{background:var(--jade);margin-left:16px;box-shadow:0 0 7px #52d8c683}
+#menu:is(.p-settings,.p-help) main .detail{background:linear-gradient(#06201fe0,#061919fa),url(folio-port.svg) center/cover;gap:12px}
+#menu:is(.p-settings,.p-help) .detail>*{flex:none}
+#menu:is(.p-settings,.p-help) .folio-find{width:100%;position:sticky;top:0;background:#061817}
+#menu .detail .keys{display:block;max-width:none}
+#menu .keys>div{display:grid;grid-template-columns:128px 1fr;align-items:center;gap:14px;border-bottom:1px solid var(--line);padding:7px 0}
+#menu .keys>div span{padding:0;border:0;min-height:0;font-size:13px}
+#menu .keys kbd{justify-self:start;white-space:normal;font:600 12px inter;padding:6px 9px;border-color:#bfc4a661;color:#ffe1a3}
+#menu.p-help .detail{width:min(810px,100%);flex:1;min-height:0}
+#menu.p-help main{background:url(firmament.svg) center/cover}
+/* Objective priority, damage-over-time and buffs. */
+#hud #track .work-goal{display:grid;gap:3px;text-align:left;background:#051816e8;border-left:2px solid #93bdb5;border-radius:3px}
+#hud #track .work-goal.focused{border-color:var(--gold);background:#0c211eed}
+#hud #track .work-goal.focused>span{color:var(--gold)}
+#track .work-goal .glyph{width:13px;height:13px;vertical-align:middle;margin-right:6px}
+#track .work-goal .thread-meter{height:2px}
+#hud #track .work-goal.done{border-color:var(--jade)}
+#hud #track:has(.focused) .tipbox{display:none}
+#hud #buffs span{display:flex;gap:5px;align-items:center;background:#0a261eea;border:1px solid #88e3bd80;color:#acefda;font:600 11px inter;border-radius:3px;padding:3px 6px}
+#hud #buffs span.bad{background:#340f0fe8;color:#ffc0ab;border-color:#e77660}
+#hud #buffs b{color:var(--ink);font-weight:600}
+#hud #buffs .expiring b{color:var(--gold)}
+@keyframes folio-in{from{transform:translateY(5px);opacity:0}}
+@keyframes relic-in{from{transform:scale(.86) rotate(-5deg);opacity:.3}}
+@media(prefers-reduced-motion:no-preference){
+ #ui:not(.calm) :is(.hunt-name,.formula,.contract,.market-item,.roster-head,.guide-search){animation:folio-in .22s ease-out both}
+ #ui:not(.calm) .relic .pic{animation:relic-in .29s ease-out both}
+ #ui:not(.calm) .thread-meter i{transition:width .22s}
+ #ui:not(.calm) .set-list input[type=checkbox]:before{transition:margin .16s}
+}
+#ui.crisp #menu :is(.bench-preview,.hunt-name,.hunt-info,.shopfront,.folio-scenery){background-color:#03100f}
+#ui.crisp .hunt-name p{color:#fff}
+#menu .guide .show.scene:before{width:auto;height:90%}
+#menu .nobeasts{padding:0;gap:0}
+#menu .nobeasts>div:first-child{padding:clamp(18px,3vw,50px)}
+#menu .stable .nameplate{top:0}
+#menu .town .show canvas{height:calc(100% - 58px);top:12px}
+#menu .town .acts{bottom:12px}
+#menu .hunters .quarry-list>.thread-meter{background:#5c574275}
+#menu .quarry-list{scrollbar-gutter:stable}
+#menu .keys>div:hover{background:#b8eed30b}
+#menu .bench-preview .make-actions{flex-direction:row}
+#menu .vault .grid{min-width:0}
+#menu.p-settings .cols .room-pane~.detail{min-width:0}
+@media(max-width:1100px){
+ #menu .hunters{grid-template-columns:204px minmax(0,1fr) 239px}
+ #menu :is(.quarry-list,.assignments){padding:13px 10px}
+ #menu .tally{margin:9px 0;padding:9px 0}
+ #menu .hunt-actions button{padding:7px;font-size:13px;white-space:normal}
+ #menu .bench-library .worktop small,.guide-search>span{display:none}
+ #menu .guide .beasts{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+ #menu .town .acts{gap:4px}
+ #menu .town .acts button{padding-inline:7px}
+ #menu .keys>div{grid-template-columns:98px minmax(0,1fr)}
+ #menu .bench-list .row>.pic{width:49px;height:49px}
+ #menu .stable :is(#petname,h2){max-width:92%;font-size:24px}
+ #menu .stable .nameplate{display:flex;align-items:center;flex-direction:column}
+}
+@media(max-width:940px){
+ #menu .hunters{grid-template-columns:188px minmax(0,1fr) 211px}
+ #menu .quarry{padding:5px;gap:7px;font-size:13px}
+ #menu .quarry-list{scrollbar-gutter:auto}
+ #menu .assignments .job{padding:8px}
+ #menu .assignments .job-actions{gap:5px}
+ #menu .quarry .pic{width:32px}
+ #menu .hunt-actions .glyph{display:none}
+ #menu .guide-search>span,#menu .map-tools output,#menu .worktop .pinned-actions [aria-label]{display:none}
+ #menu .stable>.roster{width:184px}
+ #menu .stable .card{width:245px;padding:13px}
+ #menu .stable .acts{padding:6px}
+ #menu .guide>.grow{padding:0 10px 12px}
+ #menu .stable .acts button{white-space:normal}
+ #menu .town .jobs3 button{white-space:normal}
+ #menu .bench-grid{grid-template-columns:minmax(0,1.55fr) minmax(266px,1fr)}
+ #menu .bench-library{gap:7px}
+ #menu .bench-list .row{gap:8px}
+ #menu .bench-list .row>.pic{width:42px;height:42px}
+ #menu .bench-list .row .need{font-size:11px}
+ #menu .bench-list .row .grow small{font-size:11.5px}
+ #menu .bench-list .make-actions{align-items:stretch}
+ #menu .nobeasts>div:first-child{padding:18px;gap:10px}
+ #menu .nobeasts li{font-size:13px;padding-block:7px}
+ #menu .nobeasts .show{flex:.74}
+ #menu:is(.p-beasts,.p-craft) .pills button{padding:7px 9px;font-size:12px}
+ #menu .jump-links button{padding:7px 10px}
+ #menu .market>.list{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #menu .market-item{gap:9px;padding:10px}
+ #menu .market-item>.pic{width:42px;height:42px}
+ #menu .set-list input[type=range]{width:110px}
+}
+@media(max-height:680px){
+ #menu .hunt-name{padding-top:10px}
+ #menu .hunt-name h2{font-size:23px}
+ #menu .specimen{min-height:115px}
+ #menu .hunt-info .tally{margin:9px 0;padding:8px 0}
+ #menu .hunt-actions button{min-height:33px}
+ #menu .pose-controls button{padding:4px 9px}
+ #menu .quarry{min-height:46px;padding:4px}
+ #menu .quarry-list{gap:3px;padding-block:9px}
+ #menu .quarry .pic{max-width:34px}
+ #menu .nobeasts>div:first-child{padding:12px 20px;gap:7px}
+ #menu .nobeasts li{font-size:12px;padding-block:7px}
+ #menu .nobeasts li:before{top:7px}
+ #menu .nobeasts ol{margin:0}
+ #menu .nobeasts h2{font-size:21px}
+ #menu .shopfront{min-height:74px;padding-block:12px}
+ #menu .bench-preview .relic{height:120px}
+ #menu .bench-preview .ingredient{padding:5px 0}
+ #menu .bench-preview .formula{padding-top:12px}
+ #menu .bench-preview .formula p{margin-bottom:8px}
+}
+@media(max-width:779px){
+ #menu .frame :is(.stable,.guide,.nobeasts,.cols:not(.pack-layout)){min-width:0}
+ #menu .hunters{display:flex;flex-wrap:wrap;flex:none;height:auto}
+ #menu .quarry-list{flex:none;width:34%;height:clamp(450px,81vh,700px)}
+ #menu .hunt-show{flex:1;height:clamp(450px,81vh,700px)}
+ #menu .assignments{flex:none;width:100%;border-top:1px solid var(--edge);overflow:visible}
+ #menu .stable{display:grid;grid-template-columns:minmax(158px,30%) 1fr;grid-template-rows:minmax(420px,72vh) auto;flex:none}
+ #menu .stable>.roster{width:100%}
+ #menu .stable .card{grid-column:1/-1;width:100%}
+ #menu .guide .card{width:44%;padding:10px}
+ #menu .guide-search{gap:6px}
+ #menu .guide-search select{width:100%}
+ #menu .market>.list{grid-template-columns:1fr}
+ #menu .bench-grid{grid-template-columns:minmax(0,1fr) minmax(235px,38%)}
+ #menu .bench-list .row{flex-wrap:wrap}
+ #menu .bench-list .make-actions{flex-direction:row;max-width:100%;width:100%}
+ #menu .bench-list .make-actions button{font-size:12px}
+ #menu .folio-tools .folio-find{min-width:185px}
+ #menu .bench-preview>.make-actions button{padding:6px}
+ #menu .pills .stances{flex-wrap:wrap}
+ #menu.p-settings .set-list .pause-actions{position:static}
+ #menu .keys>div{grid-template-columns:78px minmax(0,1fr)}
+ #menu .mapwrap{grid-template-columns:minmax(0,1fr) minmax(224px,36%)}
+ #menu .nobeasts{align-items:stretch}
+ #menu .nobeasts>div:first-child{overflow:auto}
+}
+@media(max-width:630px){
+ #menu:is(.p-beasts,.p-hunts,.p-craft,.p-board,.p-store,.p-shop,.p-map,.p-settings) .frame main{overflow:auto}
+ #menu .frame .bench-grid,#menu .frame .bulletin,#menu .frame .lockers,#menu .frame .guide,#menu .frame .nobeasts,#menu .frame .mapwrap,#menu.p-settings .frame .cols{
+   display:flex;flex-direction:column;flex:none;max-height:none;min-height:0;height:auto;gap:0
+ }
+ #menu .bench-library{height:55vh}
+ #menu .bench-preview{border-top:1px solid var(--edge)}
+ #menu .bench-preview .relic{height:124px}
+ #menu .bench-preview>.make-actions{position:static}
+ #menu .bench-list .make-actions{width:auto;max-width:30%;flex-direction:column}
+ #menu .bench-list .row{flex-wrap:nowrap}
+ #menu .hunt-show{flex:none;width:100%;height:max(440px,58vh)}
+ #menu .quarry-list{width:100%;height:28vh}
+ #menu .quarry-list .quarry{height:45px}
+ #menu .frame .mapwrap .cartography{width:100%;height:calc(93vw + 50px);flex:none}
+ #menu .mapwrap>aside{width:100%;height:auto;max-height:none;overflow:visible}
+ #menu .frame .mapwrap #mapc{width:100%}
+ #menu .frame .bulletin>.list{flex:none;overflow:visible}
+ #menu .vault{flex:none}
+ #menu .vault .grid{max-height:36vh;flex:none}
+ #menu .vault .folio-tools .folio-find{flex-basis:100%}
+ #menu .shopfront{flex-wrap:wrap}
+ #menu .market{flex:none}
+ #menu .market .list{flex:none}
+ #menu .market-item{min-width:0}
+ #menu .market .folio-find{flex-basis:100%}
+ #menu .frame .stable{display:flex;flex-direction:column;height:auto}
+ #menu .stable>.roster{height:auto;width:100%;max-height:35vh;flex:none}
+ #menu .stable .show{min-height:430px}
+ #menu .stable .card{flex:none;overflow:visible}
+ #menu .frame .nobeasts>div:first-child{overflow:visible;flex:none}
+ #menu .frame .nobeasts .show{height:340px;flex:none}
+ #menu .frame .guide>.grow{flex:none;height:40vh}
+ #menu .guide .card{width:100%;flex:none;overflow:visible}
+ #menu .guide .beasts{grid-template-columns:repeat(auto-fill,minmax(95px,1fr))}
+ #menu.p-settings .frame .cols :is(.set-list,.detail,.room-pane){max-width:none;width:100%;flex:none;overflow:visible}
+ #menu .detail .keys{min-width:0}
+ #menu .folio-title h2{font-size:20px}
+}
+.quarry-head{position:sticky;top:calc(-1 * var(--leaf-pad));padding-top:10px;z-index:2;background:#0e2321}
+#menu .quarry-list{padding-top:10px}
+#menu .quarry-list .quarry-head{top:-10px}
+#menu .quarry-list .quarry{padding-block:5px}
+#menu .hunt-show .specimen{overflow:clip}
+#menu .hunt-show .specimen canvas{width:114%;height:114%;left:-7%;top:-7%}
+#menu .assignments .seals{margin-top:auto;padding:78px 12px 15px;border:1px solid var(--line);background:linear-gradient(transparent,#071915 75%),url(mire.svg) center/cover}
+.seals>div{display:flex;gap:12px;margin:15px 2px}
+.seals>div span{border:1px solid var(--edge);transform:rotate(45deg);width:10px;height:10px}
+.seals>div .earned{background:var(--gold);box-shadow:0 0 9px #ebc77f7d}
+#hud #buffs span:before{content:"";width:12px;height:12px;border-radius:50%;background:conic-gradient(currentColor var(--time-left),#ffffff24 0);mask:radial-gradient(circle,#0000 36%,#000 40%)}
+#hud #track:has(.work-goal+.work-goal) .tipbox{display:none}
+@media(max-width:1100px){#menu .assignments .seals{padding-top:48px}.seals>div{gap:8px}}
+@media(max-width:779px){#menu .quarry-list .quarry-head{position:static}#menu .quarry-list .quarry-head .thread-meter{margin:3px 0}}

@@ -1,6 +1,8 @@
 import {skies} from './sky.js'
 import {species} from './beasts.js'
-import {tames} from './pets.js'
+import {tames,roles,weakAt} from './pets.js'
+import {pending} from './den-care.js'
+import {preparation} from './den-guide.js'
 import {items} from './items.js'
 
 export function keeperHUD(G,root,glyph){
@@ -23,7 +25,7 @@ export function keeperHUD(G,root,glyph){
       icon.innerHTML=glyph(({near:'paw',warn:'bell',wait:'hand',release:'hand'})[mood]||'heart')
     }
     text(name,t.m.s.name)
-    const key=G.input.pad?'X':'E'
+    const key=G.input.pad?'□':'E'
     const good=t.perfect>0&&!t.hold
     text(cue,({near:'Move closer · '+Math.ceil(t.distance)+' m',ready:'Hold '+key+' to calm',calm:t.hold?'Keep holding '+key:'Hold '+key+' to build trust',release:'Release '+key,warn:good?'Good timing · Wait':t.hold?'Release '+key+' now':'Wait for calm',wait:good?'Good timing · Wait':t.hold?'Let go now':'Wait for calm'})[mood])
     text(miss,good?'+'+Math.round(t.m.boss?4.7:7.9)+'% trust':t.miss?t.miss+' / 3 misses':'Trust')
@@ -66,13 +68,35 @@ export function keeperHUD(G,root,glyph){
     text(alt,String(Math.round(e.clearance||0)))
     text(speed,String(Math.round(f?.speed||0)))
   }
+  function team(art,esc){
+    const host=root.querySelector('#mates'),list=G.pets?.out||[]
+    const cards=list.map(e=>{
+      const q=e.q,role=roles[tames[q.kind].role]
+      const state=e.fallen?'Fallen':e.mounted?'Riding':e.order==='stay'?'Stay':e.target?'Fighting':({guard:'Guard',wild:'Hunt',calm:'Calm'})[G.save.stance]||'Guard'
+      const skill=pending(q)>0
+      return `<div class="mateh ${e.fallen?'gone':''} ${e.hp/e.max<.3?'hurt':''}" style="--coat:${role.color}">
+        ${art.mug(e.kind,q.tint)}<span><b>${esc(q.name)}${skill?glyph('star'):''}</b>
+        <small>${state} · ${Math.ceil(Math.max(0,e.hp))} HP</small>
+        <i class="thin hpb"><i></i></i></span></div>`
+    }).join('')
+    const commands=list.length?`<p>${G.player.mount?'':`<kbd>T</kbd>${list.some(p=>p.order==='stay')?'Follow':'Command'}${list.some(p=>G.pets.mountable(p))?'<kbd>U</kbd>Ride':''}`}
+      <kbd>O</kbd>${list.some(e=>pending(e.q))?'Skills ready':'Beasts'}</p>`:''
+    if(host._h!==cards+commands){host._h=cards+commands;host.innerHTML=host._h}
+  }
   function trail(){
     const t=G.pets.trail()
     if(!t||G.tame.m)return ''
     const {kind,near,distance,bait,roost}=t,have=G.count(bait)
-    const where=near?Math.round(distance)+' m · '+(tames[kind].shy?'No fighting needed':'Tame at '+(near.boss?20:45)+'% health'):roost?Math.round(distance)+' m · '+tames[kind].home:tames[kind].home
+    const limit=weakAt(species[kind])*100,shy=tames[kind].shy
+    const missing=preparation(G,kind).find(([ok])=>!ok)
+    const health=near?Math.max(0,Math.ceil(near.hp/near.max*100)):0
+    const where=near?Math.round(distance)+' m · '+(shy?'Approach quietly':health+'% HP · Target '+limit+'%'):
+      (roost?Math.round(distance)+' m · ':'')+tames[kind].home
+    const hint=missing?(have?missing[1]:'Craft bait · J'):!near?'Find a sighting':G.player.mount?'Dismount first':
+      near.wary>G.t?'Wait for calm':!shy&&health>limit?'Weaken first':distance>=19?'Move within 19 m':'Face it · T'
+    const gauge=near&&!shy?`<i class="den-gauge" style="--limit:${limit}%"><i style="width:${health}%"></i></i>`:''
     return `<div class="tame-trail"><b>${glyph('paw')} ${species[kind].name}</b>
-      <small>${where}</small><small>${items[bait].name} ×${have} · O for guide</small></div>`
+      <small>${where}</small>${gauge}<small>${items[bait].name} ×${have} · ${hint}</small></div>`
   }
-  return {flying,taming,trail}
+  return {flying,taming,trail,team}
 }

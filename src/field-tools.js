@@ -3,6 +3,13 @@ import {equipmentStats} from './loadout.js'
 import {height} from './world.js'
 import {sound} from '../ape/foley.js'
 
+export function kitIssue(G){
+  const p=G.player
+  if(G.combat.action||G.combat.drawing||p.dead||p.busy()||p.guarding||p.falling||G.build.active||G.talking||G.net.reconnecting)
+    return 'Finish your current action first'
+  if(G.danger||G.t-(p.lastHurt??-99)<5)return 'Wait until you are safe to switch kits'
+}
+
 // A preset stores preferences only. Ownership, ammunition, active buffs,
 // inventory quantities and skill cooldowns always come from the living save.
 export function createFieldTools(G,menu,pic,glyph){
@@ -19,11 +26,10 @@ export function createFieldTools(G,menu,pic,glyph){
       &&s.vests.includes(a.vest)&&Object.hasOwn(vests,a.vest)
   }
   function equip(n){
-    const a=slotsByKey[n],p=G.player
+    const a=slotsByKey[n]
     if(!available(a))return G.hud.toast('Save a kit in Pack first')
-    if(G.combat.action||G.combat.drawing||p.dead||p.busy()||p.guarding||p.falling||G.build.active||G.talking||G.net.reconnecting)
-      return G.hud.toast('Finish your current action first')
-    if(G.danger||G.t-(p.lastHurt??-99)<5)return G.hud.toast('Wait until you are safe to switch kits')
+    const issue=kitIssue(G)
+    if(issue)return G.hud.toast(issue)
     G.combat.reset()
     Object.assign(s,{hand:a.hand,weapon:a.weapon,bow:a.bow,gear:{...a.gear},vest:a.vest,showArmour:!!a.showArmour})
     if(ammo.includes(a.arrow))s.arrow=a.arrow

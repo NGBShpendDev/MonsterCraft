@@ -1,0 +1,229 @@
+/* The workshop shares the Pack's enamel colours and equipment renderer. */
+#menu.p-craft .bench-grid{
+  --inset:clamp(12px,1.55vw,22px);display:grid;grid-template-columns:minmax(202px,17.5%) minmax(0,1fr) minmax(360px,34%);
+  height:100%;min-height:0;flex:1;gap:0;font-variant-numeric:tabular-nums
+}
+#menu .bench-tabs{
+  position:relative;display:flex;flex-direction:column;align-items:stretch;overflow:auto;
+  min-width:0;min-height:0;flex-wrap:nowrap;gap:4px;border-right:1px solid var(--edge);padding:0 12px 16px;
+  background:linear-gradient(#112d2c22 60%,#061613cc),url(mire.svg) center bottom/auto 180px no-repeat,#081c1be6
+}
+.bench-emblem{display:grid;justify-items:center;align-content:center;gap:7px;color:#f9d890;
+  border-bottom:1px solid #cba9666b;background:radial-gradient(ellipse,#0d1e1edb,#0b201fa6),url(workbench-forge.svg) center/cover;
+  margin:0 -12px;height:clamp(80px,14vh,135px);flex:none}
+.bench-emblem .glyph{height:34px;width:34px;filter:drop-shadow(0 0 12px #eea23889)}
+.bench-emblem h2{font:600 22px cinzel;letter-spacing:.04em;text-shadow:0 2px 3px #081715}
+.bench-tabs>small,.bill-title,.craft-status{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.bench-tabs>small{margin:16px 11px 6px;color:var(--dim);font:650 10px inter;text-transform:uppercase;letter-spacing:1.4px}
+#menu .bench-tabs button{
+  display:flex;align-items:center;gap:9px;flex:none;text-align:left;padding:12px 9px;background:none;
+  font:600 13px inter;color:#c7dbd2;border-color:transparent
+}
+#menu .bench-tabs button .glyph{width:18px;height:18px;color:#a5cbbd;flex:none}
+#menu .bench-tabs button span{flex:1}
+#menu .bench-tabs button b{color:var(--jade);font:600 12px inter}
+#menu .bench-tabs [data-v=stars]{margin-top:8px;border-top-color:#d3dfaf26}
+#menu .bench-tabs button.on,#menu .bench-tabs button:hover{
+  background:linear-gradient(95deg,#c795422d,#bdaf7920);border-color:#dbb1637a;color:var(--gold);box-shadow:inset 2px 0 var(--gold)
+}
+#menu .bench-tabs button.on .glyph{color:var(--gold)}
+.bench-sites{display:grid;gap:9px;margin-top:auto;padding:12px 11px;background:#061717af;border-top:1px solid var(--edge)}
+.bench-sites span{display:flex;align-items:center;gap:10px;color:#a4b8b0;font:500 12px inter}
+.bench-sites span.available{color:var(--jade)}
+.bench-sites i{margin-left:auto;font-style:normal}
+.bench-sites .glyph{width:16px;height:16px}
+#menu .bench-sites h4,.bill-title h4{letter-spacing:1.5px;margin:0;color:var(--gold);font:700 11px inter;text-transform:uppercase}
+#menu .bench-library{position:relative;background:#081d1b8c;padding:var(--inset) var(--inset) 0;gap:12px;overflow:hidden}
+.bench-heading,.bench-search,.find-plan,.need-site,.order-size,.order-size>div:last-child,.bench-power,.bench-receipt{display:flex;align-items:center;gap:9px}
+.bench-heading{justify-content:space-between;flex:none;min-height:36px}
+#menu .bench-heading h2{font:600 clamp(18px,1.7vw,26px) cinzel}
+#menu .bench-heading .find-plan{padding:7px 10px;font-size:12px;border-color:var(--edge);color:var(--gold);max-width:48%;min-width:0}
+.find-plan .glyph{flex:none;width:15px;height:15px}
+.find-plan span{overflow:hidden;text-overflow:ellipsis}
+#menu .bench-search .folio-find{flex:1}
+#menu .bench-search select{font-size:13px;max-width:36%}
+#menu .bench-library .worktop{flex:none}
+.bench-library .worktop>span{font:600 11px inter;letter-spacing:1px}
+#menu .bench-library .worktop button{font-size:12px}
+#menu .bench-list{display:flex;gap:7px;margin:0 -4px 0 -2px;padding:2px 5px 12px 2px}
+#menu .bench-list h4{display:flex;align-items:center;gap:12px;font:600 15px cinzel;margin-block:8px 2px}
+#menu .bench-list h4:after{content:"";height:1px;flex:1;background:linear-gradient(to right,var(--edge),transparent)}
+#menu .bench-list .row{
+  display:flex;align-items:center;flex-wrap:nowrap;gap:11px;padding:10px 11px;border:1px solid #bad1be24;
+  background:linear-gradient(95deg,color-mix(in srgb,var(--tint) 10%,#0c1e1c),#11282756 66%);min-height:80px
+}
+#menu .bench-list .row:has([data-inspect][aria-pressed=true]){
+  border-color:var(--tint);box-shadow:inset 3px 0 var(--tint),0 3px 13px #040f0b77;
+  background:linear-gradient(95deg,color-mix(in srgb,var(--tint) 20%,#0c1e1c),#1b322b)
+}
+#menu .bench-list .row:hover{border-color:var(--gold)}
+#menu .bench-list .row>.pic{height:60px;width:60px;border:1px solid color-mix(in srgb,var(--tint) 39%,transparent);box-shadow:inset 0 -2px var(--tint);flex:none}
+#menu .bench-list .row .grow{gap:4px}
+#menu .bench-list .row button[data-inspect]{align-self:flex-start;font:650 15px/1.2 inter;white-space:normal;padding:0;border:0;color:var(--ink);background:none}
+#menu .bench-list .row button[data-inspect][aria-pressed=true]{color:var(--tint)}
+[data-inspect] .glyph{height:13px;width:13px;margin-left:6px;color:var(--gold);fill:currentColor}
+#menu .bench-list .row small{line-height:1.35;font:400 12px inter;color:#c6d7ce;margin:0}
+.bench-list em{margin-left:6px;color:#efbe8f;font:600 11px inter}
+#menu .bench-grid .gain{color:#9ce6bd}
+#menu .bench-grid .loss{color:#ffa38a}
+#menu .bench-list .supply-line{display:flex;align-items:center;gap:4px 9px;flex-wrap:wrap}
+#menu .bench-list .cost{margin:0;gap:4px;font:600 11px inter}
+#menu .bench-list .cost .pic{width:20px;height:20px}
+#menu .bench-list .make-actions{flex:none;align-items:center;justify-content:flex-end;flex-direction:row;gap:4px;max-width:32%;width:auto}
+#menu .bench-list .make-actions button{padding:7px;font:600 12px inter;min-height:32px}
+#menu .bench-list .make-actions .pin-design{display:grid;place-items:center;background:none;color:#adc6b7;border-color:transparent}
+#menu .pin-design .glyph{width:16px;height:16px}
+#menu .bench-list .make-actions .pin-design[aria-pressed=true]{color:var(--gold);border-color:var(--edge)}
+#menu .bench-list .make-actions button:last-child:enabled{background:#14352c;color:var(--jade);border-color:#81efba75}
+#menu .bench-list .make-actions button:last-child:hover:enabled{color:#061816;background:var(--jade)}
+#menu .bench-list :is(.row,h4)[hidden]{display:none}
+#menu .bench-receipt{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);width:max-content;max-width:95%;color:var(--gold);background:#061818fa;padding:6px 13px;box-shadow:0 5px 24px #030e0bc9;border:1px solid var(--edge);border-radius:3px;font:600 13px inter;pointer-events:none;z-index:1}
+.bench-receipt .pic{height:30px;width:30px}
+
+#menu .bench-preview{position:relative;display:flex;min-width:0;min-height:0;background:linear-gradient(125deg,#15322f99,#081716ad);overflow:auto}
+#menu .bench-back{background:#172e2a;color:var(--gold);font:600 12px inter;text-align:left;border:none;border-bottom:1px solid var(--edge)}
+.smithy{height:clamp(145px,25vh,245px);position:relative;isolation:isolate;display:grid;place-items:center;border-bottom:1px solid var(--edge);overflow:hidden;
+  background:linear-gradient(90deg,#05151755,transparent 60%,#02151260),linear-gradient(transparent 65%,#06151683),url(workbench-forge.svg) center/cover}
+.smithy .kiln-light{position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:radial-gradient(ellipse 25% 45% at 13% 68%,#ff853664,transparent),radial-gradient(ellipse 13% 24% at 25% 31%,#ffb95548,transparent),radial-gradient(ellipse 12% 23% at 75% 21%,#ffb95545,transparent)}
+.smithy .cinders{position:absolute;left:12%;bottom:27%;height:2px;width:2px;border-radius:50%;background:#ffca64;box-shadow:5px -9px #ffcd8b,13px 8px #ffecac,3px 1px #fda255,-7px -17px #ffc56c,24px -14px #ffefa1,8px -30px #ffd661;pointer-events:none}
+.smithy [data-fit]{position:absolute;width:80%;height:97%;bottom:1%;cursor:grab;touch-action:none;filter:drop-shadow(0 4px 5px #0008)}
+.smithy [data-fit]:active{cursor:grabbing}
+.smithy .sample{position:absolute;bottom:12px;left:14px;border-radius:3px;box-shadow:0 0 0 1px var(--tint),0 0 0 4px #081817b8,0 3px 14px #0009}
+.smithy .sample .pic{display:block;width:clamp(46px,7.8vh,70px);height:auto;aspect-ratio:1}
+.smithy .turn-hint{position:absolute;left:auto;transform:none;bottom:8px;right:10px;font:500 11px inter;color:#e6dfc7;text-shadow:0 1px 3px black}
+.smithy .specimen{position:absolute;height:81%;aspect-ratio:1;border-radius:100%;display:grid;place-items:center;box-shadow:0 0 0 1px var(--tint),0 0 0 6px #08171880,0 0 0 7px #efd7a965,0 5px 26px #0008;
+  background:radial-gradient(color-mix(in srgb,var(--tint) 35%,#081715),#0b1d1b 78%)}
+#menu .specimen .pic{width:100%;height:100%;mask:radial-gradient(#000 47%,transparent 70%);filter:saturate(1.15) brightness(1.18)}
+#menu .smithy button{position:absolute;top:12px;padding:8px;display:grid;place-items:center;border-color:var(--edge);background:#081918dc;box-shadow:0 2px 8px #02090885;color:var(--ink)}
+#menu .smithy .bench-star{right:14px}
+#menu .smithy .bench-star[aria-pressed=true] .glyph{color:var(--gold);fill:currentColor}
+.bench-star .glyph{width:18px;height:18px}
+#menu .smithy .try-recipe{left:14px;font-size:12px}
+#menu .bench-preview .formula{padding:16px var(--inset);font:400 13px/1.45 inter}
+#menu .bench-preview .formula h2{margin:5px 0;font:600 clamp(19px,1.7vw,26px)/1.23 cinzel}
+#menu .bench-preview .formula p{font-size:13px;margin-bottom:11px;line-height:1.4}
+.craft-status{color:var(--tint);text-transform:uppercase;font:700 10.5px inter;letter-spacing:1.3px}
+.craft-status span+span{color:#f0bd93;text-align:right}
+#menu .bill-title{margin:12px 0 8px}
+#menu .bill-title span,.bench-benefits>small,.bench-comparison>small{font:500 12px inter;color:var(--dim)}
+#menu .bench-bill .ingredient{display:flex;align-items:center;gap:10px;min-height:45px;padding:6px 0;font:600 13px inter}
+#menu .bench-bill button.ingredient{width:100%;text-align:left;color:var(--gold);background:transparent;border:0;border-top:1px solid var(--line)}
+#menu .bench-bill button.ingredient:hover{background:#e3c87915}
+#menu .ingredient .pic{width:31px;height:31px}
+#menu .ingredient .coin{width:31px;background-position:center}
+#menu .ingredient b{text-align:right;min-width:50px}
+#menu .ingredient b small{display:block;font:400 11px inter;color:inherit}
+#menu .ingredient em{font:400 23px/1 inter}
+#menu .order-size{justify-content:space-between;padding:10px 0;gap:4px;border-block:1px solid var(--line)}
+.order-size small{display:block;margin-top:3px;font-size:11px}
+.order-size div+div{gap:3px}
+#menu .order-size button{padding:6px;min-width:28px;min-height:31px;font-size:13px}
+.order-size output{width:21px;text-align:center;color:var(--gold);font-weight:650}
+.need-site{color:#f2bd8d;font-size:12px;line-height:1.35;min-height:44px;border-block:1px solid var(--line);padding:5px 0}
+.need-site .glyph{width:16px;height:16px;flex:none}
+#menu .need-site button{margin-left:auto;font:600 11.5px inter;padding:6px 8px;white-space:normal}
+.bench-comparison,.bench-benefits{display:grid;gap:8px;margin-top:14px}
+.bench-power{justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);margin-top:8px}
+.bench-power b{text-align:right}
+#menu .bench-preview>.make-actions{z-index:2;padding:12px var(--inset);background:#0c211ffa}
+#menu .bench-preview>.make-actions button{font:650 14px inter}
+#menu .bench-preview>.make-actions button:last-child:enabled{flex:2;background:linear-gradient(120deg,#ffe4a2,#dfaf61);border-color:var(--gold)}
+#menu .bench-preview>.make-actions button:last-child:hover:enabled{background:#ffebb8}
+#hud #track .bench-goal{display:flex;gap:9px;align-items:center}
+.bench-goal .pic{width:34px;height:34px;flex:none}
+.bench-goal>div{flex:1;min-width:0}
+.bill-bars{display:flex;gap:4px;margin-top:5px}
+.bill-bars i{flex:1;height:3px;background:linear-gradient(90deg,#fad284 var(--fill),#cce5d62b var(--fill))}
+.bench-goal.complete .bill-bars i{background:#8ef7b4}
+@media(prefers-reduced-motion:no-preference){
+ #ui:not(.calm) .smithy .kiln-light{animation:embers 2.7s ease-in-out infinite alternate}
+ #ui:not(.calm) .smithy .cinders{animation:rise-embers 2.4s ease-out infinite}
+ #ui:not(.calm) .smithy .specimen{animation:sample-in .28s ease-out}
+ #ui:not(.calm) .bench-receipt{animation:forged .3s ease-out}
+ #ui:not(.calm) .bench-goal.complete .bill-bars{animation:set-on .45s ease-out}
+}
+@keyframes embers{0%,80%{opacity:.55}30%,100%{opacity:1}}
+@keyframes rise-embers{from{translate:-7px 6px;opacity:0}20%{opacity:1}to{translate:28px -65px;opacity:0}}
+@keyframes sample-in{from{opacity:.3;scale:.92}}
+@keyframes forged{from{translate:0 8px;opacity:.4}}
+
+@media(max-width:1250px){
+ #menu.p-craft .bench-grid{grid-template-columns:188px minmax(0,1fr) 34%;--inset:14px}
+ #menu .bench-tabs{padding-inline:8px}
+ #menu .bench-tabs button{gap:6px;padding:10px 6px;font-size:12px}
+ #menu .bench-list .row{gap:8px;padding:8px}
+ #menu .bench-list .row>.pic{width:46px;height:46px}
+ #menu .bench-list .row button[data-inspect]{font-size:14px}
+ #menu .bench-list .make-actions{max-width:96px}
+ #menu .bench-list .make-actions button{font-size:11px;padding:5px}
+}
+@media(max-height:760px){
+ #menu .bench-tabs button{padding-block:8px}
+ .bench-sites{gap:5px}
+ .bench-emblem{height:78px;gap:3px}
+ .bench-emblem h2{font-size:18px}
+ .bench-emblem .glyph{height:25px}
+ .bench-tabs>small{margin-block:8px 4px}
+ .smithy{height:clamp(125px,24vh,180px)}
+ #menu .bench-preview .formula{padding-block:10px}
+ #menu .bench-library{gap:7px;padding-top:9px}
+ #menu .bench-bill .ingredient{min-height:38px;padding-block:4px}
+ #menu .bench-preview>.make-actions{padding-block:8px}
+ #menu .bench-preview>.make-actions button{min-height:32px}
+}
+@media(max-width:1080px),(max-height:585px){
+ #menu.p-craft .bench-grid{grid-template-columns:minmax(0,1fr) max(38%,305px);grid-template-rows:auto minmax(0,1fr);--inset:12px}
+ #menu .bench-grid .bench-tabs{grid-column:1/-1;flex-direction:row;overflow:auto;align-items:center;gap:5px;padding:7px 10px;min-height:45px;border-bottom:1px solid var(--edge);background:#081e1c}
+ #menu .bench-tabs button{margin:0;padding:7px 8px;white-space:nowrap;height:32px}
+ .bench-emblem,.bench-sites,.bench-tabs>small,#menu .bench-tabs button .glyph{display:none}
+ #menu .bench-list .row .grow small{font-size:11px}
+ #menu .bench-list .make-actions{max-width:82px}
+ #menu .bench-list .row>.pic{width:42px;height:42px}
+ #menu .bench-list .row{gap:7px}
+ #menu .bench-list .make-actions .pin-design{width:23px;padding:0}
+ #menu .bench-list .supply-line{gap:3px 6px}
+ #menu .bench-list .cost .pic{width:17px;height:17px}
+ #menu .bench-preview>.make-actions button{padding:6px 3px;font-size:13px}
+ #menu .bench-preview .formula p{font-size:12px}
+ #menu .bench-preview .formula h2{font-size:19px}
+}
+@media(max-width:800px){
+ #menu.p-craft .bench-grid{grid-template-columns:minmax(0,1fr) max(39%,260px);--inset:10px}
+ #menu .bench-heading h2{font-size:17px}
+ #menu .bench-heading .find-plan{padding:5px;font-size:11px}
+ #menu .bench-search select{font-size:12px;padding-inline:4px}
+ #menu .bench-list .row{flex-wrap:wrap;margin:0}
+ #menu .bench-list .make-actions{max-width:none;width:100%;flex-direction:row}
+ #menu .bench-list .make-actions button{min-height:26px;padding:4px 10px}
+ #menu .bench-list .make-actions .pin-design{margin-right:auto}
+ #menu .order-size{flex-wrap:wrap}
+ .need-site{gap:4px}
+ #menu .need-site .glyph{display:none}
+ #menu .bench-search .folio-find{padding-inline:6px;gap:4px}
+ #menu .bench-search input{font-size:12px}
+ #menu .bench-search kbd{display:none}
+}
+@media(max-height:470px){
+ #menu .bench-heading{min-height:22px}
+ #menu .bench-heading h2{font-size:16px}
+ #menu .bench-library .worktop{min-height:23px}
+ #menu .bench-library .worktop button{padding:4px}
+ #menu .bench-search .folio-find{min-height:29px}
+ #menu .bench-grid .bench-tabs{min-height:38px;padding-block:3px}
+ #menu .bench-library{padding-top:6px;gap:4px}
+ #menu .bench-grid .bench-search select{padding-block:4px}
+}
+@media(max-width:630px){
+ #menu.p-craft .frame main .bench-grid{display:flex;flex-direction:column;min-height:0;overflow:auto;height:100%}
+ #menu .bench-grid .bench-tabs{flex:none;min-height:45px}
+ #menu.p-craft .bench-library{flex:none;height:clamp(364px,52vh,520px);padding-bottom:7px}
+ #menu .bench-grid .bench-preview{flex:none;overflow:visible;border:0;border-top:1px solid var(--edge)}
+ #menu .bench-list .row{flex-wrap:nowrap}
+ #menu .bench-list .make-actions{width:auto;max-width:64px;flex-direction:column}
+ #menu .bench-list .make-actions button{padding:4px;font-size:11px}
+ #menu .bench-list .make-actions .pin-design{margin-right:0}
+ #menu .bench-preview>.make-actions{position:static}
+ #menu .bench-grid .smithy{height:170px}
+ #menu .bench-grid .bench-benefits{font-size:12px}
+}

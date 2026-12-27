@@ -10,7 +10,7 @@ const mark=`<svg class="reed-mark" viewBox="0 0 48 48" fill="none" stroke="curre
 </svg>`
 export function menuHeader(tabs,pg,G,glyph){
   const tab=tabs.find(([k])=>k===pg)
-  const title=tab?.[1]||({board:'Notice board',store:'Storage',shop:'Trade',help:'Controls',construction:'Construction'})[pg]||'Mirewild'
+  const title=tab?.[1]||({actions:'Field actions',board:'Notice board',store:'Storage',shop:'Trade',help:'Controls',construction:'Construction'})[pg]||'Mirewild'
   const links=tabs.map(([k,n,key,g])=>`<button data-do="page" data-v="${k}" title="${n}${k==='settings'?'':' · '+key}" aria-label="${n}" ${k===pg?'class="on" aria-current="page"':''}>
     ${glyph(g)}<span>${n}</span>${k==='settings'?'':'<kbd>'+key+'</kbd>'}</button>`).join('')
   return `<header class="folio">${mark}${tab||pg==='help'?`<nav aria-label="Game menu">${links}</nav>`:`<h2>${title}</h2>`}
@@ -35,7 +35,7 @@ export function menuKeys(menu){
       focus(menu.querySelector('.stack.on,.fitting-list .on')||menu.querySelector('.folio .on')||menu.querySelector('button:enabled'))
       return
     }
-    const parent=t.closest('.stash,.fitting-list,.pack-tabs,.rack,.folio nav')
+    const parent=t.closest('.stash,.fitting-list,.pack-tabs,.rack,.folio nav,.set-catalog')
     if(!parent)return
     if(parent.matches('.folio nav')&&e.key==='ArrowDown'){
       consume()
@@ -43,7 +43,7 @@ export function menuKeys(menu){
       return
     }
     const buttons=[...parent.querySelectorAll('button:enabled')],i=buttons.indexOf(t)
-    const columns=parent.matches('.stash')?getComputedStyle(parent).gridTemplateColumns.split(' ').length:1
+    const columns=parent.matches('.set-catalog')?7:parent.matches('.stash')?getComputedStyle(parent).gridTemplateColumns.split(' ').length:1
     const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}[e.key]
     const b=buttons[i+step]
     consume()
@@ -94,11 +94,11 @@ export function createReadouts(G,root,glyph,pic){
     const held=s.hand==='magic'?'Magic':weapons[s.hand==='bow'?s.bow:s.weapon]?.name
     const list=[['R',potion,'salve'],['V',food,'steak']]
     if(s.hand==='bow')list.push(['X',ammo,'arrow'])
-    const key=held+s.coins+list.map(([,id])=>id+':'+G.count(id)).join('/')
+    const key=held+s.coins+G.input.pad+list.map(([,id])=>id+':'+G.count(id)).join('/')
     if(key!==last){
       last=key
       quick.innerHTML=`<span class="purse">${s.coins.toLocaleString('en-US')}</span>`+list.map(([key,id,empty])=>
-        `<div title="${items[id||empty].name}" class="${id?'':'none'}">${pic(id||empty)}<b>${G.count(id)}</b><kbd>${key}</kbd></div>`).join('')
+        `<div title="${items[id||empty].name}" class="${id?'':'none'}">${pic(id||empty)}<b>${G.count(id)}</b><kbd>${G.input.pad?({R:'↑',V:'↓',X:'L1'})[key]:key}</kbd></div>`).join('')
     }
     const name=G.player.mount?'Riding':held
     if(skills.dataset.weapon!==name)skills.dataset.weapon=name
@@ -118,6 +118,12 @@ export function createReadouts(G,root,glyph,pic){
       const cost=(id==='magic'&&i<5?manaCost(G.combat.skills,i):move.cost)*costFactor
       const warning=id==='bow'&&i<5&&available<(move.ammo||1)?'Arrows':G.stats[res]<cost?res==='mana'?'Mana':'Stamina':''
       if(e.dataset.short!==warning)e.dataset.short=warning
+      if(i<5){
+        const spent=cost?Math.round(cost*10)/10+' '+res:''
+        const arrows=id==='bow'&&move.ammo?move.ammo+(move.ammo===1?' arrow':' arrows'):''
+        const expense=arrows&&spent?arrows+' · '+spent:arrows||spent
+        if(e.dataset.expense!==expense)e.dataset.expense=expense
+      }
       if(i===5){
         const percent=Math.floor(G.combat.charge[id])+'%'
         if(percent!==e._charge){e._charge=percent;e.style.setProperty('--charge',percent)}
