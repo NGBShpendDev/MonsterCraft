@@ -4,6 +4,9 @@ import {createGarden} from './garden.js'
 import {createRiver} from './river-log.js'
 import {createTrails} from './trails.js'
 import {createGraphics} from './gfx.js'
+import {regionalWeather} from './region-weather.js'
+import {createWildlife} from './wildlife.js'
+import {passes} from './frontier.js'
 import {loadWorld,height} from './world.js'
 import {createTerrain} from './terrain.js'
 import {createWater} from './water.js'
@@ -91,7 +94,10 @@ async function boot(){
   step(72,'Waking the beasts');createBuild(G,s);G.beastsys=createBeasts(G);G.foes=()=>{const l=G.beasts.filter(m=>!m.dead);if(G.world?.pvp&&!settlementAt(G.p.x,G.p.z,0))for(const p of G.net.peers.values())if(!p.dead&&!settlementAt(p.pos.x,p.pos.z,0))l.push(p);return l}
   G.actors=()=>{const l=[];for(const m of G.beasts)if(!m.dead)l.push({pos:m.pos,solid:m.solid??m.r*.8,h:m.h});for(const p of G.net.peers.values())if(!p.dead)l.push(p);for(const e of G.pets.out)if(!e.fallen&&!e.mounted&&e.order==='stay')l.push({pos:e.pos,solid:e.r*.45,h:e.h});for(const n of G.folk.named)l.push({pos:n.pos,solid:.45,h:n.h});for(const n of G.folk.people)if(!n.asleep&&(n.d??0)<12&&Math.abs(n.x-G.p.x)<4&&Math.abs(n.z-G.p.z)<4)l.push({pos:n,solid:.32,h:1.75});return l}
   createGrowth(G);createPets(G);G.survival=createSurvival(G);await createCombat(G);G.trails=createTrails(G);G.river=createRiver(G);G.garden=createGarden(G)
-  step(86,'Calling the crowd');G.folk=await createFolk(G);G.ambience=createAmbience(G);G.settings();step(100,'Ready')
+  step(86,'Calling the crowd');G.folk=await createFolk(G);G.ambience=createAmbience(G)
+  G.regionalWeather=regionalWeather(G)
+  G.wildlife=await createWildlife(G).catch(err=>{console.warn('Wildlife unavailable',err)})
+  G.settings();step(100,'Ready')
 }
 G.play=async({fresh:again,code,create,pvp}={})=>{
   if(G.playing||G.net.connecting)throw Error('An adventure is already starting')
@@ -111,7 +117,11 @@ G.play=async({fresh:again,code,create,pvp}={})=>{
   G.build.house.syncBed()
   const p=s.pos||s.spawn
   // Peer IDs increase as people leave and rejoin. Keep first spawns together.
-  if(q.has('lanternrest')&&q.has('clean')&&!G.net.code){
+  const post=q.has('clean')&&!G.net.code&&passes.find(p=>p.id===q.get('frontier'))
+  if(post){
+    G.player.reset(post.x,post.z+10,0)
+    G.world.clock=.39
+  }else if(q.has('lanternrest')&&q.has('clean')&&!G.net.code){
     if(q.has('interior'))G.rooms.visit()
     else if(q.has('wharf'))G.player.reset(-26,121,Math.PI,1.8)
     else G.player.reset(0,30.5,.32)
@@ -167,6 +177,8 @@ G.draw=dt=>{
   if(shot)G.field.frame()
   const clock=shot?.clock>=0?shot.clock:G.world?.clock??.665;G.gfx.weather(clock,min(1,(G.rain||0)*1.15+.06),G.gloom||0,G.t,G.ambience?.flash()||0,G.world?.day||1)
   if(G.rooms?.active){G.folk.update(dt,c);G.rooms.draw(dt);return}
+  G.regionalWeather?.()
+  G.wildlife?.update(dt)
   G.rooms?.outside();G.garden.frame();G.terrain.update(c.position);G.water.update(c.position,G.rain||0);G.flora.update(c.position,[G.p,...[...G.net.peers.values()].map(p=>p.pos)],.5,G.player.mount?.t.fly?G.hero.root.position:null);c.updateMatrixWorld();const at=G.playing?G.p:c.position;G.town.update(dt,c,at,G.gfx.state.night||0)
   if(G.folk){const keep=G.p;if(!G.playing)G.p=c.position;G.folk.update(dt,c);G.p=keep}G.ambience?.tick(dt,G.t);G.gfx.render(dt,at,{underwater:c.position.y<-.05,exposure:shot?2**shot.exposure:1});G.garden.restore()}
 // ---- hooks for checking the game by hand

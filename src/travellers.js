@@ -1,4 +1,5 @@
 // Place travellers on dry ground without blocking road centres or chest lids.
+import {passes} from './frontier.js'
 import {roads,settlements,settlementAt,denAt,start} from './layout.js'
 import {height,slopeAt,nearby} from './world.js'
 import {treesNear} from './flora.js'
@@ -51,4 +52,15 @@ export function travellers(town){
     }
   }
   return spots
+}
+
+// Keep the original road and village resident roster in its old order.
+export function wayfinders(){
+  return passes.map((p,i)=>{
+    const next=passes[(i+1)%passes.length]
+    return {town:'wild',role:'guide',title:p.name+' guide',destination:next,
+      x:p.x-5.5,z:p.z-3.6,yaw:1.15,
+      lines:['Follow the high trail to '+next.name+'. I can mark the next waypost.',
+        'Use the cooking fire beside the shelter before heading back out.']}
+  })
 }

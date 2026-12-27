@@ -70,23 +70,52 @@ export const lampGlow={value:.2},houseHour={value:12}
 export function kitMaterial(gfx,surfaces,o={}){
   const m=new T.MeshStandardMaterial({roughness:.85,metalness:0,transparent:!!o.ghost,opacity:o.ghost?.55:1})
   m.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,{surf:{value:surfaces.map},surfN:{value:surfaces.normal},wetness:gfx.wetness,lampGlow,houseHour,time:sky.time,ghost:o.ghost||{value:new T.Vector4(0,0,0,0)}})
+    Object.assign(s.uniforms,{surf:{value:surfaces.map},surfN:{value:surfaces.normal},cliffC:{value:surfaces.ground},cliffN:{value:surfaces.groundN},wetness:gfx.wetness,lampGlow,houseHour,time:sky.time,ghost:o.ghost||{value:new T.Vector4(0,0,0,0)}})
     s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>\nuniform float time;attribute vec4 kit;attribute vec3 tint;varying vec4 vKit;varying vec3 vTint3,vPos3,vN3;varying vec2 vU;`)
-      .replace('#include <begin_vertex>','vec3 transformed=position;vKit=kit;vTint3=tint;vU=uv;if(kit.w<0.){float freeEdge=-kit.w-1.;float gust=.35+.23*sin(time*.91+position.x*.3)+.42*sin(position.x*5.+time*3.6+position.y*2.);transformed+=freeEdge*freeEdge*gust*vec3(.14,.038,.17);vKit.w=.5;}if(kit.x>9.5)transformed.xz+=vec2(.043,.025)*kit.w*sin(position.x*2.5+position.z+position.y*3.+time*2.);')
+      .replace('#include <begin_vertex>','vec3 transformed=position;vKit=kit;vTint3=tint;vU=uv;if(kit.w<0.){float freeEdge=-kit.w-1.;float gust=.35+.23*sin(time*.91+position.x*.3)+.42*sin(position.x*5.+time*3.6+position.y*2.);transformed+=freeEdge*freeEdge*gust*vec3(.14,.038,.17);vKit.w=.5;}if(kit.x>9.5&&kit.x<10.5)transformed.xz+=vec2(.043,.025)*kit.w*sin(position.x*2.5+position.z+position.y*3.+time*2.);')
       .replace('#include <project_vertex>',`#include <project_vertex>\nmat4 mm=modelMatrix;\n#ifdef USE_INSTANCING\nmm=modelMatrix*instanceMatrix;\n#endif\nvPos3=(mm*vec4(position,1.)).xyz;vN3=normalize(mat3(mm)*normal);`)
-    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec4 vKit;varying vec3 vTint3,vPos3,vN3;varying vec2 vU;uniform highp sampler2DArray surf,surfN;uniform float wetness,lampGlow,time,houseHour;uniform vec4 ghost;${noiseGLSL}`)
-      .replace('#include <map_fragment>',`float ly=min(9.,floor(vKit.x+.5));bool leaf=vKit.x>9.5;bool glass=ly==5.&&vKit.y>0.&&vKit.y<3.5;vec3 kc=texture(surf,vec3(vU,ly)).rgb,kn=texture(surfN,vec3(vU,ly)).xyz;kn.xy=kn.xy*2.-1.;vec3 gN=normalize(vN3);
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec4 vKit;varying vec3 vTint3,vPos3,vN3;varying vec2 vU;uniform highp sampler2DArray surf,surfN,cliffC,cliffN;uniform float wetness,lampGlow,time,houseHour;uniform vec4 ghost;${noiseGLSL}`)
+      .replace('#include <map_fragment>',`float ly=min(9.,floor(vKit.x+.5));bool cliff=vKit.x>10.5;bool leaf=vKit.x>9.5&&!cliff;bool glass=ly==5.&&vKit.y>0.&&vKit.y<3.5;vec3 kc=texture(surf,vec3(vU,ly)).rgb,kn=texture(surfN,vec3(vU,ly)).xyz;kn.xy=kn.xy*2.-1.;vec3 gN=normalize(vN3);
         if(ly==5.){kc=mix(kc,vec3(.76),.68);kn.xy*=.38;}
         if(ly==7.)kc=vec3(.62)*(.35+.65*dot(kc,vec3(.33))/.12);kc*=vTint3*mix(.78,1.22,vKit.w);float big=vfbm(vPos3.xz*.7+vPos3.y*.9);kc*=mix(.74,1.14,big);
         float moss=smoothstep(.56,.80,big*.75+gN.y*.30+vnoise(vPos3.xz*5.+vPos3.y*4.)*.12)*(ly==5.||ly==9.?.05:.49)*(1.-step(.01,vKit.y));vec3 mc=mix(vec3(.05,.08,.014),vec3(.115,.16,.034),vnoise(vPos3.xz*17.+vPos3.y*11.));kc=mix(kc,mc,moss);
-        if(leaf){kc=vTint3*(.62+.46*vKit.w);kn=vec3(0.,0.,1.);}
+        if(cliff){
+          vec3 an=pow(abs(gN),vec3(4.));an/=max(.001,dot(an,vec3(1.)));
+          vec3 q=vPos3*.235;
+          float low=vfbm(q.xz*.61+q.y*.76);
+          float crack=vnoise(q.xz*3.5+q.y*2.1);
+          q.y+=low*.58+crack*.044;
+          vec3 stone=texture(cliffC,vec3(q.zy,3.)).rgb*an.x+texture(cliffC,vec3(q.xz,3.)).rgb*an.y+texture(cliffC,vec3(q.xy,3.)).rgb*an.z;
+          vec3 relief=texture(cliffN,vec3(q.zy,3.)).xyz*an.x+texture(cliffN,vec3(q.xz,3.)).xyz*an.y+texture(cliffN,vec3(q.xy,3.)).xyz*an.z;
+          kn.xy=relief.xy*2.-1.;kn.z=1.;
+          float beds=.5+.5*sin(q.y*31.+big*2.4+crack*.6);
+          kc=stone*(.81+low*.76+crack*.23)*vTint3;
+          if(vKit.x<11.5){
+            float snow=smoothstep(.22,.73,gN.y*.73+.72*low+.29*big-.19);
+            kc=mix(kc,vec3(.56,.71,.84)*(.8+stone.r+crack*.16),snow);
+            kn.xy*=1.-snow*.61;
+          }else if(vKit.x<12.5){
+            kc*=vec3(1.54,1.12,.86)*(.62+.58*beds+.32*low);
+            kc+=vec3(.13,.045,.011)*smoothstep(.51,.88,low+crack*.18);
+          }else{
+            kc=mix(kc,mc,smoothstep(.26,.78,low*.59+.39*gN.y+.35*big));
+          }
+        }else if(leaf){
+          float rib=abs(vU.x-.5),vein=abs(fract(vU.y*15.-rib*6.)-.5);
+          float grain=vnoise(vU*vec2(37.,74.)+vPos3.xz);
+          float midrib=1.-smoothstep(.004,.04,rib);
+          float edges=smoothstep(.3,.52,rib);
+          kc=vTint3*(.48+.54*vKit.w+.22*grain+.19*big+.18*midrib-.13*edges);
+          kc*=.92+.12*smoothstep(.04,.27,vein);
+          kn=vec3(.14*sign(vU.x-.5)*midrib,.08*(grain-.5),1.);
+        }
         else if(glass){kc=vec3(.035,.067,.086);kn.xy*=.08;}
         else if(ly<5.||ly==8.){
           float stain=vnoise(vPos3.xz*7.+vPos3.y*.48);
           kc*=.88+.16*stain+.12*smoothstep(1.68,3.4,vPos3.y+stain*.4);
         }
         diffuseColor.rgb=mix(kc,ghost.rgb,ghost.a);`)
-      .replace('#include <roughnessmap_fragment>','float roughnessFactor=glass?.18:leaf?.74:mix(ly==9.?.38:.85,.32,wetness*smoothstep(-.2,.6,gN.y)*.9);').replace('#include <metalnessmap_fragment>','float metalnessFactor=leaf?0.:ly==9.?.66:0.;')
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=glass?.18:leaf?.74:mix(ly==9.&&!cliff?.38:.85,.32,wetness*smoothstep(-.2,.6,gN.y)*.9);').replace('#include <metalnessmap_fragment>','float metalnessFactor=(leaf||cliff)?0.:ly==9.?.66:0.;')
       .replace('#include <normal_fragment_begin>',`vec3 q0=dFdx(vPos3),q1=dFdy(vPos3);vec2 s0=dFdx(vU),s1=dFdy(vU);float det=s0.x*s1.y-s1.x*s0.y;vec3 tt=(q0*s1.y-q1*s0.y)*sign(det),bb=(q1*s0.x-q0*s1.x)*sign(det);float tl=max(dot(tt,tt),dot(bb,bb));float ks=tl==0.?0.:inversesqrt(tl);
         gN=normalize(gN*.8+(tt*kn.x+bb*kn.y)*ks*(1.-moss*.5));vec3 normal=normalize((viewMatrix*vec4(gN,0.)).xyz);vec3 nonPerturbedNormal=normal;`).replace('#include <normal_fragment_maps>','')
       .replace('#include <emissivemap_fragment>',`if(glass){

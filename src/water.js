@@ -1,4 +1,5 @@
 // Swamp water: refraction, screen space reflection, duckweed and ripples.
+import {climateGLSL,waterGLSL} from './climate.js'
 import * as T from 'three'
 import {sky,skyGLSL,noiseGLSL} from './gfx.js'
 import {heightGLSL,land} from './terrain.js'
@@ -14,7 +15,7 @@ export async function createWater(gfx){
   const ripples=Array.from({length:10},()=>new T.Vector4(0,0,-99,0))
   const u={...sky,...land,wakes,...gfx.view,normals:{value:nm},scene:{value:gfx.main.texture},depth:{value:gfx.main.depthTexture},shadow:{value:null},shadowM:{value:new T.Matrix4()},ripples:{value:ripples},rain:{value:0},proj:{value:gfx.camera.projectionMatrix},viewM:{value:gfx.camera.matrixWorldInverse},sunPower:{value:1},res:{value:new T.Vector2()}}
   const mat=new T.ShaderMaterial({uniforms:u,side:T.DoubleSide,vertexShader:'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
-    fragmentShader:skyGLSL+noiseGLSL+daylight+heightGLSL+`
+    fragmentShader:skyGLSL+noiseGLSL+daylight+heightGLSL+climateGLSL+`
     uniform vec4 wakes[4];varying vec3 w;uniform sampler2D normals,scene,depth,maskMap;uniform highp sampler2DShadow shadow;uniform mat4 shadowM,proj,viewM;uniform vec3 camPos;uniform float cameraNear,cameraFar,time,rain,sunPower;uniform vec4 ripples[10];uniform vec2 res;
     float metres(float d){return cameraNear*cameraFar/(cameraFar-d*(cameraFar-cameraNear));}
     vec2 tapN(vec2 p){return texture2D(normals,p).xy*2.-1.;}
@@ -73,6 +74,7 @@ export async function createWater(gfx){
       vec3 murk=mix(vec3(.040,.052,.020),vec3(.012,.050,.052),max(open*.55,sea))*(amb*1.5+sunTint*lit*.34*day);
       absorb=mix(absorb,vec3(1.06,.43,.39),canal);
       murk=mix(murk,vec3(.009,.057,.063)*(amb*1.42+sunTint*lit*.35*day),canal);
+      ${waterGLSL}
       vec3 col;
       if(under){
         // Above the critical angle the underside reflects the bed. The

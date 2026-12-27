@@ -1,6 +1,7 @@
 // The map. North is -z. One metre per unit, water at y = 0.
 import {onWharf} from './boroughs.js'
-export const size=1536,half=size/2
+import {extent,passes} from './frontier.js'
+export const size=extent,half=size/2
 export const city={id:'city',name:'Lanternrest',x:0,z:0,r:122,y:1.7,blurb:'The market city'}
 export const villages=[
   {id:'mossmere',name:'Mossmere',x:-392,z:214,r:44,y:1.5,trade:'herbs',blurb:'Herb gatherers of the Lantern Swamp'},
@@ -51,6 +52,13 @@ const bump=(x,z,a,b,r)=>Math.exp(-((x-a)**2+(z-b)**2)/(r*r))
 export function weights(x,z){
   const w=[.34+bump(x,z,-200,330,330)+.7*bump(x,z,160,260,240),1.25*bump(x,z,-430,-260,330)+.8*bump(x,z,230,-200,210),
     1.25*bump(x,z,600,60,300)+.9*bump(x,z,330,560,260),1.5*bump(x,z,120,-590,290)+.5*bump(x,z,420,-520,220),1.35*bump(x,z,-610,500,240)]
+  const edge=Math.max(Math.abs(x),Math.abs(z))
+  if(edge>668){
+    const t=Math.min(1,(edge-668)/258)
+    for(let i=0;i<5;i++)w[i]*=1-.91*t
+    for(const p of passes)w[p.biome]+=1.24*t*bump(x,z,p.x,p.z,643)
+    w[0]+=.085*t
+  }
   let sum=0;for(let i=0;i<5;i++){w[i]=w[i]**3;sum+=w[i]}
   for(let i=0;i<5;i++)w[i]/=sum
   return w

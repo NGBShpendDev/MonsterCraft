@@ -1,7 +1,10 @@
 // Lanternrest, the five villages, the monster dens and the ruins between.
 import * as T from 'three'
 import {Builder,L,house,hall,stall,bridge,post,garland,barrel,crate,sack,pots,rug,lamp,stairs,rail,kitMaterial,lampGlow,houseHour,cloths} from './kit.js'
-import {city,villages,dens,temple,start,plan,half,oldSettlementAt,denAt,weights} from './layout.js'
+import {heart} from './frontier.js'
+import {landscape} from './habitats.js'
+import {createWayposts} from './wayposts.js'
+import {city,villages,dens,temple,start,plan,oldSettlementAt,denAt,weights} from './layout.js'
 import {height,addSolid,slopeAt,maskAt} from './world.js'
 import {hash,random} from './noise.js'
 import {wall} from '../ape/parkour.js'
@@ -110,6 +113,8 @@ export async function createTown(G,surfaces){
     if(kind==='ruin'){ring(d,'pillar',5,7,{a:a0});put('shrine',x,z,a0)}else if(kind==='camp'){put('camp',x,z,a0);ring(d,'stump',3,3.4,{a:a0});put('clutter-0',x+4,z+3,a0);put('shack',x-7.5,z-4,a0);lamps.push({x,y:y+.7,z,c:0xffb070,p:14});smokes.push([x,y+1.2,z,1]);stations.push({kind:'cook',x,z,r:2.6})}
     else if(kind==='tower'){put('tower',x,z,a0);ring(d,'fence',4,6,{a:a0})}else if(kind==='grove'){ring(d,'giantshroom',5,6,{a:a0,jit:6});ring(d,'crystal',4,3.6,{a:a0+.5,jit:6})}else{put('stilt-'+k%3,x,z,a0);put('fence',x+6,z+2,a0);put('clutter-1',x+5,z-3,a0)}
     const ca=a0+2.1,cr=kind==='ruin'?4.6:kind==='tower'?4.4:5.4;chests.push({id:p.id,x:x+cos(ca)*cr,z:z+sin(ca)*cr,yaw:inward(ca),tier:1+(hypot(x,z)>430?1:0)})}
+  createWayposts({type,put,chests,stations})
+  landscape({type,pieces:P})
   for(const d of dens)chests.push({id:'den-'+d.id,x:d.x+cos(2.4)*(d.r-4),z:d.z+sin(2.4)*(d.r-4),yaw:inward(2.4),tier:3})
   chests.push({id:'temple',x:temple.x,z:temple.z+36,yaw:0,tier:3});for(const c of chests)put('chest',c.x,c.z,c.yaw)
   put('camp',start.x-3.2,start.z-4,0);lamps.push({x:start.x-3.2,y:height(start.x-3.2,start.z-4)+.7,z:start.z-4,c:0xffb070,p:15});smokes.push([start.x-3.2,height(start.x-3.2,start.z-4)+1.2,start.z-4,1]);stations.push({kind:'cook',x:start.x-3.2,z:start.z-4,r:2.6})
@@ -124,4 +129,4 @@ export async function createTown(G,surfaces){
     pool.forEach((o,i)=>{const l=near[i]?.[1];if(!l){o.intensity=0;return}o.position.set(l.x,l.y+.1,l.z);o.color.set(l.c);const f=smooth(1-Math.sqrt((l.x-p.x)**2+(l.z-p.z)**2)/40);o.intensity=(l.p||7)*(.14+.86*dark)*f*(.92+.08*sin(G.t*11+i*7))});gfx.lights(pool)}
   T_.put=put;T_.made=made;return T_
 }
-const size_=half*2,smooth=t=>{t=Math.max(0,Math.min(1,t*2.5));return t*t*(3-2*t)}
+const size_=heart,smooth=t=>{t=Math.max(0,Math.min(1,t*2.5));return t*t*(3-2*t)}

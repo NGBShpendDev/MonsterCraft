@@ -8,7 +8,7 @@ export function createChartView(G,menu){
     const canvas=menu.querySelector('#mapc')
     if(!canvas)return
     if(!menu._open||menu._pg!=='map'||!!city!==state?.city)state={city:!!city,x:0,z:0,zoom:1}
-    const width=city?span:size
+    const width=city?span:size,limit=city?4:6
     const view=document.createElement('section')
     view.className='cartography'
     canvas.before(view)
@@ -26,18 +26,18 @@ export function createChartView(G,menu){
       canvas.style.transform=`translate(${state.x*100}%,${state.z*100}%) scale(${z})`
       view.querySelector('[data-zoom="reset"]').textContent=Math.round(z*100)+'%'
       view.querySelector('[data-zoom="out"]').disabled=z<=1
-      view.querySelector('[data-zoom="in"]').disabled=z>=4
+      view.querySelector('[data-zoom="in"]').disabled=z>=limit
       view.querySelector('[data-zoom="me"]').disabled=Math.max(Math.abs(G.p.x),Math.abs(G.p.z))>width/2
     }
     function zoom(n,x=0,y=0){
       const old=state.zoom
-      state.zoom=Math.min(4,Math.max(1,n))
+      state.zoom=Math.min(limit,Math.max(1,n))
       state.x=x+(state.x-x)*state.zoom/old
       state.z=y+(state.z-y)*state.zoom/old
       paint()
     }
     function adjust(k){
-      if(k==='me'){state.x=-G.p.x*2/width;state.z=-G.p.z*2/width;state.zoom=2;paint()}
+      if(k==='me'){state.zoom=city?2:3;state.x=-G.p.x*state.zoom/width;state.z=-G.p.z*state.zoom/width;paint()}
       else zoom(k==='reset'?1:state.zoom*(k==='in'?Math.SQRT2:1/Math.SQRT2))
     }
     view.addEventListener('click',e=>{if(e.target.dataset.zoom)adjust(e.target.dataset.zoom)})

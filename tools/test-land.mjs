@@ -4,7 +4,7 @@ import {test} from 'node:test'
 import {gzipSync} from 'node:zlib'
 import {packHeights,packMask} from './encode-land.mjs'
 import {unpackHeights,unpackMask} from '../src/land.js'
-import {size} from '../src/layout.js'
+import {heart as size} from '../src/frontier.js'
 
 test('terrain residuals wrap without losing extreme heights or mixing mask channels',()=>{
   const heights=Uint16Array.of(0,65535,0,65535,0,65535,31500,32768,128)
@@ -17,7 +17,7 @@ test('terrain residuals wrap without losing extreme heights or mixing mask chann
 
 for(const [name,width,encode,decode] of [
   ['height',size+1,packHeights,unpackHeights],
-  ['mask',768,packMask,unpackMask]
+  ['mask',size/2,packMask,unpackMask]
 ]){
   test(name+' data round-trips and reduces compressed downloads',()=>{
     const bytes=readFileSync(new URL('../data/'+name+'-delta.bin',import.meta.url))

@@ -8,7 +8,7 @@ export {freshWorld}
 
 export function createWorldState(G,data){
   const w=G.world=data
-  G.treeById??=new Map(trees.map(t=>[t.id,t]))
+  G.treeById??=G.flora.ids
   G.untake=id=>setTaken(id,false)
   const show=(o,live)=>{
     if(o.k==='siege')G.build.war.show(o)

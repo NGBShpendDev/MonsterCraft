@@ -5,6 +5,7 @@ import * as T from 'three'
 import {items,gear,weapons,tools,recipes,loot,pieces,boards,jobsFor,price,sets,slots,isFood,ammo,schoolOf,vests} from './items.js'
 import {plantsNear,pick_,trees,wood} from './flora.js'
 import {height,removeSolid,normalAt} from './world.js'
+import {region} from './frontier.js'
 import {settlementAt,denAt,weights,settlements,dens,temple,start,biomeAt} from './layout.js'
 import {wards,stamps} from './wards.js'
 import {spots,chests,stations,pois} from './town.js'
@@ -311,7 +312,7 @@ export function createSurvival(G){
       const b=weights(p.x,p.z);G_=damp(G_,max(b[4]>.5?.8*b[4]:0,hypot(p.x-temple.x,p.z-temple.z)<90?.35:0),.5,dt);G.gloom=G_
       // Regrowth
       if(floor(w.day)!==w.grown){w.grown=floor(w.day);for(const [id,d] of Object.entries(w.fell))if(w.day-d>=3){delete w.fell[id];const t=G.treeById.get(isNaN(id)?id:+id);if(t)G.flora.regrow(t)}let ch=false;for(const [id,d] of Object.entries(w.take))if(w.day-d>=2){delete w.take[id];G.untake(+id);ch=true}if(ch)G.flora.refresh()}
-      const s=settlementAt(p.x,p.z,2),d=denAt(p.x,p.z,8),t=hypot(p.x-temple.x,p.z-temple.z)<temple.r?{id:'temple',name:'The Sealed Temple'}:null,a=s||d||t;if(a?.id!==area){area=a?.id;if(a){G.hud.place(a.name,s?s.blurb||'':d?'A great beast lives here':'Eight seals hold the door');const v=save().seen;if(!v.includes(a.id)){v.push(a.id);G.xp(30,'wayfinder')}}}
+      const s=settlementAt(p.x,p.z,2),d=denAt(p.x,p.z,8),t=hypot(p.x-temple.x,p.z-temple.z)<temple.r?{id:'temple',name:'The Sealed Temple'}:null,a=s||d||t||region(p.x,p.z);if(a?.id!==area){area=a?.id;if(a){G.hud.place(a.name,s?s.blurb||'':d?'A great beast lives here':t?'Eight seals hold the door':'Outer wilderness');const v=save().seen;if(!v.includes(a.id)){v.push(a.id);G.xp(30,'wayfinder')}}}
       G.area=a;G.town_=s
     }}
 }

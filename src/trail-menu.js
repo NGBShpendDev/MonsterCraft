@@ -1,4 +1,5 @@
 import {wards} from './wards.js'
+import {passes} from './frontier.js'
 import {settlements,size} from './layout.js'
 const {round,hypot,PI}=Math
 const button=(op,v,name,attr='')=>`<button data-do="trail" data-k="${op}" data-v="${v}" ${attr}>${name}</button>`
@@ -61,7 +62,7 @@ import {rim} from './watch-hud-nav.js'
 // Apply the same rotation to terrain, streets, actors and the player.
 export function createRadar(G){
   const canvas=document.createElement('canvas'),map=new Image()
-  map.src='data/map.webp'
+  map.src='data/frontier.webp'
   canvas.id='trail-radar';canvas.width=canvas.height=300
   canvas.setAttribute('aria-label','Minimap · north up')
   canvas.hidden=true;document.querySelector('#hud').append(canvas)
@@ -124,6 +125,7 @@ export function createRadar(G){
       g.lineWidth=3;g.strokeStyle='#061315';g.fillStyle=color;g.fill();g.stroke()
     }
     if(city)for(const v of wards)pin(v,G.save.seen.includes(v.id)?'#7dc2a7':'#ffe9aa',5)
+    for(const p of passes)pin(p,'#ffda8b',7)
     for(const v of settlements)pin(v,'#f6cc85',7)
     for(const l of lights)pin(l,'#71ffde',6)
     for(const m of G.beasts)if(!m.dead&&!m.gone&&(m.state==='chase'||m.act))pin(m.pos,'#ff7c60',m.boss?10:6)

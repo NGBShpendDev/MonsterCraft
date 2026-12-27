@@ -3,13 +3,26 @@ import {size,half} from './layout.js'
 import {clamp} from './noise.js'
 import {unpackHeights,unpackMask} from './land.js'
 export const N=size+1
-export const field=new Float32Array(N*N),base=new Float32Array(N*N)
-export let mask=new Uint8Array(768*768*4)
-export async function loadWorld(url='./data/'){
-  const [h,m]=await Promise.all(['height-delta.bin','mask-delta.bin'].map(f=>fetch(url+f).then(r=>{if(!r.ok)throw Error(f+' '+r.status);return r.arrayBuffer()})))
-  setWorld(unpackHeights(new Uint8Array(h),N),unpackMask(new Uint8Array(m),768))
+export const field=new Float32Array(N*N)
+export let mask
+// Only edited samples need a pristine copy. A second full float field would
+// cost 49 MiB for the expanded map even if nobody ever used a shovel.
+const pristine=new Map()
+async function readGrid(path){
+  const r=await fetch(path)
+  if(!r.ok)throw Error(path+' '+r.status)
+  const raw=r.body.pipeThrough(new DecompressionStream('gzip'))
+  return new Uint8Array(await new Response(raw).arrayBuffer())
 }
-export function setWorld(h,m){for(let i=0;i<h.length;i++)base[i]=field[i]=h[i]/400-32;mask=m}
+export async function loadWorld(url='./data/'){
+  const [h,m]=await Promise.all(['uplands','habitats'].map(name=>readGrid(url+name+'.bin')))
+  setWorld(unpackHeights(h,N),unpackMask(m,half))
+}
+export function setWorld(h,m){
+  if(h.length!==field.length||m.length!==half*half*4)throw Error('Terrain size mismatch')
+  for(let i=0;i<h.length;i++)field[i]=h[i]/400-32
+  mask=m
+}
 export function height(x,z){
   x=clamp(x+half,0,size-.001);z=clamp(z+half,0,size-.001)
   const i=x|0,j=z|0,u=x-i,v=z-j,k=j*N+i
@@ -22,7 +35,7 @@ export function normalAt(x,z,o={}){
 }
 export const slopeAt=(x,z)=>1-normalAt(x,z).y
 // channel: 0 path, 1 wet, 2 rock, 3 jungle
-export function maskAt(x,z,ch){const i=clamp(Math.floor((x+half)/2),0,767),j=clamp(Math.floor((z+half)/2),0,767);return mask[(j*768+i)*4+ch]/255}
+export function maskAt(x,z,ch){const i=clamp(Math.floor((x+half)/2),0,half-1),j=clamp(Math.floor((z+half)/2),0,half-1);return mask[(j*half+i)*4+ch]/255}
 // ---- digging. Deltas are stored per cell so a world save stays small.
 export const dug=new Map(),changed=[]
 export function dig(x,z,r,amount){
@@ -33,7 +46,14 @@ export function dig(x,z,r,amount){
   }
   changed.push([x0,z0,x1,z1])
 }
-export function setDug(k,v){v=Math.round(v*50)/50;if(v)dug.set(k,v);else dug.delete(k);field[k]=base[k]+v}
+export function setDug(k,v){
+  if(!Number.isInteger(k)||k<0||k>=field.length)return
+  v=Math.round(v*50)/50
+  const original=pristine.get(k)??field[k]
+  if(v){pristine.set(k,original);dug.set(k,v)}
+  else{pristine.delete(k);dug.delete(k)}
+  field[k]=original+v
+}
 export function applyDug(list){for(const [k,v] of list)setDug(k,v);if(list.length)changed.push([0,0,size,size])}
 // ---- solids, hashed on an 8 m grid. Same shape as the parkour module's walls.
 const cells=new Map(),G=8,key=(i,j)=>i*4096+j

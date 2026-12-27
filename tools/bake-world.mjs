@@ -2,7 +2,10 @@
 import {packHeights,packMask} from './encode-land.mjs'
 import {writeFileSync,mkdirSync} from 'node:fs'
 import {noise,fbm,ridge,smooth,clamp,mix,random} from '../src/noise.js'
-import * as L from '../src/layout.js'
+import * as layout from '../src/layout.js'
+import {heart} from '../src/frontier.js'
+// This baker only produces the legacy island used by bake-frontier.mjs.
+const L={...layout,size:heart,half:heart/2}
 const N=L.size+1,H=new Float32Array(N*N),lock=new Float32Array(N*N)
 const road=new Float32Array(N*N).fill(99),river=new Float32Array(N*N).fill(99)
 function curve(p){

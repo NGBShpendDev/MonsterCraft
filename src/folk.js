@@ -4,7 +4,7 @@ import {interiors} from './interiors.js'
 import {shopHours} from './market-life.js'
 import {dispatches} from './dispatch.js'
 import {cityLife} from './routines.js'
-import {travellers} from './travellers.js'
+import {travellers,wayfinders} from './travellers.js'
 import {createCrowd,LAST} from './crowd.js'
 import {fit,model} from '../ape/scene.js'
 import {villages} from './layout.js'
@@ -58,6 +58,7 @@ export async function createFolk(G){
     mk({town:'city',role:'walk',x:cos(a)*radius,z:sin(a)*radius,yaw:0},i++)
   }
   for(const v of villages)for(let k=0;k<12;k++){const a=k*PI/6+.4,r=17+k%2*11;mk({town:v.id,role:'walk',vx:v,x:v.x+cos(a)*r,z:v.z+sin(a)*r,a,yaw:0},i++)}
+  for(const s of wayfinders())mk(s,i++)
   const turn=(h,y,k)=>{h.yaw+=atan2(sin(y-h.yaw),cos(y-h.yaw))*min(1,k)},face=(h,p,dt)=>turn(h,atan2(p.x-h.x,p.z-h.z),dt*5)
   const loops={vendor:['sell','sell2','idle','arms','look'],buyer:['listen','talk','look','point','idle2'],chat:['talk','listen','laugh','argue'],guard:['arms','look','idle'],sit:['bench']}
   // ---- named characters use full rigs
