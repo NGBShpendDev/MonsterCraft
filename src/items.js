@@ -52,7 +52,7 @@ export const weapons={
   judgeblade:W('Judgement Blade','blade',44,'Marks every foe it strikes.',{core:8,gloom:8,'trophy-colossus':1},{coins:400,tier:5,element:'gloom'})}
 export const ammo=['arrow','arrow-bone','arrow-iron','arrow-fire','arrow-venom']
 export const schoolOf=s=>s.hand==='magic'?'magic':s.hand==='bow'&&weapons[s.bow]?'bow':weapons[s.weapon]?.school||'brawn'
-export const vests={classic:['Black vest',0,'#4a4a4a'],moss:['Moss vest',80,'#8fbf66'],ember:['Ember vest',110,'#e8794a'],frost:['Frost vest',140,'#9fd0ee'],dusk:['Dusk vest',200,'#9a7ae0']}
+export const vests={classic:['Leather vest',0,'#8a5a3a'],moss:['Moss vest',80,'#8fbf66'],ember:['Ember vest',110,'#e8794a'],frost:['Frost vest',140,'#9fd0ee'],dusk:['Dusk vest',200,'#9a7ae0']}
 export const tools=[{name:'Bare hands',yield:1},{name:'Flint Tools',yield:1.6,cost:{wood:4,stone:4,fibre:3}},{name:'Iron Tools',yield:2.3,cost:{wood:8,ore:6,hide:2},at:'bench'},{name:'Crystal Tools',yield:3.2,cost:{ore:10,crystal:4,resin:6},at:'bench'}]
 // at: hand, fire (campfire or kitchen), bench
 export const recipes=[

@@ -56,7 +56,7 @@ export async function createHero(load,look={}){
     if(held.key!==key){
       staff.remove(...staff.children.filter(o=>o!==tip));bow.remove(...bow.children.filter(o=>o!==string.group));holster.remove(...holster.children.filter(o=>o!==quiver))
       const w=weapon==='fists'?null:weaponMesh(weapon),k=kinds[school]||kinds.brawn
-      if(w){if(hand==='melee'){w.position.x=-.026;staff.add(w)}else{const [x,y,r]=k.back;w.position.set(x+.05,y+(school==='spear'?.1:-.1),-.03);w.rotation.z=r;holster.add(w)}}
+      if(w){if(hand==='melee'){w.position.x=-.026;staff.add(w)}else{const [x,y,r]=k.back;w.position.set(x+.05,y+(school==='spear'?.3:-.1),-.03);w.rotation.z=r;holster.add(w)}}
       if(b){const o=weaponMesh(b);if(hand==='bow'){o.rotation.y=PI;bow.add(o)}else{const [x,y,r]=kinds.bow.back;o.position.set(x,y-.06,-.075);o.rotation.set(0,PI/2,0);const g=new T.Group();g.rotation.z=r;g.add(o);holster.add(g)}}
       tip.position.set(-.026,hand==='melee'?reachOf[weapon]??.6:.05,0);string.tie(nocks[b]);quiver.visible=!!b
       held={key,hand,weapon,bow:b,school,empty:hand!=='melee'||!w,rest:k.rest,two:hand==='melee'&&!!k.two||['ironaxe','stormhammer','broadsword','judgeblade'].includes(weapon)&&hand==='melee'}
