@@ -1,5 +1,7 @@
 import {frameClock} from './palm-rules.js'
 import {phone,defaultQuality} from './phone-profile.js'
+import {emptyStart,saveSlots} from './expedition.js'
+import {liveRun} from './live-run.js'
 import {createHelpers} from './helpers.js'
 import {watchRun} from './autoplay.js'
 import * as T from 'three'
@@ -39,12 +41,22 @@ import {createUI} from './ui.js'
 import {createAmbience} from './ambience.js'
 import {start,settlementAt} from './layout.js'
 const G=window.G={t:0,night:0,rain:0,gloom:0,danger:0,graceUntil:0,talking:null,playing:false,bonus:{},buffs:{},ail:{}},q=new URLSearchParams(location.search),{hypot,min,max}=Math
-if(q.has('autoplay')){q.set('clean','');q.set('solo','')}
+if(q.has('autoplay'))q.set('solo','')
+const slots=G.slots=saveSlots({getItem:k=>{try{return localStorage.getItem(k)}catch{return null}},setItem:(k,v)=>localStorage.setItem(k,v)})
 // ---- saves. Characters live in this browser. Solo worlds do too.
-const store={get(k){try{return JSON.parse(localStorage.getItem('mirewild.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('mirewild.'+k,JSON.stringify(v))}catch(e){G.hud?.toast('Could not save. The browser storage is full.')}}}
+const store={get(k){try{return JSON.parse(localStorage.getItem('mirewild.'+slots.key(k)))}catch{return null}},set(k,v){try{localStorage.setItem('mirewild.'+slots.key(k),JSON.stringify(v));return true}catch(e){G.hud?.toast('Could not save. The browser storage is full.')}}}
 G.save={...fresh(),...(q.has('clean')?{}:upgrade(store.get('ape')||{v:3}))}
 // Regional weather, wildlife and the renderer use the same starting budget.
 if(phone)G.save.settings.quality??=defaultQuality
+const practice=q.has('clean')
+if(q.has('autoplay')&&!practice&&!slots.occupied())emptyStart(G.save)
+G.startAutoplay=()=>{
+  if(practice||G.net.code||G.net.online||!G.playing||!G.helpers?.available()||G.autoplay?.active)return false
+  if(G.build.active)G.build.toggle(false)
+  if(G.ui.modal)G.ui.close()
+  G.autoplay=liveRun(G);G.saveNow()
+  return true
+}
 const validCode=c=>typeof c==='string'&&/^[A-Z0-9]{4,8}$/.test(c)
 const alphabet='ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 G.saves={
@@ -76,16 +88,17 @@ G.saveNow=()=>{
     if(!key.endsWith('T')&&end>G.t)s.effects[key]=end-G.t
   if(!G.player.dead)s.pos={x:G.p.x,y:G.p.y,z:G.p.z,yaw:G.player.yaw,world}
   remember(s,world)
-  store.set('ape',s)
+  const saved=store.set('ape',s)
   // A dropped multiplayer socket never turns its snapshot into a solo save.
-  if(!G.net.code)store.set('world',G.world)
-  dirty=false
+  const written=saved&&(G.net.code||store.set('world',G.world))
+  dirty=!written
+  if(G.autoplay?.saved)G.autoplay.saved(!!written)
 }
 addEventListener('pagehide',()=>G.saveNow());document.addEventListener('visibilitychange',()=>document.hidden&&G.saveNow())
 G.leave=()=>{
   G.home?.dismiss();G.rooms?.leave();G.saveNow();G.playing=false;G.net.leave()
   const url=new URL(location.href)
-  if(G.autoplay){location.assign('./');return}
+  if(G.autoplay||q.has('autoplay')){location.assign('./');return}
   url.searchParams.delete('join');url.searchParams.delete('solo')
   if(url.href===location.href)location.reload();else location.replace(url)
 }
@@ -220,7 +233,7 @@ boot().then(async()=>{
       else if(flight||q.has('taming'))await G.pets.practice(flight)
     }
   }
-  G.ui.ready();if(q.has('autoplay'))G.autoplay=watchRun(G)
+  G.ui.ready();if(q.has('autoplay')){if(practice)G.autoplay=watchRun(G);else if(!G.startAutoplay())G.hud.toast('Go on foot and start autoplay from Helpers')}
   else if(G.practice==='bestiary')G.ui.open('beasts','sovereign');else if(q.has('siege'))G.siege.open();else if(q.has('garden')&&q.has('clean'))G.garden.practice()}else G.ui.title();G.draw(.1);window.ready=true;if(q.has('hold'))return
   // Reuse the last world frame beneath paused solo menus. Keep the UI,
   // character turntable, map and input live, and redraw on a resize.

@@ -1,3 +1,5 @@
+import {wing,knownPlan} from './expedition.js'
+import {route} from './field-route.js'
 import * as T from 'three'
 import {height,nearby} from './world.js'
 import {plantsNear,taken,covered,pick_} from './flora.js'
@@ -20,9 +22,11 @@ function clear(x,z,r=.29){
   }
   return true
 }
+function canStep(x,z,from){return abs(height(x,z)-from)<=.39&&clear(x,z)}
+const planOf=id=>parts.get(id)||wing(id)
 function planTiles(o){
   if(o.plan==='planter')return [{id:o.id,k:'planter',x:o.x,y:o.y,z:o.z,r:0}]
-  const tiles=expand(parts.get(o.plan),o)
+  const tiles=expand(planOf(o.plan),o)
   const stage=k=>k==='foundation'?0:['wall','window','door'].includes(k)?1:['ridge','pediment'].includes(k)?2:3
   return tiles.sort((a,b)=>stage(a.k)-stage(b.k))
 }
@@ -60,6 +64,24 @@ export function createHelpers(G){
     if(B.list.size+(p.tiles?.length||1)>4000)return
     return {plan,x:fix(q.x),z:fix(q.z),y:fix(q.y),r,step:0}
   }
+  // Snap additions to the same 3 m grid and elevation as a standing home.
+  function addition(plan,home){
+    const foundations=[...B.list.values()].filter(b=>b.k==='foundation'&&!b.piece.hidden&&distance(b,home)<16)
+    foundations.sort((a,b)=>distance(a,home)-distance(b,home))
+    for(const b of foundations)for(const dr of [0,1,3,2]){
+      const r=(b.r+dr)%4,angle=r*PI/2,x=fix(b.x+3*sin(angle)),z=fix(b.z+3*cos(angle))
+      const o={plan,x,z,r,y:b.y,attach:b.id,step:0}
+      if(distance(G.p,o)>11||zone(x,z)||obstruction(G,o,planTiles(o)))continue
+      if(list.some(h=>h.order?.plan&&distance(o,h.order)<3))continue
+      let ok=true
+      for(const i of [-1.46,0,1.46])for(const j of [-1.46,0,1.46]){
+        const y=height(x+i,z+j)
+        if(y<-.22||y>b.y+.04||b.y-y>1.38||zone(x+i,z+j))ok=false
+      }
+      if(!ok||nearby(x,z,3,solids).some(s=>!s.built&&!s.tree?.gone&&distanceTo(s,x,z)<1.5))continue
+      return o
+    }
+  }
   function nearbySite(plan,h){
     for(const d of [5,7.5,9])for(const a of [0,-.64,.64,-1.35,1.35,2.2,-2.2,PI]){
       const yaw=G.player.yaw+a
@@ -67,9 +89,11 @@ export function createHelpers(G){
       if(q)return q
     }
   }
+  const blockedBeds=new Map()
   function farmPlot(h){
     return [...B.list.values()].filter(b=>b.k==='planter'&&!b.piece.hidden&&distance(b,G.p)<28&&
-      !list.some(o=>o!==h&&o.order?.plot===b.id)).sort((a,b)=>distance(a,G.p)-distance(b,G.p))[0]
+      !(blockedBeds.get(b.id)>G.t)&&
+      !list.some(o=>o!==h&&o.order?.plot===b.id)).sort((a,b)=>readyIn(w,a.id)-readyIn(w,b.id)||distance(a,G.p)-distance(b,G.p))[0]
   }
   // Validate the new order before releasing the old one. Only completed
   // pieces cost materials, so a cancellation never needs a refund.
@@ -83,7 +107,7 @@ export function createHelpers(G){
       const o=h.project.order
       const why=obstruction(G,o,planTiles(o))
       if(why)return why
-      resumeProject(h);report(h,parts.get(o.plan).name+' resumed')
+      resumeProject(h);report(h,planOf(o.plan).name+' resumed')
       return ''
     }
     if(job==='build'&&(h.job==='build'||h.project))return 'Finish or clear the current plan first'
@@ -93,8 +117,8 @@ export function createHelpers(G){
       if(plot)order={plot:plot.id,x:plot.x,z:plot.z}
       else{
         const plan=job==='farm'?'planter':value
-        if(job==='build'&&!['cottage','workshop'].includes(plan))return 'Choose a house plan'
-        order=at?site(plan,at,r,h):nearbySite(plan,h)
+        if(job==='build'&&!knownPlan(plan))return 'Choose a house plan'
+        order=wing(plan)?addition(plan,at||G.p):at?site(plan,at,r,h):nearbySite(plan,h)
         if(!order)return 'Choose open, level ground outside town'
         order.id='crew-'+(++crew.serial)+'-'+h.id
       }
@@ -103,7 +127,7 @@ export function createHelpers(G){
       order={x:fix(G.p.x),z:fix(G.p.z),resource:value}
     }else if(job==='guard')order={}
     switchDuty(h,job,order)
-    report(h,job==='idle'?(h.project?'Project paused':'Off duty'):job==='build'?parts.get(value).name+' queued':jobs[job]+' assigned')
+    report(h,job==='idle'?(h.project?'Project paused':'Off duty'):job==='build'?planOf(value).name+' queued':jobs[job]+' assigned')
     return ''
   }
   function position(h,i){
@@ -113,13 +137,19 @@ export function createHelpers(G){
     return {uid:30000+h.id,mb:h.id,x,z,y:height(x,z),yaw:0,t:0,seed:(h.id*.733)%1,clip:'idle',rate:1,role:'helper',speed:0,scan:0}
   }
   function move(a,point,reach,dt,run=false){
-    const d=distance(a,point),theta=atan2(point.x-a.x,point.z-a.z)
+    const d=distance(a,point)
+    if(d>reach+.1&&(!a.dest||distance(a.dest,point)>1.7||a.repath<G.t)){
+      a.dest={x:point.x,z:point.z};a.path=route(a,point,reach,canStep);a.repath=G.t+2.4
+    }
+    while(a.path?.length&&distance(a,a.path[0])<.47)a.path.shift()
+    const next=d>reach+.045&&a.path?.[0]||point
+    const theta=atan2(next.x-a.x,next.z-a.z)
     const stride=min(d-reach,dt*(run?4.75:2.05))
     let dir=theta,walk=0
     if(stride>.001){
       for(const offset of [0,.56,-.56,1.09,-1.09,1.56,-1.56]){
         const phi=theta+offset,x=a.x+sin(phi)*stride,z=a.z+cos(phi)*stride
-        if(!clear(x,z)||abs(height(x,z)-a.y)>.39)continue
+        if(!canStep(x,z,a.y))continue
         dir=phi;walk=stride/dt;a.x=x;a.z=z;break
       }
     }
@@ -161,12 +191,12 @@ export function createHelpers(G){
     if(error){a.action=error;report(h,error);a.hold=2;return}
     earn(h,o.plan==='planter'?8:5,'Built '+parts.get(tile.k).name)
     if(o.step===tiles.length){
-      B.complete(parts.get(o.plan))
+      B.complete(planOf(o.plan))
       if(h.job==='farm')startOrder(h,'farm',{plot:tile.id,x:tile.x,z:tile.z})
       else{
         startOrder(h,'idle',null)
-        report(h,parts.get(o.plan).name+' complete')
-        G.hud.banner(h.name+' finished the '+parts.get(o.plan).name,'Home ready · '+tiles.length+' pieces')
+        report(h,planOf(o.plan).name+' complete')
+        G.hud.banner(h.name+' finished the '+planOf(o.plan).name,'Home ready · '+tiles.length+' pieces')
       }
     }
   }
@@ -175,7 +205,19 @@ export function createHelpers(G){
     if(!b||b.k!=='planter'){startOrder(h,'idle',null);report(h,'Planter removed · assign a new one');return}
     if(b.piece.hidden){a.action='Planter damaged';return}
     const left=readyIn(w,b.id)
-    if(!move(a,b,1.29,dt)){a.action='Walking to planter';return}
+    if(!move(a,b,1.48,dt)){
+      a.action='Walking to planter'
+      // A new wall can cut off a terrace. Keep the crop intact and try
+      // another ready bed, leaving explicit manual assignments alone.
+      if(G.autoplay?.active&&(a.approach=(a.approach||0)+dt)>12){
+        a.approach=0
+        blockedBeds.set(b.id,G.t+95)
+        const next=farmPlot(h)
+        if(next&&!readyIn(w,next.id))assign(h.id,'farm')
+      }
+      return
+    }
+    a.approach=0
     if(left>0){a.action='Growing · '+Math.ceil(left*24)+' game hours';crowd.play(a,'look');return}
     a.action='Gathering Bogmint'
     if(work(a,h,dt,4.5,'tend',b)&&G.survival.harvestPlot(b.id)){
@@ -304,5 +346,5 @@ export function createHelpers(G){
       badge.style.left=(point.x+1)*50+'%';badge.style.top=(1-point.y)*50+'%'
     }
   }
-  return {list,find,assign,join,actors,live,tick,showWork,nearbySite,farmPlot,choices,available,planTiles}
+  return {list,find,assign,join,actors,live,tick,showWork,planOf,addition,nearbySite,farmPlot,choices,available,planTiles}
 }

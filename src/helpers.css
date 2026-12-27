@@ -1,4 +1,6 @@
 /* The crew uses the normal game dialog and its focus/controller navigation. */
+#title .embark[data-t=empty]{margin-top:9px;background:#183d34;color:#fff0c2;border-color:#78a98e;font-size:clamp(14px,3vw,16px);line-height:1.25}
+#title .embark[data-t=empty]:is(:hover,:focus-visible){background:#275847;border-color:#f4d38d}
 #title .demo-launch,.hr-link{display:flex;align-items:center;gap:14px;width:100%;text-align:left;justify-content:space-between}
 #title .demo-launch{background:linear-gradient(104deg,#184136ef,#0d2824eb);border:1px solid #82c7ac75;padding:10px 16px;margin-top:14px;color:#ecf6df;font-size:16px;line-height:1.25}
 #title .demo-launch:hover{background:#215647;border-color:#ebd493}
@@ -93,4 +95,7 @@ body.is-watching :is(#touch-play,#hud #prompt,#hud #interact){display:none!impor
   #hud .hr-badge span{font-size:10px}
   #watch-run .run-line span{display:block;font-size:0}
   #watch-run .run-line span:after{content:'Unsaved';font-size:11px}
+  #watch-run.run-saved .run-line span:after{content:'Autosave';color:#b9f5d4}
+  #watch-run.run-saved .run-line b{font-size:10px}
+  #watch-run.run-saved .run-team span{line-height:1.3}
 }

@@ -1,4 +1,5 @@
 // Room codes are the invite. Character progress stays in the current browser.
+import {emptyStart} from './expedition.js'
 import {selection} from './selection.js'
 const paths={
   group:'M14 20H2v-1a6 6 0 0 1 12 0v1ZM8 4a3 3 0 1 0 .01 0ZM14 4a3 3 0 1 1 0 6m2 3a6 6 0 0 1 6 6v1h-4',
@@ -89,9 +90,19 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
             <button data-t="joinp">${icon('enter')} Join world</button>
           </div>
           ${valid(last)?`<button data-t="rejoin" class="recent">${glyph('return')} Rejoin <b>${last}</b> ${icon('arrow')}</button>`:''}`}
-          <button class="demo-launch" data-t="watch">${icon('group')}<span>Watch autoplay<small>Explore · Collect · Build · Battle</small></span>${icon('arrow')}</button>
-          <p class="save-note">Your character and solo world save in this browser.</p>`
+          <button class="demo-launch" data-t="watch">${icon('group')}<span>Autoplay<small>Explore · Collect · Build · Battle · Autosave</small></span>${icon('arrow')}</button>
+          <p class="save-note">${G.slots.slot==='homestead'?'Homestead':'Main'} save · This browser ${G.slots.occupied(G.slots.other)?'<button data-t="switch" class="subtle">Switch save</button>':''}</p>`
+      }else if(next==='autoplay'){
+        const any=G.slots.occupied(),other=G.slots.occupied(G.slots.other)
+        modes.innerHTML=`<div class="room-label">Autoplay · ${G.slots.slot==='main'?'Main':'Homestead'} save ${back}</div>
+          <p class="explainer">${any?'Continue with your current character and inventory.':'Start at rank 1 with an empty pack and no coins.'} Your Meebits will change jobs, spend gathered materials and expand your home. Progress saves as you watch.</p>
+          ${action('live',any?'Continue my save':'Start from zero','camp')}
+          ${any&&!other?action('empty','Start from zero in a new save'):''}
+          ${any&&!other?'<p class="save-note">Keep your current save. Switch between the two from the title.</p>':''}
+          ${other?'<button class="subtle" data-t="switch">Switch to the other save</button>':''}
+          <button class="subtle" data-t="practice">Watch an unsaved practice run</button>`
       }else if(next==='reset'){
+
         modes.innerHTML=`<div class="room-label">New solo world ${back}</div>
           <p class="explainer">This replaces your solo world. Your character keeps its gear and skills.</p>
           ${action('replace','Replace solo world')}`
@@ -121,7 +132,13 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
     }
     const start=async key=>{
       if(busy)return
-      if(key==='watch')return location.assign('./?solo&clean&autoplay')
+      if(key==='watch')return show('autoplay','[data-t="live"]')
+      if(key==='practice')return location.assign('./?solo&clean&autoplay')
+      if(key==='switch'||key==='empty'){
+        if(G.slots.occupied(G.slots.other)!==(key==='switch'))return
+        try{G.slots.switchTo(G.slots.other)}catch{return err.textContent='Enable browser storage to change saves.'}
+        return location.assign(key==='empty'?'./?autoplay':'./')
+      }
       if(key==='back')return show('home','[data-t="'+(mode==='join'?'joinp':mode==='host'?'host':'new')+'"]')
       if(key==='new'&&has)return show('reset','[data-t="back"]')
       if(key==='host')return show('host','#pv')
@@ -148,13 +165,16 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
       controls.forEach(e=>e.disabled=true)
       try{
         await pick.confirm()
+        if(key==='live'&&!G.slots.occupied())emptyStart(G.save)
         await G.play({fresh:key==='replace'||key==='new',code,create,pvp})
         // Reopening an existing world restores its last rules. Only a host
         // starting a session can override them from the title.
         if(create&&G.net.auth&&G.world.pvp!==pvp)G.world.op({k:'pvp',on:pvp})
         ui.ready()
         G.input.clear()
-        G.input.grab()
+        if(key==='live'){
+          if(!G.startAutoplay())G.hud.toast('Go on foot and start autoplay from Helpers')
+        }else G.input.grab()
       }catch(error){
         err.textContent=error.message||'Could not open this world. Try again.'
       }finally{
@@ -175,6 +195,7 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
       if(e.key==='Escape'&&mode!=='home')start('back')
       if(e.key==='Enter'&&e.target.matches('input[type="text"],input:not([type])')&&!e.isComposing){
         e.preventDefault()
+        if(mode==='autoplay')return start('live')
         if(mode==='reset')return
         start(mode==='join'?'join':mode==='host'?'create':has?'go':'new')
       }

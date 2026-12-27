@@ -51,6 +51,8 @@ export function obstruction(G,order,tiles){
     if(G.players().some(a=>Math.abs(a.pos.x-t.x)<gap&&Math.abs(a.pos.z-t.z)<gap))return 'Step off the building site'
     for(const b of G.build.list.values()){
       if(old.has(b.id))continue
+      if(order.attach&&['wall','door','window','fence','pillar','half','pediment'].includes(b.k)&&
+         Math.max(Math.abs(b.x-t.x),Math.abs(b.z-t.z))>=1.49)continue
       const d=t.k==='foundation'?(b.k==='foundation'?2.96:1.6):.83
       if(Math.abs(b.x-t.x)<d&&Math.abs(b.z-t.z)<d)return 'Building site occupied'
     }

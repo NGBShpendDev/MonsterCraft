@@ -337,7 +337,15 @@ export function createBuild(G,surfaces,models){
       }
     }
     else{const h=cast(),r=B.size||2.2,no=zone(h.x,h.z);B.hint=no||(hypot(h.x-G.p.x,h.z-G.p.z)>9?'Too far away':'');brush.visible=true;brush.position.set(h.x,max(height(h.x,h.z),0)+.12,h.z);brush.scale.setScalar(r);brush.material.color.set(B.hint?0xff5030:B.tool==='dig'?0xffe08a:0x9ce07a)
-      B.wait=max(0,(B.wait||0)-dt);if(I.down('light')&&!B.wait&&!B.hint){const up=B.tool==='raise';if(up&&!G.can({clay:1})){G.hud.toast('Raising ground needs clay. Dig some first.');B.wait=.6;return}B.wait=.28;if(up)G.pay({clay:1});G.world.op({k:'dig',x:+h.x.toFixed(2),z:+h.z.toFixed(2),r:+r.toFixed(1),a:up?.4:-.4});if(!up&&Math.random()<.4)G.harvest(Math.random()<.72?'clay':'stone',1);sound('step');G.fx.dust?.(V(h.x,height(h.x,h.z),h.z),10)}}
+      B.wait=max(0,(B.wait||0)-dt);if(I.down('light')&&!B.wait&&!B.hint){const up=B.tool==='raise';if(up&&!G.can({clay:1})){G.hud.toast('Raising ground needs clay. Dig some first.');B.wait=.6;return}B.wait=.28;B.shapeGround(h,r,up)}}
+  }
+  B.shapeGround=(h,r,up=false)=>{
+    if(zone(h.x,h.z)||hypot(h.x-G.p.x,h.z-G.p.z)>9||up&&!G.can({clay:1}))return false
+    if(!G.world.op({k:'dig',x:+h.x.toFixed(2),z:+h.z.toFixed(2),r:+r.toFixed(1),a:up?.4:-.4})){denied('This ground is protected');return false}
+    if(up)G.pay({clay:1})
+    if(!up&&Math.random()<.4)G.harvest(Math.random()<.72?'clay':'stone',1)
+    sound('step');G.fx.dust?.(V(h.x,height(h.x,h.z),h.z),10)
+    return true
   }
   B.digAt=(x,z,r,a)=>{dig(x,z,r,a);G.terrain.touch?.(x,z,r)}
   return B
