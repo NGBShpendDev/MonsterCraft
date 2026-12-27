@@ -222,6 +222,12 @@
 #load .bar{max-width:85%;margin-inline:auto;border-radius:8px;background:#9ac3f936;overflow:hidden;height:4px}
 #load .bar i{background:linear-gradient(90deg,#9baaff,#a4f9ff);transition:width .25s ease}
 #load p{font:600 12px/1.6 inter;color:#ddf3ff;letter-spacing:.14em;text-transform:uppercase}
+#load p::after{content:attr(data-assets);display:block;height:1.6em;margin-top:7px;color:#bdd2f0;font:500 12px/1.6 inter;font-variant-numeric:tabular-nums;letter-spacing:.025em;text-transform:none}
+@media(prefers-reduced-motion:no-preference){
+  #load .bar i{position:relative;overflow:hidden}
+  #load .bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#fff,transparent);animation:load-sheen 1.9s ease-in-out infinite}
+  @keyframes load-sheen{from{transform:translateX(-105%)}to{transform:translateX(105%)}}
+}
 #menu .beast-book .tame-method{display:grid;gap:7px;width:100%}
 #menu .beast-book .tame-method nav{display:flex;gap:5px}
 #menu .beast-book .tame-method nav button{flex:1;padding:8px 3px;min-width:0}

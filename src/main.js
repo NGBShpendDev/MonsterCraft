@@ -20,11 +20,11 @@ import {createWater} from './water.js'
 import {createFlora,loadFlora,treesNear} from './flora.js'
 import {loadSurfaces} from './surfaces.js'
 import {createHero} from '../ape/hero.js'
-import {load,effects} from '../ape/scene.js'
+import {load,effects,fetchModel} from '../ape/scene.js'
 import {createInput} from './input.js'
 import {createPlayer} from './player.js'
 import {createTown} from './town.js'
-import {createFolk} from './folk.js'
+import {createFolk,cast} from './folk.js'
 import {createBeasts,species} from './beasts.js'
 import {createCombat} from './combat.js'
 import {createGrowth} from './growth.js'
@@ -104,11 +104,33 @@ G.leave=()=>{
 }
 G.stats={health:100,stamina:100,maxStamina:100,hunger:90,maxHealth:100,mana:100,maxMana:100}
 G.gfx=createGraphics(document.querySelector('#view'));G.scene=G.gfx.scene;G.camera=G.gfx.camera;G.overlay=G.gfx.overlay
-const bar=document.querySelector('#load i'),note=document.querySelector('#load p'),step=(n,t)=>{if(bar){bar.style.width=n+'%';note.textContent=t}}
+const bar=document.querySelector('#load i'),note=document.querySelector('#load p')
+let progress
+if(note&&globalThis.PerformanceObserver?.supportedEntryTypes?.includes('resource')){
+  // Report completed assets while a stage is waiting for several large downloads.
+  let bytes=0
+  const root=new URL('.',location.href).href
+  progress=new PerformanceObserver(list=>{
+    for(const entry of list.getEntries()){
+      if(entry.name.startsWith(root)&&/\.(glb|bin|webp|gz|js)(\?|$)/.test(entry.name))bytes+=entry.encodedBodySize||0
+    }
+    if(bytes)note.dataset.assets=(bytes/1e6).toFixed(1)+' MB loaded'
+  })
+  progress.observe({type:'resource',buffered:true})
+}
+function step(n,t){
+  if(n===100)progress?.disconnect()
+  if(bar){bar.style.width=n+'%';note.textContent=t}
+}
 G.settings=()=>{const s=G.save.settings;G.gfx.quality(s.quality??defaultQuality);G.flora.quality.value=s.quality??defaultQuality;G.input.sensitivity=s.look||1;G.input.invert=!!s.invert}
 async function boot(){
   step(6,'Raising the land');const [s,,models,foliage]=await Promise.all([loadSurfaces(),loadWorld(),homeModels(),loadFlora()])
   step(24,'Growing the swamp')
+  // Share the loader's in-flight promises. Start these before terrain and
+  // town assembly, without attaching actors until their normal scene step.
+  // Failed reads leave the cache so the normal loader can retry them.
+  const next=new Set([...cast.map(c=>c.model),'wildlife'])
+  for(const name of next)fetchModel('./models/'+name+'.glb').catch(()=>{})
   await new Promise(resolve=>setTimeout(resolve,0))
   const [terrain,water,flora,hero]=await Promise.all([
     createTerrain(G.gfx,s),createWater(G.gfx),createFlora(G.gfx,s,foliage),createHero(load,lookOf(G.save))
@@ -126,6 +148,7 @@ async function boot(){
   createGrowth(G);createPets(G);G.survival=createSurvival(G);await createCombat(G);G.trails=createTrails(G);G.river=createRiver(G);G.garden=createGarden(G)
   step(86,'Calling the crowd');G.folk=await createFolk(G);G.party=createParty(G);G.ambience=createAmbience(G)
   G.regionalWeather=regionalWeather(G)
+  step(92,'Settling the wildlife')
   G.wildlife=await createWildlife(G).catch(err=>{console.warn('Wildlife unavailable',err)})
   G.settings();step(96,'Lighting the world')
 }
