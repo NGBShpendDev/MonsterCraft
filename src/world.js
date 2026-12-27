@@ -1,12 +1,13 @@
 // The height field and everything solid that stands on it.
 import {size,half} from './layout.js'
 import {clamp} from './noise.js'
+import {unpackHeights,unpackMask} from './land.js'
 export const N=size+1
 export const field=new Float32Array(N*N),base=new Float32Array(N*N)
 export let mask=new Uint8Array(768*768*4)
 export async function loadWorld(url='./data/'){
-  const [h,m]=await Promise.all(['height.bin','mask.bin'].map(f=>fetch(url+f).then(r=>{if(!r.ok)throw Error(f+' '+r.status);return r.arrayBuffer()})))
-  setWorld(new Uint16Array(h),new Uint8Array(m))
+  const [h,m]=await Promise.all(['height-delta.bin','mask-delta.bin'].map(f=>fetch(url+f).then(r=>{if(!r.ok)throw Error(f+' '+r.status);return r.arrayBuffer()})))
+  setWorld(unpackHeights(new Uint8Array(h),N),unpackMask(new Uint8Array(m),768))
 }
 export function setWorld(h,m){for(let i=0;i<h.length;i++)base[i]=field[i]=h[i]/400-32;mask=m}
 export function height(x,z){

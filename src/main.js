@@ -75,7 +75,7 @@ G.gfx=createGraphics(document.querySelector('#view'));G.scene=G.gfx.scene;G.came
 const bar=document.querySelector('#load i'),note=document.querySelector('#load p'),step=(n,t)=>{if(bar){bar.style.width=n+'%';note.textContent=t}}
 G.settings=()=>{const s=G.save.settings;G.gfx.quality(s.quality??2);G.flora.quality.value=s.quality??2;G.input.sensitivity=s.look||1;G.input.invert=!!s.invert}
 async function boot(){
-  step(6,'Raising the land');await loadWorld();const s=await loadSurfaces()
+  step(6,'Raising the land');const [s]=await Promise.all([loadSurfaces(),loadWorld()])
   step(24,'Growing the swamp');[G.terrain,G.water,G.flora]=await Promise.all([createTerrain(G.gfx,s),createWater(G.gfx),createFlora(G.gfx,s)]);G.flora.near=treesNear
   step(48,'Opening the market');G.town=await createTown(G,s);G.overlay.userData.lit=G.scene;G.fx=effects(G.overlay)
   step(60,'Waking the ape');G.input=createInput(document.querySelector('#view'));createUI(G);createNet(G)

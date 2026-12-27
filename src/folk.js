@@ -96,10 +96,15 @@ export async function createFolk(G){
   const turn=(h,y,k)=>{h.yaw+=atan2(sin(y-h.yaw),cos(y-h.yaw))*min(1,k)},face=(h,p,dt)=>turn(h,atan2(p.x-h.x,p.z-h.z),dt*5)
   const loops={vendor:['sell','sell2','idle','arms','look'],buyer:['listen','talk','look','point','idle2'],chat:['talk','listen','laugh','argue'],guard:['arms','look','idle'],sit:['bench']}
   // ---- named characters use full rigs
-  for(const c of cast){
+  // Fetch rigs in parallel, keeping scene and interaction order stable.
+  const rigs=await Promise.all(cast.map(async c=>{
+    const raw=await model(c.model)
+    if(!raw.animations.some(a=>a.name==='idle'))raw.animations=await cloneClips(c.model==='koda'?'razz':'cultist',raw)
+    return raw
+  }))
+  for(const [index,c] of cast.entries()){
     const v=villages.find(v=>v.id===c.town),s=v&&town.spots.find(s=>s.town===c.town&&s.role==='elder');const x=c.x??s.x,z=c.z??s.z
-    const raw=await model(c.model);if(!raw.animations.some(a=>a.name==='idle'))raw.animations=c.model==='koda'?await cloneClips('razz',raw):await cloneClips('cultist',raw)
-    const body=fit(raw,c.h),y=height(x,z);body.position.set(x,y,z);const yaw=c.town==='city'?(c.id==='warden'?0:atan2(x,z)):atan2(v.x-x,v.z-z);body.rotation.y=yaw;G.scene.add(body);body.animate?.('idle',.01)
+    const body=fit(rigs[index],c.h),y=height(x,z);body.position.set(x,y,z);const yaw=c.town==='city'?(c.id==='warden'?0:atan2(x,z)):atan2(v.x-x,v.z-z);body.rotation.y=yaw;G.scene.add(body);body.animate?.('idle',.01)
     named.push({...c,body,x,y,z,yaw,home:yaw,pos:body.position,named:true,t:0})}
   // ---- who wears which face. Every player in a world gets the same answer.
   const by={stall:people.filter(h=>h.role==='vendor'&&h.town==='city'),guard:people.filter(h=>h.role==='guard'),walk:people.filter(h=>h.role==='walk'&&h.town==='city')}

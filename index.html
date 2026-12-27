@@ -4,7 +4,12 @@
 <link rel="stylesheet" href="src/interface.css">
 <link rel="stylesheet" href="src/keeper.css">
 <link rel="stylesheet" href="src/trails.css">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/"}}</script><link rel="stylesheet" href="src/canopy.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/"}}</script>
+<link rel="modulepreload" href="vendor/three.core.js">
+<link rel="modulepreload" href="vendor/three.module.js">
+<link rel="preload" as="fetch" crossorigin href="data/height-delta.bin">
+<link rel="preload" as="fetch" crossorigin href="data/mask-delta.bin">
+<link rel="stylesheet" href="src/canopy.css">
 <link rel="stylesheet" href="src/polish.css">
 </head>
 <body><canvas id="view" tabindex="0" aria-label="Mirewild game view"></canvas><div id="ui"></div><div id="load"><div><h1>Mirewild</h1><div class="bar"><i></i></div><p>Loading</p></div></div><script type="module" src="src/main.js"></script></body></html>

@@ -109,8 +109,11 @@ vec3 plant(vec3 p){
 `
 export async function createFlora(gfx,surfaces){
   const {renderer,scene}=gfx
-  const [man,buf]=await Promise.all([fetch('./data/flora.json').then(r=>r.json()),fetch('./data/flora.bin').then(r=>r.arrayBuffer())])
-  const tl=new T.TextureLoader(),[map,nmap]=await Promise.all([tl.loadAsync('./textures/foliage.webp'),tl.loadAsync('./textures/foliage_n.webp')])
+  const tl=new T.TextureLoader()
+  const [man,buf,map,nmap]=await Promise.all([
+    fetch('./data/flora.json').then(r=>r.json()),fetch('./data/flora.bin').then(r=>r.arrayBuffer()),
+    tl.loadAsync('./textures/foliage.webp'),tl.loadAsync('./textures/foliage_n.webp')
+  ])
   map.colorSpace=T.SRGBColorSpace;for(const t of [map,nmap]){t.anisotropy=8;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter}
   const variants=Object.fromEntries(Object.entries(man).map(([k,v])=>[k,v.length]))
   const shared={rider:{value:new T.Vector4()},time:sky.time,gust:{value:.5},eyeAt:{value:new T.Vector3()},walkers:{value:Array.from({length:5},()=>new T.Vector4(0,0,0,0))},surf:{value:surfaces.map},surfN:{value:surfaces.normal},rockC:{value:surfaces.ground},rockN:{value:surfaces.groundN},leafMap:{value:map},leafN:{value:nmap},wetness:gfx.wetness}

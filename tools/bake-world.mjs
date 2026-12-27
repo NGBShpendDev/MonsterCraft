@@ -1,4 +1,5 @@
-// Bakes data/height.bin (uint16, 1537²) and data/mask.bin (rgba8, 768²).
+// Bakes lossless height (uint16, 1537²) and mask (rgba8, 768²) planes.
+import {packHeights,packMask} from './encode-land.mjs'
 import {writeFileSync,mkdirSync} from 'node:fs'
 import {noise,fbm,ridge,smooth,clamp,mix,random} from '../src/noise.js'
 import * as L from '../src/layout.js'
@@ -124,7 +125,9 @@ for(let j=0;j<M;j++)for(let i=0;i<M;i++){
   mask[o+2]=255*clamp(smooth(slope,.62,1.05)+w[3]*.35*smooth(fbm(x*.03,z*.03,3,77),.05,.35))
   mask[o+3]=255*clamp(w[1]+.4*w[0]+.25*w[2]+.5*fbm(x*.017,z*.017,3,79))
 }
-mkdirSync('data',{recursive:true});writeFileSync('data/height.bin',out);writeFileSync('data/mask.bin',mask)
+mkdirSync('data',{recursive:true})
+writeFileSync('data/height-delta.bin',packHeights(out,N))
+writeFileSync('data/mask-delta.bin',packMask(mask,M))
 console.log('height',lo.toFixed(2),top.toFixed(2),'above water',(H.filter(h=>h>0).length/H.length).toFixed(3))
 // A hill-shaded preview, also used for the in-game map.
 const P=1024,img=Buffer.alloc(P*P*3)
