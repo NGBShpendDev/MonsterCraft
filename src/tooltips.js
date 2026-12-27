@@ -33,11 +33,11 @@ function equipment(G,g){
     desc:worn?'Currently equipped':(s.owned.includes(g.id)?'Owned':'Unowned')+' · '+(old?'Compared with '+old.name:'Empty slot'),footer}
 }
 function itemData(G,id,anchor){
-  const s=G.save,it=items[id],cost=anchor.closest('.cost')
+  const s=G.save,it=items[id],cost=anchor.closest('.cost,[data-material]')
   if(it){
     const count=G.count(id),amount=sellEach(G,id)
     const use=belt(s),key=use.potion===id?'R':use.food===id?'V':use.ammo===id?'X':''
-    const required=cost?Number(cost.textContent.split('/')[1]):0
+    const required=cost?Number(cost.dataset.required||cost.textContent.split('/')[1]):0
     let details=''
     const gains=recovery(G,it)
     for(const {label,amount} of gains)details+=change(label,amount)
@@ -80,7 +80,7 @@ export function createTooltips(G,{root,menu,pic,esc,glyph},calm){
   tip.id='field-tip';tip.hidden=true;tip.setAttribute('role','tooltip')
   root.append(tip)
   let timer,active,lastTime=0
-  const selector='.set-piece,.pack-plan [data-do=recipeLink],.talent,.stack,.outfit-slot,.fitting-list button,.cost:has([data-art]),.belt button,.row>[data-art],.cell:has([data-art]),.gift:has([data-art]),.gearc:has([data-art])'
+  const selector='.ingredient[data-material],.set-piece,.pack-plan [data-do=recipeLink],.talent,.stack,.outfit-slot,.fitting-list button,.cost:has([data-art]),.belt button,.row>[data-art],.cell:has([data-art]),.gift:has([data-art]),.gearc:has([data-art])'
   function hide(){
     clearTimeout(timer)
     if(!tip.hidden)lastTime=performance.now()
