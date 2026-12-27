@@ -263,6 +263,34 @@ export function connectTouch(G,canvas,I,press,lift){
     html.style.setProperty('--visible-top',viewport.offsetTop+'px')
   }
   viewport?.addEventListener('resize',fit);viewport?.addEventListener('scroll',fit);fit()
+  // On some WebKit rotations the window turns but media queries retain the
+  // previous layout width. Ask the browser to recalculate only in that case.
+  // Leave text entry, pinch zoom and ordinary viewport changes alone.
+  let turnTimer,repairing=false
+  function checkTurn(){
+    if(!viewport||!I.touch||repairing)return
+    clearTimeout(turnTimer)
+    turnTimer=setTimeout(()=>{
+      fit()
+      const width=window.innerWidth
+      if(!I.touch||document.hidden||Math.abs(viewport.scale-1)>.01||
+        Math.abs(viewport.width-width)>2||Math.abs(html.clientWidth-width)<3||
+        document.activeElement?.matches('input,textarea,[contenteditable]'))return
+      const meta=document.querySelector('meta[name=viewport]')
+      if(!meta||/\bheight\s*=/.test(meta.content))return
+      const initial=meta.content
+      repairing=true
+      meta.content=initial+',height=device-height'
+      requestAnimationFrame(()=>{
+        if(meta.content===initial+',height=device-height')meta.content=initial
+        repairing=false
+        fit()
+      })
+    },100)
+  }
+  addEventListener('resize',checkTurn)
+  addEventListener('orientationchange',checkTurn)
+  viewport?.addEventListener('resize',checkTurn)
   I.touchPoll=dt=>{
     if(I.pad&&I.touch)toggle(false)
     if(!I.touch)return
