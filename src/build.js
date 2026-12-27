@@ -47,15 +47,43 @@ export const pieceArt={
 for(const [k,draw] of Object.entries(pieceArt)){
   pieceArt[k]=b=>{const solids=draw(b);finish(k,b);return solids}
 }
-for(const plan of plans)pieceArt[plan.id]=b=>{
+// Large houses share their parts with the world. Avoid rebuilding and keeping
+// a second full copy of their geometry at boot just for the placement ghost.
+for(const plan of plans)if(plan.cat!=='Homes')pieceArt[plan.id]=b=>{
   for(const p of plan.tiles)b.at(p.x,p.y,p.z,p.r*PI/2,0,0,1,()=>pieceArt[p.k](b))
   return []
 }
 function planks_(b,x,w,h,y){const n=2;for(let i=0;i<n;i++)b.box(x-w/2+(i+.5)*w/n,y,0,w/n-.012,h,.11,{l:L.plank,c:b.pick([wood,0xa88a68]),g:'y'})}
-export function createBuild(G,surfaces){
+export function createBuild(G,surfaces,models){
   const P=G.town.pieces,kit=G.kit,ghostU={value:new T.Vector4(.2,1,.4,.6)},ghostM=kitMaterial(G.gfx,surfaces,{ghost:ghostU});ghostM.depthWrite=false
   const made=new Map();for(const [k,f] of Object.entries(pieceArt)){const b=new Builder(k.length*17+k.charCodeAt(0));const solids=f(b);const g=b.geometry();g.computeBoundingBox();P.define('b-'+k,[[g,kit]],null,{range:420,shadow:110});made.set(k,{g,solids})}
+  for(const [k,part] of Object.entries(models))if(part.solids){
+    P.define('b-'+k,[[part.g,part.mat]],null,{range:420,shadow:110})
+    made.set(k,part)
+  }
   const ghost=new T.Mesh(made.get('wall').g,ghostM);ghost.visible=false;ghost.castShadow=false;G.overlay.add(ghost)
+  const houseGhost=new T.Group();G.overlay.add(houseGhost)
+  let pattern
+  function showHouse(plan,spot){
+    if(pattern?.plan!==plan){
+      houseGhost.clear()
+      const batches=new Map(),m=new T.Matrix4()
+      for(const t of plan.tiles){
+        if(!batches.has(t.k))batches.set(t.k,[])
+        batches.get(t.k).push(t)
+      }
+      pattern?.batches?.forEach(batch=>batch.dispose())
+      pattern={plan,batches:[]}
+      for(const [k,tiles] of batches){
+        const batch=new T.InstancedMesh(made.get(k).g,ghostM,tiles.length)
+        tiles.forEach((t,i)=>batch.setMatrixAt(i,m.makeRotationY(t.r*PI/2).setPosition(t.x,t.y,t.z)))
+        pattern.batches.push(batch);houseGhost.add(batch)
+      }
+    }
+    houseGhost.position.set(spot.x,spot.y,spot.z)
+    houseGhost.rotation.y=spot.r*PI/2
+    houseGhost.visible=true
+  }
   const brush=new T.Mesh(new T.RingGeometry(.92,1,48),new T.MeshBasicMaterial({color:0xffe08a,transparent:true,opacity:.9,depthTest:false}));brush.rotation.x=-PI/2;brush.visible=false;G.overlay.add(brush)
   const grid=buildIndex(C),targets=[],socketsNear=[],occupied=[]
   const gates=new Set(),list=new Map(),ray={o:V(),d:V()};let rot=0,spot=null
@@ -77,16 +105,16 @@ export function createBuild(G,surfaces){
       }
       list.set(o.id,q);grid.add(q)
       B.breach(q,false)
-      const light={nightfire:[2.44,19],hearth:[.84,12],iris:[1.46,7],leaded:[1.38,4],bastion:[4.45,10],torch:[1.75,11],campfire:[.6,16],lamp:[1.5,12],books:[2.2,6],lily:[1,4]}[o.k]
+      const light={oriel:[1.61,4],cupola:[1.5,9],portico:[1.7,8],starvault:[1.2,7],frogshow:[1.66,5],nightfire:[2.44,19],hearth:[.84,12],iris:[1.46,7],leaded:[1.38,4],bastion:[4.45,10],torch:[1.75,11],campfire:[.6,16],lamp:[1.5,12],books:[2.2,6],lily:[1,4]}[o.k]
       if(light){
-        q.lamp={x:o.x,y:o.y+light[0],z:o.z,c:o.k==='iris'?0x43ddd7:o.k==='lily'?0xff937c:0xffb070,p:light[1]}
+        q.lamp={x:o.x,y:o.y+light[0],z:o.z,c:o.k==='starvault'?0x55d9ff:o.k==='iris'?0x43ddd7:o.k==='lily'?0xff937c:0xffb070,p:light[1]}
         G.town.extra.push(q.lamp)
       }
       if(o.k==='hearth')G.town.smokes.push(q.smoke=[o.x,o.y+2.6,o.z,.42])
       if(o.k==='campfire')G.town.smokes.push(q.smoke=[o.x,o.y+1,o.z,.8])
-      const station={nightfire:'nightfire',wardrum:'wardrum',quiver:'quiver',loom:'loom',bath:'bath',hearth:'cook',campfire:'cook',bench:'bench',bed:'bed',chest:'store',planter:'planter',table:'table',gate:'gate',ballista:'ballista',standard:'standard'}[o.k]
+      const station=parts.get(o.k).cat==='Games'?o.k:{nightfire:'nightfire',wardrum:'wardrum',quiver:'quiver',loom:'loom',bath:'bath',hearth:'cook',campfire:'cook',bench:'bench',bed:'bed',chest:'store',planter:'planter',table:'table',gate:'gate',ballista:'ballista',standard:'standard'}[o.k]
       if(station){
-        q.station={kind:station,x:o.x,y:o.y,z:o.z,r:o.k==='campfire'?2.2:1.9,built:o.id}
+        q.station={kind:station,x:o.x,y:o.y,z:o.z,r:parts.get(o.k).reach||(o.k==='campfire'?2.2:1.9),built:o.id}
         G.town.stations.push(q.station)
       }
       q.flat=o.k==='foundation'||(o.k==='floor'||o.k==='ramp')&&o.y-height(o.x,o.z)<2?1.9:parts.get(o.k).free&&o.y-height(o.x,o.z)<2?.9:0
@@ -108,14 +136,15 @@ export function createBuild(G,surfaces){
     remove(id){const q=list.get(id);if(!q)return;grid.remove(q);P.remove(q.piece);if(q.leaf){P.remove(q.leaf);gates.delete(q)}q.solids.forEach(removeSolid);const rm=(l,x)=>{const i=l.indexOf(x);if(i>=0)l.splice(i,1)};if(q.lamp)rm(G.town.extra,q.lamp);if(q.station)rm(G.town.stations,q.station);if(q.smoke)rm(G.town.smokes,q.smoke);if(q.flat){cover(q.x,q.z,q.flat,false,G.flora.variants);G.flora.refresh()}list.delete(id);return q},
     clear(){for(const id of [...list.keys()])B.remove(id)},
     toggle(on=!B.active){
-      B.active=on;B.moving=null;B.survey();B.hint='';ghost.visible=brush.visible=false
+      B.active=on;B.moving=null;B.survey();B.hint='';houseGhost.visible=ghost.visible=brush.visible=false
       G.combat.cancel();G.combat.lock=null;G.hud.build();sound('take')
     },
     choose(i){B.index=i;B.tool='build';B.moving=null;rot=0;G.hud.build()},
     cost:p=>materials(p,G.growth.rank('mason'),parts),
     grid:true
   }
-  const {planSpot,freeSpot}=placement(G,B)
+  const {planSpot,freeSpot,scoutPlot}=placement(G,B)
+  B.scoutPlot=scoutPlot
   const sparkle=motes(G,B)
   B.update=dt=>{
     sparkle()
@@ -149,38 +178,51 @@ export function createBuild(G,surfaces){
   B.war=createCastleWars(G,B)
   B.house=createHouse(G,B)
   carpentry(G,B,surfaces)
-  function cast(){ // march the view ray to the ground or a built surface
-    G.camera.getWorldDirection(ray.d);ray.o.copy(G.camera.position);const start=G.player.arm*.9,q=V();let hit=null;for(let t=start;t<start+11;t+=.12){q.copy(ray.o).addScaledVector(ray.d,t);if(q.y<max(height(q.x,q.z),-.4)){hit=q.clone();break}
+  function cast(range=11){ // march the view ray to the ground or a built surface
+    G.camera.getWorldDirection(ray.d);ray.o.copy(G.camera.position);const start=G.player.arm*.9,q=V();let hit=null;for(let t=start;t<start+range;t+=.12){q.copy(ray.o).addScaledVector(ray.d,t);if(q.y<max(height(q.x,q.z),-.4)){hit=q.clone();break}
       const p=grid.surface(q.x,q.y,q.z);if(p){hit=q.clone();hit.y=p.y;hit.on=p;break}}
-    if(!hit){hit=q.copy(ray.o).addScaledVector(ray.d,start+4.5).clone()}return hit}
+    if(!hit){hit=q.copy(ray.o).addScaledVector(ray.d,start+(range>11?range*.69:4.5)).clone()}return hit}
   const rayD=(x,y,z)=>{const v=V(x-ray.o.x,y-ray.o.y,z-ray.o.z),t=max(0,v.dot(ray.d));return v.addScaledVector(ray.d,-t).length()+abs(t-G.player.arm-4)*.10}
   const eligible=p=>hypot(p.x-G.p.x,p.z-G.p.z)<18&&!parts.get(p.k).free
   const at=(f,x,y,z)=>{for(const p of grid.nearby(x,z,.2,occupied))if(f(p.k)&&abs(p.x-x)<.2&&abs(p.y-y)<.2&&abs(p.z-z)<.2&&eligible(p))return p}
   const E=[[0,1.5,0],[1.5,0,1],[0,-1.5,2],[-1.5,0,3]]
+  const ridge=k=>k==='ridge'||k==='patina'||k==='cupola'
   function sockets(k){const out=[],near=grid.nearby(G.p.x,G.p.z,18,socketsNear,true)
     const add=(x,y,z,r)=>out.push({x,y,z,r})
     for(const p of near){if(!eligible(p))continue;const base=p.k==='foundation'||p.k==='floor'
       if(k==='foundation'&&p.k==='foundation')for(const [dx,dz] of E)add(p.x+dx*2,p.y,p.z+dz*2,rot)
       if(k==='bastion'&&base)for(const [dx,dz,r] of [[1,1,0],[1,-1,1],[-1,-1,2],[-1,1,3]])add(p.x+1.5*dx,p.y,p.z+1.5*dz,(r+rot)%4)
-      if(k==='ramp'&&base)E.forEach(([dx,dz,r])=>add(p.x+dx*2,p.y,p.z+dz*2,r))
+      if((k==='ramp'||k==='portico')&&base)E.forEach(([dx,dz,r])=>add(p.x+dx*2,p.y,p.z+dz*2,r))
       if(edgeKind.has(k)&&k!=='gable'&&k!=='pediment'&&base)E.forEach(([dx,dz,r])=>add(p.x+dx,p.y,p.z+dz,(r+(rot&2))%4))
       if(edgeKind.has(k)&&tall.has(p.k))add(p.x,p.y+H,p.z,(p.r+(rot&2))%4)
       if(k==='stairs'&&base)add(p.x,p.y,p.z,rot)
-      if((k==='floor'||k==='roof'||k==='ridge')&&tall.has(p.k)){const s=p.r%2?[1.5,0]:[0,1.5];add(p.x+s[0],p.y+H,p.z+s[1],rot);add(p.x-s[0],p.y+H,p.z-s[1],rot)}
+      if((k==='floor'||k==='roof'||ridge(k))&&tall.has(p.k)){const s=p.r%2?[1.5,0]:[0,1.5];add(p.x+s[0],p.y+H,p.z+s[1],rot);add(p.x-s[0],p.y+H,p.z-s[1],rot)}
       if(k==='floor'&&base)for(const [dx,dz] of E)if(p.k==='floor')add(p.x+dx*2,p.y,p.z+dz*2,rot)
       if(k==='floor'&&p.k==='pillar')add(round(p.x/C)*C,p.y+H,round(p.z/C)*C,rot)
       if((k==='roof'||k==='ridge')&&p.k==='roof'){const f=[[0,-1],[-1,0],[0,1],[1,0]][p.r];add(p.x+f[0]*C,p.y+1.5,p.z+f[1]*C,k==='roof'?p.r:p.r);const s=[-f[1],f[0]];add(p.x+s[0]*C,p.y,p.z+s[1]*C,p.r);add(p.x-s[0]*C,p.y,p.z-s[1]*C,p.r)}
-      if(k==='ridge'&&p.k==='ridge'){const s=p.r%2?[0,1]:[1,0];for(const q of [-1,1])add(p.x+s[0]*q*C,p.y,p.z+s[1]*q*C,p.r)}
+      if(ridge(k)&&ridge(p.k)){const s=p.r%2?[0,1]:[1,0];for(const q of [-1,1])add(p.x+s[0]*q*C,p.y,p.z+s[1]*q*C,p.r)}
     }return out}
-  const group=k=>k==='foundation'||k==='floor'?q=>q==='foundation'||q==='floor':k==='roof'||k==='ridge'?q=>q==='roof'||q==='ridge':edgeKind.has(k)?q=>edgeKind.has(q):q=>q===k
-  function find(p){const hit=cast(),k=p.id;let best=null,score=2.6
-    if(p.tiles)return planSpot(p,hit,rot)
+  const group=k=>k==='foundation'||k==='floor'?q=>q==='foundation'||q==='floor':k==='roof'||ridge(k)?q=>q==='roof'||ridge(q):edgeKind.has(k)?q=>edgeKind.has(q):q=>q===k
+  function find(p){const hit=cast(p.tiles?p.reach:undefined),k=p.id;let best=null,score=2.6
+    if(p.tiles){
+      if(p.reach){
+        // Stand outside the footprint even when aiming down at your feet.
+        const d=hypot(hit.x-G.p.x,hit.z-G.p.z),near=p.standoff
+        if(d<near){
+          const t=near/max(.001,hypot(ray.d.x,ray.d.z))
+          hit.x=G.p.x+t*ray.d.x;hit.z=G.p.z+t*ray.d.z
+        }
+      }
+      const pin=G.marker
+      if(pin?.id==='plot-'+p.id&&hypot(pin.x-hit.x,pin.z-hit.z)<3.8)return planSpot(p,pin,rot)
+      return planSpot(p,hit,rot)
+    }
     if(p.free)return freeSpot(p,hit,rot)
     const accepts=group(k)
     for(const s of sockets(k)){if(at(accepts,s.x,s.y,s.z))continue;if(k==='foundation'&&(height(s.x,s.z)>s.y+.5||height(s.x,s.z)<s.y-3.2))continue;const d=rayD(s.x,s.y+(edgeKind.has(k)?1.2:0),s.z);if(d<score){score=d;best=s}}
     if(best)return {...best,ok:true}
     if(['foundation','pillar','fence','spikes','stonewall','half','gate','bastion'].includes(k)){const x=round(hit.x/1.5)*1.5,z=round(hit.z/1.5)*1.5;let y=height(x,z);if(k==='foundation'){for(const a of [-1.4,1.4])for(const b of [-1.4,1.4])y=max(y,height(x+a,z+b));y=max(y,0)+.22}return {x,y,z,r:rot,ok:hypot(x-G.p.x,z-G.p.z)<10&&!at(group(k),x,y,z)}}
-    return {x:hit.x,y:hit.y+.05,z:hit.z,r:rot,ok:false,why:k==='roof'||k==='floor'||k==='ridge'?'Needs a wall to rest on':'Needs a foundation or floor'}}
+    return {x:hit.x,y:hit.y+.05,z:hit.z,r:rot,ok:false,why:k==='roof'||k==='floor'||ridge(k)?'Needs a wall to rest on':'Needs a foundation or floor'}}
   // Intersect the actual oriented bounds. This lets a rug or chest win
   // over the floor underneath, including on a second storey.
   const localRay=new T.Ray(),inv=new T.Matrix4(),hit=V()
@@ -199,6 +241,8 @@ export function createBuild(G,surfaces){
     return best
   }
   function preview(k,p,color){
+    const part=parts.get(k)
+    if(part?.cat==='Homes'){ghostU.value.set(...color,.53);showHouse(part,p);return}
     ghost.geometry=made.get(k).g;ghost.position.set(p.x,p.y,p.z)
     ghost.rotation.y=p.r*PI/2+(p.a||0);ghost.scale.setScalar(1.004)
     ghost.visible=true;ghostU.value.set(...color,.62)
@@ -228,7 +272,7 @@ export function createBuild(G,surfaces){
     if(I.hit('guard')){B.grid=!B.grid;G.hud.build()}
     if(I.hit('school')||I.hit('vine'))changeTool({build:'remove',remove:'dig',dig:'raise',raise:'build'}[B.tool])
     for(let i=1;i<=4;i++)if(I.hit('m'+i))changeTool(['build','remove','dig','raise'][i-1])
-    ghost.visible=brush.visible=false;B.survey()
+    houseGhost.visible=ghost.visible=brush.visible=false;B.survey()
     if(B.tool==='build'){
       const p=pieces[B.index],cost=B.moving?{}:B.cost(p)
       rot%=p.free?8:4
@@ -253,6 +297,7 @@ export function createBuild(G,surfaces){
           const id=G.net.pid+'-'+Date.now().toString(36)+'-'+(last++).toString(36)
           const n=p.tiles?.length||1
           if(!G.world.op(p.tiles?{k:'plan',plan:p.id,id,...pos}:{k:'build',o:{id,k:p.id,...pos}}))return denied('Cannot build here')
+          if(G.marker?.id==='plot-'+p.id)G.marker=null
           G.pay(cost);B.complete(p);G.stat('built',n);G.xp(3*n,'maker')
           G.hud.build()
         }

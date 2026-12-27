@@ -26,6 +26,9 @@ import {createGrowth} from './growth.js'
 import {createPets,tames} from './pets.js'
 import {createSurvival,fresh,upgrade,lookOf} from './survive.js'
 import {createSiege} from './siege-table.js'
+import {homeGames} from './home-games.js'
+import {visitHome} from './home-life.js'
+import {homeModels} from './home-art.js'
 import {createBuild} from './build.js'
 import {createWorldState,freshWorld} from './world-state.js'
 import {createNet} from './net.js'
@@ -76,7 +79,7 @@ G.saveNow=()=>{
 }
 addEventListener('pagehide',()=>G.saveNow());document.addEventListener('visibilitychange',()=>document.hidden&&G.saveNow())
 G.leave=()=>{
-  G.rooms?.leave();G.saveNow();G.playing=false;G.net.leave()
+  G.home?.dismiss();G.rooms?.leave();G.saveNow();G.playing=false;G.net.leave()
   const url=new URL(location.href)
   url.searchParams.delete('join');url.searchParams.delete('solo')
   if(url.href===location.href)location.reload();else location.replace(url)
@@ -86,7 +89,7 @@ G.gfx=createGraphics(document.querySelector('#view'));G.scene=G.gfx.scene;G.came
 const bar=document.querySelector('#load i'),note=document.querySelector('#load p'),step=(n,t)=>{if(bar){bar.style.width=n+'%';note.textContent=t}}
 G.settings=()=>{const s=G.save.settings;G.gfx.quality(s.quality??defaultQuality);G.flora.quality.value=s.quality??defaultQuality;G.input.sensitivity=s.look||1;G.input.invert=!!s.invert}
 async function boot(){
-  step(6,'Raising the land');const [s]=await Promise.all([loadSurfaces(),loadWorld()])
+  step(6,'Raising the land');const [s,,models]=await Promise.all([loadSurfaces(),loadWorld(),homeModels()])
   step(24,'Growing the swamp');[G.terrain,G.water,G.flora]=await Promise.all([createTerrain(G.gfx,s),createWater(G.gfx),createFlora(G.gfx,s)]);G.flora.near=treesNear
   step(48,'Opening the market');G.town=await createTown(G,s);G.overlay.userData.lit=G.scene;G.fx=effects(G.overlay)
   step(60,'Waking the ape');G.input=createInput(document.querySelector('#view'));G.siege=createSiege(G);createUI(G);createNet(G);G.input.connect(G)
@@ -95,7 +98,7 @@ async function boot(){
   const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.25,'#fff8');r.addColorStop(1,'#0000');g.fillStyle=r;g.fillRect(0,0,64,64);const halo=new T.CanvasTexture(c)
   G.glow=(color,size=1)=>{const o=new T.Sprite(new T.SpriteMaterial({map:halo,color:new T.Color(color).multiplyScalar(1.6),blending:T.AdditiveBlending,depthWrite:false,transparent:true}));o.scale.setScalar(size);return o}
   G.fx.dust??=(at,n=8)=>G.fx.emit(at,0x9a8a68,1.2,n)
-  step(72,'Waking the beasts');createBuild(G,s);G.beastsys=createBeasts(G);G.foes=()=>{const l=G.beasts.filter(m=>!m.dead);if(G.world?.pvp&&!settlementAt(G.p.x,G.p.z,0))for(const p of G.net.peers.values())if(!p.dead&&!settlementAt(p.pos.x,p.pos.z,0))l.push(p);return l}
+  step(72,'Waking the beasts');createBuild(G,s,models);G.home=homeGames(G,models);G.beastsys=createBeasts(G);G.foes=()=>{const l=G.beasts.filter(m=>!m.dead);if(G.world?.pvp&&!settlementAt(G.p.x,G.p.z,0))for(const p of G.net.peers.values())if(!p.dead&&!settlementAt(p.pos.x,p.pos.z,0))l.push(p);return l}
   G.actors=()=>{const l=[];for(const m of G.beasts)if(!m.dead)l.push({pos:m.pos,solid:m.solid??m.r*.8,h:m.h});for(const p of G.net.peers.values())if(!p.dead)l.push(p);for(const e of G.pets.out)if(!e.fallen&&!e.mounted&&e.order==='stay')l.push({pos:e.pos,solid:e.r*.45,h:e.h});for(const n of G.folk.named)l.push({pos:n.pos,solid:.45,h:n.h});for(const n of G.folk.people)if(!n.asleep&&(n.d??0)<12&&Math.abs(n.x-G.p.x)<4&&Math.abs(n.z-G.p.z)<4)l.push({pos:n,solid:.32,h:1.75});return l}
   createGrowth(G);createPets(G);G.survival=createSurvival(G);await createCombat(G);G.trails=createTrails(G);G.river=createRiver(G);G.garden=createGarden(G)
   step(86,'Calling the crowd');G.folk=await createFolk(G);G.party=createParty(G);G.ambience=createAmbience(G)
@@ -152,8 +155,9 @@ addEventListener('blur',autoPause)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)autoPause()})
 G.tick=dt=>{
   G.input.poll(dt);const I=G.input
-  if(G.net.reconnecting){I.end();return}
+  if(G.net.reconnecting){if(G.home?.active)G.ui.close();I.end();return}
   if(!G.playing){G.ui.preview?.(dt);G.t+=dt;I.end();return}
+  G.home.tick(dt,I)
   G.ui.tick(dt,I)
   if(paused()){
     G.player.guarding=false
@@ -174,6 +178,7 @@ G.tick=dt=>{
 let orbit=.6
 G.draw=dt=>{
   if(G.siege?.active)return
+  G.home?.view(dt)
   if(paused())dt=0
   const c=G.camera
   if(!G.playing&&!G.hold){orbit+=dt*.012;const r=74;c.position.set(Math.sin(orbit)*r,21,Math.cos(orbit)*r);c.lookAt(Math.sin(orbit+2.6)*30,7,Math.cos(orbit+2.6)*30);G.hero.root.visible=false}
@@ -184,13 +189,14 @@ G.draw=dt=>{
   G.regionalWeather?.()
   G.wildlife?.update(dt)
   G.rooms?.outside();G.garden.frame();G.terrain.update(c.position);G.water.update(c.position,G.rain||0);G.flora.update(c.position,[G.p,...[...G.net.peers.values()].map(p=>p.pos)],.5,G.player.mount?.t.fly?G.hero.root.position:null);c.updateMatrixWorld();const at=G.playing?G.p:c.position;G.town.update(dt,c,at,G.gfx.state.night||0)
-  if(G.folk){const keep=G.p;if(!G.playing)G.p=c.position;G.folk.update(dt,c);G.p=keep}G.ambience?.tick(dt,G.t);G.gfx.render(dt,at,{underwater:c.position.y<-.05,exposure:shot?2**shot.exposure:1});G.garden.restore()}
+  if(G.folk){const keep=G.p;if(!G.playing)G.p=c.position;G.folk.update(dt,c);G.p=keep}G.ambience?.tick(dt,G.t);G.gfx.render(dt,at,{underwater:c.position.y<-.05,exposure:shot?2**shot.exposure:1});G.garden.restore();G.home?.restore()}
 // ---- hooks for checking the game by hand
 G.run=(n,dt=1/60)=>{for(let i=0;i<n;i++)G.tick(dt);G.draw(dt)}
 G.view=(x,z,h,yaw,pitch)=>{G.hold=true;const c=G.camera;c.position.set(x,max(height(x,z),0)+h,z);c.rotation.set(pitch,yaw,0,'YXZ');for(let i=0;i<4;i++)G.draw(.4)}
 boot().then(async()=>{
   document.querySelector('#load')?.classList.add('done');if(q.has('solo')){await G.play({fresh:q.has('clean')});if(q.has('clean')){
-    if(q.has('castle'))G.build.practice()
+    if(q.has('house'))visitHome(G,q.get('house'))
+    else if(q.has('castle'))G.build.practice()
     else if(q.has('bestiary')){
       G.practice='bestiary'
       for(const kind of Object.keys(species))G.growth.see(kind)

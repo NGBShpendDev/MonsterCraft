@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {household} from './home-life.js'
 import {loft} from './arrows.js'
 import {items} from './items.js'
 import {deck,parts,tall} from './construction.js'
@@ -15,7 +16,7 @@ export function createHouse(G,B){
     for(const p of B.list.values()){
       if(p.piece.hidden||hypot(p.x-s.x,p.z-s.z)>4.4)continue
       const above=abs(p.x-s.x)<=1.52&&abs(p.z-s.z)<=1.52
-      if(above&&p.y-s.y>1.9&&p.y-s.y<4.6&&['roof','ridge','floor'].includes(p.k))roof=true
+      if(above&&p.y-s.y>1.9&&p.y-s.y<4.6&&['roof','ridge','patina','cupola','floor'].includes(p.k))roof=true
       if(abs(p.y-s.y)>.45)continue
       if(above&&deck(p))floor=true
       if(tall.has(p.k))walls++
@@ -37,8 +38,9 @@ export function createHouse(G,B){
     const n=comfort(s)
     if(n&&!G.danger&&!B.war.active){
       G.stats.mana=G.stats.maxMana
-      G.buffs.stam=max(G.buffs.stam||0,G.t+45*n)
-      toast('Home set · Mana restored · Breath for '+45*n+'s')
+      const seconds=45*n+household(B,b).bonus
+      G.buffs.stam=max(G.buffs.stam||0,G.t+seconds)
+      toast('Home set · Mana restored · Breath for '+seconds+'s')
     }else toast(n?'Home set · Rest after the battle':'Home set · Add a floor, walls and roof for comfort')
     if(G.night>.4&&!B.war.active&&!G.danger){
       if(G.net.others()){G.net.send('sleep',{});G.net.sleepy(G.net.pid)}
@@ -131,6 +133,7 @@ export function createHouse(G,B){
   function offer(s){
     const b=B.list.get(s.built)
     if(!b||b.piece.hidden)return
+    if(parts.get(b.k)?.cat==='Games')return G.home.offer(b)
     switch(s.kind){
       case 'gate':return [b.open?'Lower gate':'Raise gate',()=>gate(b)]
       case 'bed':return [(G.night>.4&&!B.war.active&&!G.danger?'Sleep':'Set home')+' · Comfort '+comfort(s)+'/4',()=>rest(s)]

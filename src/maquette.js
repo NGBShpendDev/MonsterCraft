@@ -49,8 +49,8 @@ export function turntable(B,surfaces){
     if(action==='cut'){cut=!cut;tilt=cut?1.17:.56}
     model.clear()
     for(const t of p.tiles||[{x:0,y:0,z:0,r:0,k:id}]){
-      if(cut&&['roof','ridge','pediment','gable'].includes(t.k))continue
-      const o=new T.Mesh(B.made.get(t.k).g,model.userData.paint)
+      if(cut&&(['roof','ridge','patina','cupola','pediment','gable'].includes(t.k)||p.cat==='Homes'&&t.y>=2.8))continue
+      const part=B.made.get(t.k),o=new T.Mesh(part.g,part.mat||model.userData.paint)
       o.position.set(t.x,t.y,t.z);o.rotation.y=t.r*Math.PI/2
       model.add(o)
     }
