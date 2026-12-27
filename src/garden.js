@@ -8,7 +8,7 @@ export function createGarden(G){
   const art=gardenArt(G),p=G.p,P=G.player
   const view={i:0,tab:'beds',note:'',pending:0}
   const done=G.save.gardenOrders??=[]
-  let ticket=0,timeout,seen=0,watch=0,stamp=''
+  let ticket=0,assistant,timeout,seen=0,watch=0,stamp=''
   const open=()=>G.ui.page==='garden'
   const nearby=()=>atGarden(p.x,p.y,p.z)&&!G.rooms.active&&!G.skiff?.active
   const allowed=()=>nearby()&&!P.dead&&!P.mount&&!P.falling&&!P.busy()&&!G.combat.action&&
@@ -18,7 +18,7 @@ export function createGarden(G){
   const page=()=>gardenPage(G,advanceGarden(G.world),view,status())
   function clear(){
     clearTimeout(timeout)
-    view.pending=0
+    view.pending=0;assistant=null
   }
   function resume(){
     clear()
@@ -47,8 +47,9 @@ export function createGarden(G){
     view.note=r.name+' · +'+r.gold+' coins · '+items[r.reward].name
     G.persist();G.saveNow()
   }
-  function settle(r,g){
+  function settle(r,g,worker){
     if(!r){view.note='The garden changed. Check the beds and try again.';return}
+    worker?.(r)
     art.effect(r)
     if(r.op==='pick'){
       G.harvest(r.id,r.n);G.xp(6,'survivor');G.stat('garden')
@@ -70,11 +71,11 @@ export function createGarden(G){
   function receive(m){
     if(m.state.rev<G.world.garden.rev)return
     G.world.garden=m.state
-    if(m.ticket&&m.ticket===view.pending){clear();settle(m.receipt,m.state)}
+    if(m.ticket&&m.ticket===view.pending){const worker=assistant;clear();settle(m.receipt,m.state,worker)}
     else if(m.fx){art.effect(m.fx);view.note='A teammate tended the garden.'}
     if(open())G.ui.draw()
   }
-  function act(op,v,markAt,i=view.i){
+  function act(op,v,markAt,i=view.i,worker){
     const k=Number(v),g=advanceGarden(G.world)
     view.note=''
     if(op==='bed'&&beds[k]){view.i=k;view.tab='beds';return}
@@ -86,9 +87,9 @@ export function createGarden(G){
     if(op==='deliver'){fulfill(k);return}
     if(!eligible(g,op,i,k))return
     const cmd={op,i,k,rev:g.rev,ticket:++ticket}
-    if(!G.net.code)return settle(tend(G.world,cmd),g)
+    if(!G.net.code)return settle(tend(G.world,cmd),g,worker)
     if(!G.net.online)return
-    view.pending=ticket
+    view.pending=ticket;assistant=worker
     if(G.net.auth){
       const {clock,day,rainAim}=G.world
       G.net.send('clock',{clock,day,rainAim})
@@ -117,9 +118,9 @@ export function createGarden(G){
     G.player.reset(gardenSite.x,gardenSite.z+3.14,0)
     G.ui.open('garden')
   }
-  function assist(op,i,k){
+  function assist(op,i,k,worker){
     if(open()||view.pending||!allowed()||!['sow','water','pick'].includes(op))return
-    act(op,k,null,i)
+    act(op,k,null,i,worker)
   }
   return {act,page,offer,resume,receive,tick,practice,assist,
     frame(){if(G.playing)art.frame(G.world.garden,open()&&nearby(),view.tab==='beds'?view.i:-1)},

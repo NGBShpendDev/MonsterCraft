@@ -319,6 +319,7 @@ export function createUI(G){
     ...bench.acts,
     pin(v,b){pinRecipe(G,v,+b.dataset.batches||targetCount(G.save,v));slow=0},
     traveler(v,b){G.party.act(b.dataset.k,v)},
+    partyRecipe(v){G.party.inspectRecipe(v);D.page('travelers')},
     garden(v,b){G.garden.act(b.dataset.k,v,markAt)},
     river(v,b){G.river.act(b.dataset.k,v,markAt)},
     trail(v,b){G.trails.act(b.dataset.k,v,markAt)},

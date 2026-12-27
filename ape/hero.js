@@ -1,7 +1,7 @@
 // The ape as it is: fur, vest, shorts and heart glasses. Whatever it carries
 // is hung on afterwards. The weapon in use sits in a hand, the rest on its back.
 import * as T from 'three'
-import {uniform} from '../src/party-figures.js'
+import {uniform,fieldArmor} from '../src/party-figures.js'
 import {Rig} from './art/hero/rig.js'
 import {heroMotion} from './hero-motion.js'
 import {fur} from './art/hero/kingfisher.js'
@@ -66,11 +66,17 @@ export async function createHero(load,look={}){
   const quiver=new T.Group();quiver.position.set(-.09,.02,-.02);quiver.rotation.set(-.12,PI,-.42);holster.add(quiver)
   const string=bowString();bow.add(string.group)
   const animate=heroMotion(rig,root,body,staff,bow,string,(t,cast,spell)=>{const k=smoothstep(cast,.2,.83);glow.material.color.setHex(palette[spell]??palette[0]);glow.material.opacity=k;glow.scale.setScalar(.3+1.3*k)})
-  let worn='',held={},sheathed=null
+  let plates,worn='',held={},sheathed=null
   const pin=(name,mesh,x=0,y=0,z=0)=>{mesh.position.set(x,y,z);mesh.userData.armour=1;at(name).add(mesh);return mesh}
   function dress(gear,show){
-    const key=show?['helmet','chest','gloves','boots'].map(k=>gear?.[k]||'').join():'';if(key===worn)return;worn=key
+    const key=show?(companion?'field:':'')+['helmet','chest','gloves','boots'].map(k=>gear?.[k]||'').join():'';if(key===worn)return;worn=key
     for(const s of Object.values(sockets))for(const o of [...s.children])if(o.userData.armour)s.remove(o)
+    plates?.release();plates=null
+    if(companion&&show){
+      plates=fieldArmor(gear,rig,bind)
+      if(plates)body.add(plates.mesh)
+      return
+    }
     if(!key)return;const set=k=>gear[k]?.split('-')[0]
     if(set('helmet'))pin('head',armourMesh(set('helmet'),'helmet'))
     for(const [side,s] of [['l',1],['r',-1]]){
@@ -118,6 +124,7 @@ export async function createHero(load,look={}){
   }
   equip(look);update(0,0,{})
   function dispose(){
+    plates?.release();plates=null
     root.removeFromParent();select(0)
     for(const o of skin){o.material.dispose();o.skeleton?.dispose()}
     glow.material.map.dispose();glow.material.dispose()

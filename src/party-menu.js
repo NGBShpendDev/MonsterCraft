@@ -1,6 +1,8 @@
 import {Vector3} from 'three'
 import {volunteers,limit,recruit,jobs,tactics,arms,nameOf,validId} from './party-rules.js'
-import {outfit} from './party-actors.js'
+import {academy} from './party-school.js'
+import {level,points} from './party-training.js'
+import {piece} from './party-equipment.js'
 import {gardenSite} from './garden-rules.js'
 
 const orders={follow:['Follow','Resume jobs and tactics'],hold:['Hold','Stay here and defend in reach'],focus:['Focus','Attack the target ahead'],rally:['Rally','Fall back and stop fighting']}
@@ -12,7 +14,7 @@ const button=(k,v,text,selected=false,cls='',disabled=false,title='')=>
 const health=r=>`<span class="way-life"><i style="width:${Math.ceil(r.hp)}%"></i></span>`
 export function partyMenu(G,party){
   const {members}=party.save
-  const drafts=new Map()
+  const desk=academy(G,party,button),drafts=new Map()
   let id=members[0]?.id||volunteers[0][0],note='',next=0,last=''
   const hud=document.createElement('div')
   hud.id='way-team';document.querySelector('#mates').before(hud)
@@ -47,22 +49,23 @@ export function partyMenu(G,party){
   }
   function page(pic,glyph){
     const r=row(),kit=arms[r.weapon],onTeam=party.member(id),busy=party.busy(id),full=members.length===limit
-    const available=volunteers.map(([v])=>v).filter(v=>!party.member(v))
+    const available=[...new Set([...volunteers.map(([v])=>v),...Object.keys(party.school.book.profiles).map(Number)])].filter(v=>!party.member(v))
+    const weapon=piece(party.school.equipment(id).weapon)
     const cards=members.map((m,i)=>button('select',m.id,
-      `<span class="way-number">0${i+1}</span>${pic('arm-'+m.weapon)}<span><b>${nameOf(m.id)}</b><small>${party.busy(m.id)||jobs[m.job][0]+' · '+tactics[m.stance][0]}</small>${health(m)}</span>`,
+      `<span class="way-number">${desk.rank(m)}</span>${pic('arm-'+(party.school.equipment(m.id).weapon||m.weapon))}<span><b>${nameOf(m.id)}</b><small>${party.busy(m.id)||jobs[m.job][0]+' · '+tactics[m.stance][0]}</small>${health(m)}</span>`,
       id===m.id,'way-card')).join('')
     const empty=Array.from({length:limit-members.length},(_,i)=>{
       const v=available.filter(n=>!party.busy(n))[i]
       return button('select',v,`<span class="way-number">0${members.length+i+1}</span><em>＋</em> Open slot`,false,'way-card empty',!v)
     }).join('')
-    const roster=available.map(n=>button('select',n,`<b>${nameOf(n)}</b><small>${party.busy(n)||'#'+n}</small>`,n===id)).join('')
+    const roster=available.map(n=>button('select',n,`<b>${nameOf(n)}</b><small>${party.busy(n)||(party.school.profile(n)?'Lv '+level(party.school.profile(n))+' · ':'')+'#'+n}</small>`,n===id)).join('')
     const choices=(k,opts,value)=>Object.entries(opts).map(([v,[title,tip]])=>button(k,v,glyph(icons[v])+title,value===v,'',false,tip)).join('')
-    const weapons=Object.entries(arms).map(([v,o])=>button('weapon',v,pic('arm-'+v)+o.title,r.weapon===v)).join('')
+    const weapons=Object.entries(arms).map(([v,o])=>button('weapon',v,pic('arm-'+v)+o.title,r.weapon===v&&!weapon)).join('')
     const formation=Object.entries(formations).map(([v,label])=>button('formation',v,label,party.save.formation===v)).join('')
     const commands=Object.entries(orders).map(([v,[title,tip]])=>button('command',v,glyph(icons[v])+title,party.order===v,'',!party.group.length,tip)).join('')
     const action=onTeam?button('leave',id,r.hp||busy?'Dismiss from party':'Revive before dismissing',false,'way-out',!r.hp&&!busy):
       button('join',id,busy||(full?'Party full · dismiss a member':'Recruit '+nameOf(id)),false,'big',!!busy||full)
-    return `<div class="way-page">
+    return `<div class="way-page ms-page">
       <div class="way-layout">
         <section class="way-roll" data-scroll="way-roll">
           <h2>Traveling party <small>${members.length} / 3</small></h2>
@@ -74,12 +77,14 @@ export function partyMenu(G,party){
         </section>
         <section class="way-stage">
           <div class="way-title"><small>${onTeam?'Party member':'Volunteer'} · #${id}</small><h2>${nameOf(id)}</h2></div>
+          ${desk.summary(r)}
           <canvas aria-label="Armed companion preview"></canvas>
-          <div class="way-turn">${button('turn',-1,'‹',false,'',false,'Turn left')}<span>${kit.move}</span>${button('turn',1,'›',false,'',false,'Turn right')}</div>
+          <div class="way-turn">${button('turn',-1,'‹',false,'',false,'Turn left')}<span class="turn-label">${desk.move(r)}</span>${button('turn',1,'›',false,'',false,'Turn right')}</div>
+          ${desk.numbers(r)}
           ${action}
         </section>
-        <section class="way-plan" data-scroll="way-plan">
-          <div class="way-label">Weapon <small>Party equipment</small></div>
+        <section class="way-plan">
+          ${desk.panel(r,pic,glyph,`<div class="way-label">Starter kit <small>${weapon?'Switch to stow '+weapon.name:'Free to switch'}</small></div>
           <div class="way-arms">${weapons}</div>
           <p><strong>${kit.title} · ${kit.range} m</strong> &nbsp;${kit.hint}</p>
           <div class="way-label">Field job ${r.job==='farm'?button('garden',0,'Mark Honeybell'):''}</div>
@@ -87,7 +92,7 @@ export function partyMenu(G,party){
           <p>${jobs[r.job][1]}</p>
           <div class="way-label">Combat stance</div>
           <div class="way-picks">${choices('stance',tactics,r.stance)}</div>
-          <p>${tactics[r.stance][1]}</p>
+          <p>${tactics[r.stance][1]}</p>`)}
         </section>
       </div>
       <div class="way-orders">
@@ -99,7 +104,7 @@ export function partyMenu(G,party){
   }
   function act(k,v){
     const r=row()
-    note=''
+    note=desk.act(r,k,v)
     if(k==='select'&&validId(+v))id=+v
     if(k==='find'){
       const input=document.querySelector('#way-id').value.trim()
@@ -107,7 +112,7 @@ export function partyMenu(G,party){
       else id=+input
     }
     if(k==='join'&&party.add(r))note=nameOf(id)+' joined your party.'
-    if(k==='leave'&&party.release(id)){drafts.set(id,{...r,hp:100,rest:0});note=nameOf(id)+' returned to camp.'}
+    if(k==='leave'&&party.release(id)){drafts.set(id,{...r,hp:100,rest:0});note='Training saved · Gear returned to the armory'}
     if(k==='fill'){
       for(const [n] of volunteers)party.add(drafts.get(n)||recruit(n))
       if(members.length)id=members[0].id
@@ -118,11 +123,16 @@ export function partyMenu(G,party){
     if(['weapon','stance','job'].includes(k))party.change(r,k,v)
     if(k==='command')note=party.command(v)
     if(k==='garden'){G.marker={...gardenSite};G.persist();note='Honeybell marked on the map · east of camp'}
+    if(['select','fill','join','leave','find'].includes(k))desk.focus(row())
+    if(k==='weapon')note='Starter '+arms[v].title.toLowerCase()+' equipped'
+    if(['select','tab','fill','join','find'].includes(k)&&matchMedia('(max-width:830px)').matches){
+      requestAnimationFrame(()=>document.querySelector(k==='tab'||desk.tab!=='orders'?'.way-plan':'.way-stage')?.scrollIntoView({block:'start'}))
+    }
     next=0;refresh()
   }
   function preview(dt,menu){
     const canvas=menu.querySelector('.way-stage canvas')
-    if(canvas)G.portraits.outfit(dt,canvas,outfit(row()),G.save.settings.calm)
+    if(canvas)G.portraits.outfit(dt,canvas,desk.look(row()),G.save.settings.calm)
   }
   function refresh(){
     labels()
@@ -131,9 +141,16 @@ export function partyMenu(G,party){
     const html=members.length?`<div><b>9 · Party</b><small>${orders[party.order][0]} · 0 ${party.order==='rally'?'Resume':'Rally'}</small></div>`+
       members.map(r=>{
         const a=party.group.find(a=>a.row===r)
-        return `<div class="${r.hp<30?'hurt':''}"><b>${nameOf(r.id)}</b>${health(r)}<small>${a?(a.hidden?'Waiting':a.state):party.busy(r.id)}</small></div>`
+        const p=party.school.profile(r.id),recent=a&&a.xpUntil>G.t
+        return `<div class="${r.hp<30?'hurt':''}"><b><em>${level(p)}${points(p)?'⁺':''}</em> ${nameOf(r.id)}</b>${health(r)}<small>${a?(a.hidden?'Waiting':recent&&r.hp?'+'+a.gain+' XP':a.state):party.busy(r.id)}</small></div>`
       }).join(''):''
     if(last!==html){hud.innerHTML=last=html}
   }
-  return {page,act,preview,refresh}
+  function inspectRecipe(target){
+    if(!piece(target))return
+    if(!party.member(id)&&members.length)id=members[0].id
+    desk.recipe(row(),target)
+    note='Choose a Meeb, then craft a party copy'
+  }
+  return {page,act,preview,refresh,inspectRecipe}
 }

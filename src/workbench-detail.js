@@ -101,7 +101,8 @@ export function describe(G,o,ui){
     <div class="craft-status"><span>${heading}</span><span class="${o.ready||o.own?'gain':''}">${status}</span></div>
     <h2>${o.name}</h2>${o.details?'<p>'+esc(o.details)+'</p>':''}
     ${o.kind==='gear'?'<p>'+summary(G,o)+'</p>':''}
-    ${crafting}${stats(G,o)}</div>
+    ${crafting}${stats(G,o)}
+    ${canTry&&G.party&&!['amulet','ring'].includes(o.def.slot)?action('partyRecipe',o.id,glyph('party')+' Make a copy for a Meeb','class="ms-for-party"'):''}</div>
     <div class="make-actions">${o.own?ownedAction(G,o):togglePin(G,o)+action('makeOrder',o.id,actionText,`data-k="${o.kind}" data-batches="${o.n}" ${o.ready?'':'disabled'}`)}
     </div>`
 }

@@ -28,26 +28,41 @@ export function battle(G,group){
     }
     return best
   }
-  function impact(a,s){
+  function impact(a,s,echo=false){
     const m=s.e,k=arms[a.row.weapon],special=s.special
     if(!inRange(m)||a.row.stance==='peace'||!a.row.hp)return
+    const school=G.party.school,sheet=school.sheet(a.row)
     const hit=(e,power=1)=>{
       if(!alive(e)||a.removed||a.hidden||e!==m&&!hostile(e))return
-      const n=k.damage*(1+min(20,G.save.level-1)*.028)*power
-      G.combat.damage(e,n,{pet:1,source:a.pos,name:nameOf(a.row.id),
+      if(!a.row.hp||a.row.stance==='peace'||G.party.order==='rally')return
+      const n=sheet.damage*power*(echo?.65:1)
+      const dealt=G.combat.damage(e,n,{pet:1,source:a.pos,name:nameOf(a.row.id),element:sheet.element,
         slow:special&&k.school==='spear'?2.6:0,stun:special&&k.school==='blade'&&!e.boss?.72:0})
-      G.fx.emit(center(e),0xffd484,.7,5)
+      if(!dealt)return
+      // A volley, sweep or delayed second hit only pays once per attack.
+      if(!s.credited){
+        s.credited=true;school.award(a.row.id,'hit')
+        if(sheet.same==='bloom')a.row.hp=min(100,a.row.hp+2)
+        if(s.burst){
+          G.fx.seal(e.pos,0xffbd74,3.6)
+          for(const other of G.beasts){
+            if(other!==e&&inRange(other)&&hostile(other)&&other.pos.distanceTo(e.pos)<3.6&&
+              clearPath(center(e),center(other)))hit(other,.55)
+          }
+        }
+      }
+      G.fx.emit(center(e),echo?0x91ddff:0xffd484,.7,5)
     }
     if(k.school==='bow'){
       const socket=arrowStart(a),from=clearPath(origin(a),socket)?socket:origin(a),to=center(m)
       const velocity=loft(from,to,38)
       G.arrows.shoot({kind:'arrow',from,vel:velocity,hit:e=>hit(e)})
-      if(special)G.arrows.shoot({kind:'arrow',from,vel:loft(from,to.setY(to.y+.14),31),hit:e=>hit(e,.72)})
+      if(special&&!echo)G.arrows.shoot({kind:'arrow',from,vel:loft(from,to.setY(to.y+.14),31),hit:e=>hit(e,.72)})
       return
     }
     const contact=e=>gap(a.pos,e.pos)<k.range+e.r*.8+.52&&abs(a.pos.y-e.pos.y)<2.6&&clearPath(origin(a),center(e))
-    if(contact(m))hit(m,special&&k.school==='blade'?1.65:1)
-    if(special&&k.school==='brawn')for(const e of G.beasts){
+    if(contact(m))hit(m,!echo&&special&&k.school==='blade'?1.65:1)
+    if(!echo&&special&&k.school==='brawn')for(const e of G.beasts){
       if(e!==m&&inRange(e)&&hostile(e)&&contact(e))hit(e,.72)
     }
   }
@@ -63,11 +78,19 @@ export function battle(G,group){
     const back=ranged&&d<5+m.r&&!hold&&a.stuck<.3
     if(ready&&!a.swing&&a.cool<=0&&!back&&cos(angle-a.yaw)>.78){
       a.seq=(a.seq+1)%65536
-      a.swing=swing(a,a.seq%3===0);a.cool=k.delay
+      a.swing=swing(a,a.seq%3===0)
+      a.cool=G.party.school.sheet(a.row).delay
+      a.swing.twin=a.seq%4===0&&G.party.school.trained(a,'twin')
+      a.swing.burst=a.swing.special&&G.party.school.trained(a,'burst')
+      if(a.swing.twin)a.swing.m.name=ranged?'Double shot':'Double strike'
+      if(a.swing.burst)a.swing.m.name='Shockwave'
     }
     if(a.swing){
       const s=a.swing;s.age+=dt
       if(!s.beat&&s.age>=s.m.contact){s.beat=1;impact(a,s)}
+      if(s.twin&&s.beat===1&&s.age>=min(s.m.duration,s.m.contact+.16)){
+        s.beat=2;impact(a,s,true)
+      }
       if(s.age>=s.m.duration)a.swing=null
     }
     a.guarding=a.row.stance==='guard'&&!a.swing&&d<4
@@ -82,7 +105,7 @@ export function battle(G,group){
   }
   function hurt(a,n,source){
     if(!a||!a.row.hp||a.hidden)return
-    const r=a.row,loss=Math.ceil(n*(r.stance==='guard'?.58:.82))
+    const r=a.row,loss=Math.ceil(n*G.party.school.sheet(r).taken)
     react(a,source||a.enemy?.pos)
     r.hp=max(0,r.hp-loss);a.hit=1;a.healthDelay=7
     G.hud.number(a.pos.clone().add(new Vector3(0,2,0)),loss,'bad',nameOf(r.id))

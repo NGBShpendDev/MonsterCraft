@@ -1,3 +1,4 @@
+import {validKit} from './party-equipment.js'
 // Saved choices live with the character. Orders, targets and positions last
 // only for this expedition. The two room servers share the wire checks below.
 export const limit=3
@@ -62,9 +63,10 @@ export function validParty(rows){
   const seen=new Set()
   // id, weapon, xyz, yaw, pace, hp, action, progress, swim, special, sequence
   for(const r of rows){
-    if(!Array.isArray(r)||![13,17].includes(r.length)||!validId(r[0])||seen.has(r[0])||
+    if(!Array.isArray(r)||![13,17,18].includes(r.length)||!validId(r[0])||seen.has(r[0])||
        typeof r[1]!=='string'||!Object.hasOwn(arms,r[1])||!r.slice(2).every(Number.isFinite))return false
-    if(r.length===17&&(!Number.isInteger(r[13])||r[13]<0||r[13]>8||
+    if(r.length===18&&!validKit(r[17],r[1]))return false
+    if(r.length>=17&&(!Number.isInteger(r[13])||r[13]<0||r[13]>8||
        Math.abs(r[14])>1.15||Math.abs(r[15])>1||Math.abs(r[16])>1))return false
     seen.add(r[0])
     if(r.slice(2,5).some(x=>Math.abs(x)>2000)||Math.abs(r[5])>7||r[6]<0||r[6]>24||r[7]<0||r[7]>100||
