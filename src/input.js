@@ -10,6 +10,8 @@ export function createInput(canvas){
     grab(){if(!I.pad&&canvas.requestPointerLock&&!document.pointerLockElement)canvas.requestPointerLock()?.catch?.(()=>{})},free(){if(document.pointerLockElement)document.exitPointerLock()}}
   const press=a=>{if(!held.has(a))pressed.add(a);held.add(a)},lift=a=>{if(held.delete(a))released.add(a)}
   addEventListener('keydown',e=>{
+    // Leave native focus navigation and button activation to open menus.
+    if(I.menuOpen?.())return
     if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName))return
     const a=keymap[e.code];if(!a)return
     if(e.code==='Tab'||e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()

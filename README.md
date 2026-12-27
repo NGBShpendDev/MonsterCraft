@@ -4,12 +4,17 @@ An open-world swamp survival game for one to four players. Hunt nine great beast
 
 ## Play
 
-SwampDock runs a solo adventure. Use a keyboard and mouse, and return on the same browser to continue.
+[Play on SwampDock](https://www.theswampdock.com/mirewild/) with a keyboard and mouse. Choose **Start solo** or **Host world**. In a shared world press **Esc** and copy the link or code. Three friends can join. A link fills in the code and lets each friend choose a name before joining.
+
+- **Enter** opens chat. **N** pings ahead. Stand near a fallen teammate and hold **E** to revive them.
+- The first player hosts the hunt. If they leave, another player takes over. Only the current host can turn on fighting between players.
+- Anyone with your code can revisit and change the shared world. Keep it within your party. Use **Rejoin** on the same browser or **Join world** with a saved code.
+- Your character travels with you in this browser. Solo terrain, buildings and beds are separate from shared worlds. Use **Save and leave** to return to the title.
 
 For local or shared play, double-click `play.command`. Keep the window it opens while you play.
 
 - **Solo:** New world, or Continue. Solo worlds save in the browser.
-- **Friends on the same Wi-Fi:** choose Host for friends and share the code. They open the Wi-Fi address shown in the `play.command` window, choose Join friends and type the code. Hosted worlds save in `saves/`.
+- **Friends on the same Wi-Fi:** choose Host world and share the code. They open the Wi-Fi address shown in the `play.command` window, choose Join world and type the code. Hosted worlds save in `saves/`.
 
 Characters save in each player's own browser. Menu, Settings has graphics quality, sound and camera options.
 
@@ -48,7 +53,7 @@ There is no build step. `node serve.js` serves the folder on port 4310, or set `
 
 ## Static hosting
 
-Serve the game at `/mirewild/` for the solo SwampDock menu. Four-player worlds need the local WebSocket server in `serve.js`. Keep `models/meebits/`, saves and server files out of the static bundle. The reedfolk in `src/crowd.js` do not use the old crowd files or any external avatar service.
+The SwampDock client at /mirewild/ connects to the same host at /api/mirewild/ for online play. A static copy on its own only supports solo play. For local multiplayer, run serve.js at the root with its /world WebSocket. Keep models/meebits, saves, and server files out of static exports.
 
 ## Combat checks
 

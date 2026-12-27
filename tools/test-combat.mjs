@@ -182,7 +182,17 @@ try{
   const others=await Promise.all([client(),client(),client()])
   for(const [index,p] of [a,...others].entries()){
     await p.evaluate(async({code,index})=>{
-      G.world=await G.net.join({code,create:index===0})
+      // Keep the real socket and client, with a handle to force one dropout.
+      window.WebSocket=class extends WebSocket{
+        constructor(...args){super(...args);window.testSocket=this}
+      }
+      const {createWorldState}=await import('./src/world-state.js')
+      const {dig,height}=await import('./src/world.js')
+      G.folk={recast(){}}
+      G.flora.refresh=()=>{}
+      G.build={list:new Map(),place(o){this.list.set(o.id,o)},remove(id){this.list.delete(id)},digAt:dig}
+      G.height=height
+      createWorldState(G,await G.net.join({code,create:index===0}))
       G.net.start()
     },{code,index})
   }
@@ -208,6 +218,37 @@ try{
   await a.close()
   await others[0].waitForFunction(()=>G.net.auth&&G.net.peers.size===2)
   console.log('Passed four clients, remote arrows and host migration')
+  const [host,guest]=others
+  await host.evaluate(()=>{
+    G.world.op({k:'dig',x:1,z:1,r:2,a:-.4})
+    G.world.op({k:'build',o:{id:'first',k:'wall',x:1,y:0,z:1,r:0}})
+  })
+  await guest.waitForFunction(()=>G.build.list.has('first'))
+  await guest.evaluate(()=>window.testSocket.close())
+  await guest.waitForFunction(()=>G.net.reconnecting&&!G.net.online)
+  await host.waitForFunction(()=>G.net.peers.size===1)
+  await host.evaluate(()=>{
+    G.world.op({k:'unbuild',id:'first'})
+    G.world.op({k:'build',o:{id:'second',k:'floor',x:2,y:0,z:1,r:0}})
+    G.world.op({k:'dig',x:1,z:1,r:2,a:-.4})
+    G.world.op({k:'pvp',on:true})
+  })
+  await guest.waitForFunction(()=>G.net.online&&!G.net.reconnecting&&G.net.peers.size===2,null,{timeout:5000})
+  assert.deepEqual(await guest.evaluate(()=>[G.net.auth,G.net.host,[...G.build.list.keys()],G.world.pvp,Math.round(G.height(1,1)*10)]),
+    [false,2,['second'],true,-8])
+  await host.evaluate(()=>G.world.op({k:'pvp',on:false}))
+  await guest.waitForFunction(()=>!G.world.pvp)
+  console.log('Passed reconnection with missed building, terrain and friendly fire changes')
+  const inherited=await host.evaluate(async()=>{
+    const {createBeasts}=await import('./src/beasts.js')
+    const B=createBeasts(G),den=B.boss.get('toad')
+    G.p.set(den.x+5,0,den.z)
+    B.unpack([[1000011,'toad',den.x+2,den.z,0,500,1500,'idle',0,0,1,'toad',['head'],0]])
+    B.tick(1/60)
+    return [B.list.filter(m=>m.spot==='toad').length,den.m.id,den.m.hp,den.m.partHp.head]
+  })
+  assert.deepEqual(inherited,[1,1000011,500,0])
+  console.log('Passed inherited boss health and broken armour without duplicate spawns')
 }finally{
   await browser.close()
   if(server.listening)await new Promise(done=>server.close(done))

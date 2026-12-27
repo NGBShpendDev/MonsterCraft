@@ -160,6 +160,28 @@ export function createBeasts(G){
       flight(dt);for(const m of marks)if(m.visible){m.userData.t+=dt;m.material.uniforms.age.value=m.userData.t/m.userData.d;if(m.userData.t>m.userData.d+.08)m.visible=false}
     },
     pack(){return list.filter(m=>!m.dead).map(m=>[m.id,m.kind,+m.pos.x.toFixed(2),+m.pos.z.toFixed(2),+m.yaw.toFixed(2),round(m.hp),m.max,m.state,+(m.speed||0).toFixed(1),m.enraged?1:0,m.lvl,m.spot||0,m.broken,m.tint])},
-    unpack(rows){const seen=new Set();for(const r of rows){const [id,kind,x,z,yaw,hp,mx,state,v,rage,lvl,spot,broken,tint]=r;seen.add(id);if(!species[kind])continue;let m=byId.get(id);if(!m){m=spawn(kind,x,z,{id,yaw,lvl,spot:spot||undefined,tint:tints[tint]?tint:0});m.max=mx}if(m.dead)continue;m.net={x,z,yaw,v,t:0};m.hp=hp;m.max=mx;if(!m.act)m.state=state;m.enraged=!!rage;m.broken=broken||[]}for(const m of [...list])if(!seen.has(m.id)&&!m.dead)drop(m)}}
+    unpack(rows){
+      const seen=new Set()
+      for(const [id,kind,x,z,yaw,hp,mx,state,v,rage,lvl,spot,broken,tint] of rows){
+        if(!Object.hasOwn(species,kind))continue
+        seen.add(id)
+        let m=byId.get(id)
+        if(m&&m.kind!==kind){drop(m);m=null}
+        if(!m)m=spawn(kind,x,z,{id,yaw,lvl,spot:spot||undefined,tint:tints[tint]?tint:0})
+        if(m.dead)continue
+        m.net={x,z,yaw,v,t:0};m.hp=hp;m.max=mx
+        if(!m.act)m.state=state
+        m.enraged=!!rage;m.broken=broken||[]
+        // After a host leaves, the next authority inherits the den's existing
+        // boss and its broken armour instead of spawning another at full HP.
+        const den=boss.get(spot)
+        if(den&&m.boss){
+          den.m=m;m.den=m.home
+          m.home.x=den.x;m.home.z=den.z
+          for(const part of m.broken)m.partHp[part]=0
+        }
+      }
+      for(const m of [...list])if(!seen.has(m.id)&&!m.dead)drop(m)
+    }}
   return B
 }

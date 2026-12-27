@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {createGraphics} from './gfx.js'
-import {loadWorld,height,nearby} from './world.js'
+import {loadWorld,height} from './world.js'
 import {createTerrain} from './terrain.js'
 import {createWater} from './water.js'
 import {createFlora,treesNear} from './flora.js'
@@ -26,12 +26,45 @@ const G=window.G={t:0,night:0,rain:0,gloom:0,danger:0,graceUntil:0,talking:null,
 // ---- saves. Characters live in this browser. Solo worlds do too.
 const store={get(k){try{return JSON.parse(localStorage.getItem('mirewild.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('mirewild.'+k,JSON.stringify(v))}catch(e){G.hud?.toast('Could not save. The browser storage is full.')}}}
 G.save={...fresh(),...(q.has('clean')?{}:upgrade(store.get('ape')||{v:3}))}
-G.saves={has:()=>!!store.get('world'),code:()=>{let c=store.get('code');if(!c){c=Array.from(crypto.getRandomValues(new Uint8Array(5)),n=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[n%31]).join('');store.set('code',c)}return c}}
+const validCode=c=>typeof c==='string'&&/^[A-Z0-9]{4,8}$/.test(c)
+const alphabet='ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+G.saves={
+  has:()=>!!store.get('world'),
+  recent(){const code=store.get('lastRoom');return validCode(code)?code:''},
+  code(){
+    let c=store.get('code')
+    if(!validCode(c)){
+      c=Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>alphabet[n%alphabet.length]).join('')
+      store.set('code',c)
+    }
+    return c
+  }
+}
 let dirty=false,saveAt=0
 G.persist=()=>{dirty=true}
-G.saveNow=()=>{if(!G.playing||q.has('clean'))return;const s=G.save;s.health=G.stats.health;s.hunger=G.stats.hunger;if(!G.player.dead)s.pos={x:G.p.x,y:G.p.y,z:G.p.z,yaw:G.player.yaw,world:G.net.code||'solo'};store.set('ape',s);if(!G.net.online&&!G.lost)store.set('world',G.world);dirty=false}
+// The pack travels with the ape. Locations and beds belong to each world.
+function remember(s,world){
+  s.camps??={}
+  s.camps[world]={pos:s.pos,spawn:s.spawn}
+}
+G.saveNow=()=>{
+  if(!G.playing||q.has('clean'))return
+  const s=G.save,world=G.net.code||'solo'
+  s.health=G.stats.health;s.hunger=G.stats.hunger
+  if(!G.player.dead)s.pos={x:G.p.x,y:G.p.y,z:G.p.z,yaw:G.player.yaw,world}
+  remember(s,world)
+  store.set('ape',s)
+  // A dropped multiplayer socket never turns its snapshot into a solo save.
+  if(!G.net.code)store.set('world',G.world)
+  dirty=false
+}
 addEventListener('pagehide',()=>G.saveNow());document.addEventListener('visibilitychange',()=>document.hidden&&G.saveNow())
-G.leave=()=>{G.saveNow();G.playing=false;G.net.leave();location.reload()}
+G.leave=()=>{
+  G.saveNow();G.playing=false;G.net.leave()
+  const url=new URL(location.href)
+  url.searchParams.delete('join');url.searchParams.delete('solo')
+  if(url.href===location.href)location.reload();else location.replace(url)
+}
 G.stats={health:100,stamina:100,maxStamina:100,hunger:90,maxHealth:100,mana:100,maxMana:100}
 G.gfx=createGraphics(document.querySelector('#view'));G.scene=G.gfx.scene;G.camera=G.gfx.camera;G.overlay=G.gfx.overlay
 const bar=document.querySelector('#load i'),note=document.querySelector('#load p'),step=(n,t)=>{if(bar){bar.style.width=n+'%';note.textContent=t}}
@@ -46,20 +79,34 @@ async function boot(){
   const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.25,'#fff8');r.addColorStop(1,'#0000');g.fillStyle=r;g.fillRect(0,0,64,64);const halo=new T.CanvasTexture(c)
   G.glow=(color,size=1)=>{const o=new T.Sprite(new T.SpriteMaterial({map:halo,color:new T.Color(color).multiplyScalar(1.6),blending:T.AdditiveBlending,depthWrite:false,transparent:true}));o.scale.setScalar(size);return o}
   G.fx.dust??=(at,n=8)=>G.fx.emit(at,0x9a8a68,1.2,n)
-  G.plantSolid=o=>{const l=[];nearby(o.x??0,o.z??0,3,l);return l.find(a=>a.plant?.id===o.id)}
   step(72,'Waking the beasts');createBuild(G,s);G.beastsys=createBeasts(G);G.foes=()=>{const l=G.beasts.filter(m=>!m.dead);if(G.world?.pvp&&!settlementAt(G.p.x,G.p.z,0))for(const p of G.net.peers.values())if(!p.dead&&!settlementAt(p.pos.x,p.pos.z,0))l.push(p);return l}
   G.actors=()=>{const l=[];for(const m of G.beasts)if(!m.dead)l.push({pos:m.pos,solid:m.solid??m.r*.8,h:m.h});for(const p of G.net.peers.values())if(!p.dead)l.push(p);for(const e of G.pets.out)if(!e.fallen&&!e.mounted&&e.order==='stay')l.push({pos:e.pos,solid:e.r*.45,h:e.h});for(const n of G.folk.named)l.push({pos:n.pos,solid:.45,h:n.h});for(const n of G.folk.people)if((n.d??0)<12&&Math.abs(n.x-G.p.x)<4&&Math.abs(n.z-G.p.z)<4)l.push({pos:n,solid:.32,h:1.75});return l}
   createGrowth(G);createPets(G);G.survival=createSurvival(G);await createCombat(G)
   step(86,'Calling the crowd');G.folk=await createFolk(G);G.ambience=createAmbience(G);G.settings();step(100,'Ready')
 }
 G.play=async({fresh:again,code,create,pvp}={})=>{
-  let w;if(code){w=await G.net.join({code,create,world:{name:'Mirewild',pvp}})}else{w=!again&&store.get('world')||freshWorld()}
-  if(again)G.save.spawn=null
-  createWorldState(G,{...freshWorld(),...w});G.net.start();const s=G.save,here=code||'solo',p=s.pos?.world===here&&!again?s.pos:s.spawn&&!code?s.spawn:start
-  if(!p||p===start)G.player.reset(start.x+(G.net.pid-1)*1.6,start.z,start.yaw);else G.player.reset(p.x,p.z,p.yaw||0,p.y);G.graceUntil=G.t+5;G.stats.health=max(20,G.stats.health);G.refresh();G.playing=true;G.folk.recast();G.pets.sync();G.persist();G.hud.gear();return true}
+  if(G.playing||G.net.connecting)throw Error('An adventure is already starting')
+  let w
+  if(code!=null||create){
+    code=String(code||'').trim().toUpperCase()
+    if(!validCode(code))throw Error('Enter 4 to 8 letters or numbers')
+    w=await G.net.join({code,create,world:{name:'Mirewild',pvp}})
+    if(!q.has('clean'))store.set('lastRoom',G.net.code)
+  }else w=!again&&store.get('world')||freshWorld()
+  createWorldState(G,{...freshWorld(),...w});G.net.start()
+  const s=G.save,here=G.net.code||'solo'
+  if(!s.camps)remember(s,validCode(s.pos?.world)?s.pos.world:'solo')
+  const camp=again?null:s.camps[here]
+  s.spawn=camp?.spawn||null;s.pos=camp?.pos||null
+  const p=s.pos||s.spawn
+  // Peer IDs increase as people leave and rejoin. Keep first spawns together.
+  if(!p)G.player.reset(start.x+G.net.peers.size*1.6,start.z,start.yaw)
+  else G.player.reset(p.x,p.z,p.yaw||0,p.y)
+  G.graceUntil=G.t+5;G.stats.health=max(20,G.stats.health);G.refresh();G.playing=true;G.folk.recast();G.pets.sync();G.persist();G.hud.gear();return true}
 // ---- one step of the game
 let freeze=0,dangerT=0
 G.tick=dt=>{
+  if(G.net.reconnecting){G.input.end();return}
   G.t+=dt;G.input.poll(dt);const I=G.input
   if(!G.playing){I.end();return}
   G.ui.tick(dt,I)

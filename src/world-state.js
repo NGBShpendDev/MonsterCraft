@@ -1,17 +1,53 @@
 // The part of the world every player shares: buildings, dug ground, felled
 // trees, opened chests and the calendar. Every change is one small op.
 import {dug,applyDug} from './world.js'
-import {trees,taken} from './flora.js'
-import {applyOp} from './rules.js'
-export {freshWorld} from './rules.js'
+import {trees,taken,setTaken} from './flora.js'
+import {applyOp,freshWorld} from './rules.js'
+export {freshWorld}
+
 export function createWorldState(G,data){
-  const w=G.world=data;G.treeById=new Map(trees.map(t=>[t.id,t]));w.grown=w.day
-  G.untake=id=>{taken.delete(id)}
+  const w=G.world=data
+  G.treeById??=new Map(trees.map(t=>[t.id,t]))
+  G.untake=id=>setTaken(id,false)
   const show=(o,live)=>{
     if(o.k==='build')G.build.place(o.o);else if(o.k==='unbuild')G.build.remove(o.id);else if(o.k==='dig')G.build.digAt(o.x,o.z,o.r,o.a)
     else if(o.k==='fell'){const t=G.treeById.get(o.id);if(t&&!t.gone){if(live)G.topple(t,o.a||0);else G.flora.fell(t)}}
-    else if(o.k==='take'){const solid=G.plantSolid(o);G.flora.take({id:o.id,solid});G.flora.refresh()}
+    else if(o.k==='take'){setTaken(o.id,true);G.flora.refresh()}
     else if(o.k==='chest')G.chestLook?.(o.id);else if(o.k==='folk'||o.k==='folkonly'){G.folk?.recast();G.ui.townChanged?.()}else if(o.k==='pvp')G.hud.toast(o.on?'Players can now fight each other':'Players can no longer fight each other')}
   Object.defineProperties(w,{op:{value(o){applyOp(w,o);show(o,true);G.net.send('op',o);G.persist(true)},enumerable:false},receive:{value(o){applyOp(w,o);show(o,true)},enumerable:false}})
-  for(const b of w.builds)G.build.place(b);for(const [x,z,r,a] of w.digs||[])G.build.digAt(x,z,r,a)
-  for(const id in w.fell){const t=G.treeById.get(isNaN(id)?id:+id);if(t)G.flora.fell(t)}for(const id in w.take)taken.add(+id);G.flora.refresh();return w}
+  synchronize(G,w,[])
+  return w
+}
+
+// Refresh the scene from an authoritative snapshot without replaying rewards,
+// charging the bag a second time, or doubling every terrain change.
+export function resumeWorld(G,snapshot){
+  const w=G.world,oldDigs=w.digs||[]
+  Object.assign(w,freshWorld(),{digs:[]},snapshot)
+  synchronize(G,w,oldDigs)
+  G.folk.recast()
+  G.ui.townChanged?.()
+}
+function synchronize(G,w,oldDigs){
+  const builds=new Set(w.builds.map(b=>b.id))
+  for(const id of G.build.list.keys())if(!builds.has(id))G.build.remove(id)
+  for(const b of w.builds)G.build.place(b)
+  const digs=w.digs||[]
+  let first=oldDigs.length
+  if(!oldDigs.every((op,i)=>op.every((n,j)=>n===digs[i]?.[j]))){
+    applyDug([...dug.keys()].map(k=>[k,0]))
+    first=0
+  }
+  for(let i=first;i<digs.length;i++)G.build.digAt(...digs[i])
+
+  w.grown=w.day
+  for(const [id,day] of Object.entries(w.fell))if(w.day-day>=3)delete w.fell[id]
+  for(const [id,day] of Object.entries(w.take))if(w.day-day>=2)delete w.take[id]
+  for(const t of trees){
+    if(Object.hasOwn(w.fell,t.id))G.flora.fell(t)
+    else if(t.gone)G.flora.regrow(t)
+  }
+  for(const id of taken)if(!Object.hasOwn(w.take,id))setTaken(id,false)
+  for(const id in w.take)setTaken(+id,true)
+  G.flora.refresh()
+}

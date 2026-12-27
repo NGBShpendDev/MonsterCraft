@@ -61,12 +61,24 @@ export function cell(ci,cj,variants){
     if(kind==='rock')s=.35+r3*r3*(w[3]>.4?1.9:1.1);if(kind==='log')s=.7+.4*r3;if(kind==='tuft')s*=.62+.7*clump
     const flat=kind==='lily'
     c.push({id:k*160+i,kind,v:Math.floor(r4*variants[kind]),x,y:flat?.0:y-(kind==='rock'?.12*s:.03),z,s,yaw:r2*62.8%6.283,tint:r4*17%1,nx:flat?0:n.x*.6,nz:flat?0:n.z*.6})
-    const o=c[c.length-1];if((kind==='rock'&&s>.75||kind==='log')&&!taken.has(o.id))o.solid=addSolid(kind==='log'?logWall(o):{x,z,r:s*.62,top:undefined,h:s*.8,plant:o})
+    const o=c[c.length-1]
+    if(kind==='rock'&&s>.75||kind==='log'){
+      o.solid=kind==='log'?logWall(o):{x,z,r:s*.62,top:undefined,h:s*.8,plant:o}
+      if(!taken.has(o.id))addSolid(o.solid)
+    }
   }
   return c
 }
 import {wall} from '../ape/parkour.js'
 function logWall(o){const a=wall(o.x,o.z,2.3*o.s,.34*o.s,o.y+.66*o.s,-o.yaw);a.plant=o;return a}
+// A reconnect has plant IDs, but no gather coordinates. Update collisions
+// for cells already in memory. Unvisited cells use taken when they grow.
+export function setTaken(id,gone){
+  if(taken.has(id)===gone)return
+  const solid=cells.get(Math.floor(id/160))?.find(o=>o.id===id)?.solid
+  if(gone){taken.add(id);if(solid)removeSolid(solid)}
+  else{taken.delete(id);if(solid)addSolid(solid)}
+}
 export function plantsNear(x,z,r,variants,out=[]){
   out.length=0;for(let i=Math.floor((x-r+half)/PC);i<=Math.floor((x+r+half)/PC);i++)for(let j=Math.floor((z-r+half)/PC);j<=Math.floor((z+r+half)/PC);j++){if(i<0||j<0||i>=96||j>=96)continue
     for(const o of cell(i,j,variants))if(pick_[o.kind]&&!taken.has(o.id)&&!covered.has(o.id)&&(o.x-x)**2+(o.z-z)**2<r*r)out.push(o)}
@@ -263,5 +275,5 @@ export async function createFlora(gfx,surfaces){
   }
   return {variants,ids,update,single,quality,refresh(){dirty=true;farAt.set(1e9,0,0)},
     fell(t){if(t.gone)return;t.gone=true;removeSolid(t.solid);dirty=true;farAt.set(1e9,0,0)},regrow(t){if(!t.gone)return;t.gone=false;addSolid(t.solid);dirty=true;farAt.set(1e9,0,0)},
-    take(o){taken.add(o.id);if(o.solid)removeSolid(o.solid);dirty=true},counts:()=>({trees:trees.length,impostors:ig.instanceCount})}
+    counts:()=>({trees:trees.length,impostors:ig.instanceCount})}
 }
