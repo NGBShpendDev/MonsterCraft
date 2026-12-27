@@ -21,7 +21,12 @@ export function createInput(canvas){
     I.pad=false;press(a)})
   addEventListener('keyup',e=>{const a=keymap[e.code];if(a)lift(a)})
   addEventListener('blur',()=>I.clear())
-  document.addEventListener('pointerlockchange',()=>{I.locked=!!document.pointerLockElement;if(!I.locked){held.delete('light');held.delete('aim');I.onfree?.()}})
+  document.addEventListener('pointerlockchange',()=>{
+    I.locked=!!document.pointerLockElement
+    // A pending grab can finish after the player has reopened a menu.
+    if(I.locked&&document.pointerLockElement===canvas&&(!I.enabled||I.menuOpen?.()))return I.free()
+    if(!I.locked){held.delete('light');held.delete('aim');I.onfree?.()}
+  })
   canvas.addEventListener('mousedown',e=>{if(I.touch||!I.enabled)return;if(!I.locked){I.grab();if(I.everLocked!==false&&!I.drag){I.drag=true}}
     press(e.button===2?'aim':e.button===1?'lock':'light')})
   addEventListener('mouseup',e=>{if(I.touch)return;I.drag=false;lift(e.button===2?'aim':e.button===1?'lock':'light')})

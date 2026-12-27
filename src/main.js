@@ -1,5 +1,7 @@
 import {frameClock} from './palm-rules.js'
 import {phone,defaultQuality} from './phone-profile.js'
+import {createHelpers} from './helpers.js'
+import {watchRun} from './autoplay.js'
 import * as T from 'three'
 import {skies} from './sky.js'
 import {createParty} from './party.js'
@@ -34,6 +36,7 @@ import {createUI} from './ui.js'
 import {createAmbience} from './ambience.js'
 import {start,settlementAt} from './layout.js'
 const G=window.G={t:0,night:0,rain:0,gloom:0,danger:0,graceUntil:0,talking:null,playing:false,bonus:{},buffs:{},ail:{}},q=new URLSearchParams(location.search),{hypot,min,max}=Math
+if(q.has('autoplay')){q.set('clean','');q.set('solo','')}
 // ---- saves. Characters live in this browser. Solo worlds do too.
 const store={get(k){try{return JSON.parse(localStorage.getItem('mirewild.'+k))}catch{return null}},set(k,v){try{localStorage.setItem('mirewild.'+k,JSON.stringify(v))}catch(e){G.hud?.toast('Could not save. The browser storage is full.')}}}
 G.save={...fresh(),...(q.has('clean')?{}:upgrade(store.get('ape')||{v:3}))}
@@ -79,6 +82,7 @@ addEventListener('pagehide',()=>G.saveNow());document.addEventListener('visibili
 G.leave=()=>{
   G.rooms?.leave();G.saveNow();G.playing=false;G.net.leave()
   const url=new URL(location.href)
+  if(G.autoplay){location.assign('./');return}
   url.searchParams.delete('join');url.searchParams.delete('solo')
   if(url.href===location.href)location.reload();else location.replace(url)
 }
@@ -141,11 +145,13 @@ G.play=async({fresh:again,code,create,pvp}={})=>{
     else if(['power','guard','mind','stam','cry'].includes(key))G.buffs[key]=G.t+time
     if(key==='web'||key==='chill')G.player.slow=G.t+time
   }
+  G.helpers=createHelpers(G)
   G.folk.recast();G.pets.sync();G.party.sync();G.persist();G.hud.gear();return true}
 // ---- one step of the game
 let freeze=0,dangerT=0
 const paused=()=>G.playing&&!G.net.code&&!G.net.online&&G.ui.modal
 function autoPause(){
+  if(G.autoplay?.active){if(G.autoplay.live())G.autoplay.toggle();return}
   if(!G.playing||G.net.code||G.net.online||G.ui.modal||G.player.dead)return
   G.ui.open('settings')
 }
@@ -155,6 +161,10 @@ G.tick=dt=>{
   G.input.poll(dt);const I=G.input
   if(G.net.reconnecting){I.end();return}
   if(!G.playing){G.ui.preview?.(dt);G.t+=dt;I.end();return}
+  if(G.autoplay?.active){
+    if(!G.autoplay.live()){I.clear();return}
+    G.autoplay.tick(dt)
+  }
   G.ui.tick(dt,I)
   if(paused()){
     G.player.guarding=false
@@ -167,7 +177,7 @@ G.tick=dt=>{
   if(live&&!G.player.mount)G.build.tick(dt,I);if(live&&!G.build.active){if(G.player.mount)G.pets.rideInput(I);else G.combat.input(I)}
   let d=dt;if(freeze>0){freeze-=dt;d=dt*.06}
   if(G.rooms.active)G.rooms.tick(dt,I);else G.player.tick(d,G.t)
-  G.combat.tick(d);G.beastsys.tick(d);G.pets.tick(d,I);G.party.tick(d);G.fx.tick(d);freeze=max(freeze,G.combat.freeze());G.survival.tick(dt,I);G.trails.tick(dt);G.river.tick(dt,I);G.garden.tick(dt);G.net.tick(dt)
+  G.combat.tick(d);G.beastsys.tick(d);G.pets.tick(d,I);G.party.tick(d);G.fx.tick(d);freeze=max(freeze,G.combat.freeze());G.survival.tick(dt,I);G.helpers?.tick(dt);G.trails.tick(dt);G.river.tick(dt,I);G.garden.tick(dt);G.net.tick(dt)
   dangerT-=dt;if(dangerT<=0){dangerT=.4;let k=0;for(const m of G.beasts)if(!m.dead&&(m.state==='chase'||m.act)&&hypot(m.pos.x-G.p.x,m.pos.z-G.p.z)<34)k=max(k,m.boss?2:1);G.danger=k}
   if(G.build.active!==G._ba){G._ba=G.build.active;G.hud.build()}
   if(dirty&&G.t>saveAt){saveAt=G.t+4;G.saveNow()}else if(G.t>saveAt+25){saveAt=G.t;G.saveNow()}
@@ -175,12 +185,14 @@ G.tick=dt=>{
 let orbit=.6
 G.draw=dt=>{
   if(G.siege?.active)return
-  if(paused())dt=0
+  if(paused()||G.autoplay?.active&&!G.autoplay.live())dt=0
+  if(G.autoplay?.active)G.autoplay.view(dt)
   const c=G.camera
   if(!G.playing&&!G.hold){orbit+=dt*.012;const r=74;c.position.set(Math.sin(orbit)*r,21,Math.cos(orbit)*r);c.lookAt(Math.sin(orbit+2.6)*30,7,Math.cos(orbit+2.6)*30);G.hero.root.visible=false}
   const shot=G.field?.shot
   if(shot)G.field.frame()
   const clock=shot?.clock>=0?shot.clock:G.world?.clock??.665;G.gfx.weather(clock,min(1,(G.rain||0)*1.15+.06),G.gloom||0,G.t,G.ambience?.flash()||0,G.world?.day||1)
+  G.helpers?.showWork(c)
   if(G.rooms?.active){G.folk.update(dt,c);G.rooms.draw(dt);return}
   G.regionalWeather?.()
   G.wildlife?.update(dt)
@@ -202,7 +214,8 @@ boot().then(async()=>{
       else if(flight||q.has('taming'))await G.pets.practice(flight)
     }
   }
-  G.ui.ready();if(G.practice==='bestiary')G.ui.open('beasts','sovereign');else if(q.has('siege'))G.siege.open();else if(q.has('garden')&&q.has('clean'))G.garden.practice()}else G.ui.title();G.draw(.1);window.ready=true;if(q.has('hold'))return
+  G.ui.ready();if(q.has('autoplay'))G.autoplay=watchRun(G)
+  else if(G.practice==='bestiary')G.ui.open('beasts','sovereign');else if(q.has('siege'))G.siege.open();else if(q.has('garden')&&q.has('clean'))G.garden.practice()}else G.ui.title();G.draw(.1);window.ready=true;if(q.has('hold'))return
   // Reuse the last world frame beneath paused solo menus. Keep the UI,
   // character turntable, map and input live, and redraw on a resize.
   const phoneFrame=frameClock(),sceneryFrame=frameClock()
@@ -217,10 +230,10 @@ boot().then(async()=>{
     const battery=phone&&G.save.settings.touchBattery===true
     if(phone&&!phoneFrame(n,!G.playing?30:battery?30:60))return
     const ms=n-l,dt=min(.05,max(.001,ms/1000))
-    l=n;G.tick(dt)
+    l=n;const rate=G.autoplay?.speed||1;for(let i=0;i<rate;i++)G.tick(dt)
     const still=paused()&&G.ui.page!=='garden'&&!G.field?.shot&&!G.vault?.active&&!G.siege?.active
     if((!still||!frozen||lastQuality!==G.save.settings.quality)&&
-       (!phone||sceneryFrame(n,!G.playing?10:0)))G.draw(dt)
+       (!phone||sceneryFrame(n,!G.playing?10:0)))G.draw(dt*rate)
     frozen=still;lastQuality=G.save.settings.quality
     if(!still&&G.playing&&G.save.settings.pace!==false&&!document.hidden)G.gfx.pace(ms,battery)
   })(l)

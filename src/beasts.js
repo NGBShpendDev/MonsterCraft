@@ -356,7 +356,7 @@ export function createBeasts(G){
   let clock=0
   const B={incoming,list,byId,spawn,drop,begin,mark,die,boss,missiles,boom,dress,undress,body,shoot,
     tick(dt){
-      if(G.net.auth)spawns(dt)
+      if(G.net.auth&&!G.autoplay?.active)spawns(dt)
       for(let i=list.length-1;i>=0;i--){const m=list[i]
         if(m.dead){m.deadT+=dt;body(m,dt);if(m.deadT>(m.boss?116:40)||m.carved&&m.deadT>6&&!m.boss)drop(m);continue}
         if(m.burnUntil>G.t&&G.net.auth){m.burnT=(m.burnT||0)-dt;if(m.burnT<=0){m.burnT=.7;G.combat.damage(m,m.burnD||6,{dot:1,name:'',by:m.burner})}}

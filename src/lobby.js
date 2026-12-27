@@ -89,6 +89,7 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
             <button data-t="joinp">${icon('enter')} Join world</button>
           </div>
           ${valid(last)?`<button data-t="rejoin" class="recent">${glyph('return')} Rejoin <b>${last}</b> ${icon('arrow')}</button>`:''}`}
+          <button class="demo-launch" data-t="watch">${icon('group')}<span>Watch autoplay<small>Explore · Collect · Build · Battle</small></span>${icon('arrow')}</button>
           <p class="save-note">Your character and solo world save in this browser.</p>`
       }else if(next==='reset'){
         modes.innerHTML=`<div class="room-label">New solo world ${back}</div>
@@ -120,6 +121,7 @@ export function createLobby(G,{root,esc,glyph,hosted,dockLink,soloOnly}){
     }
     const start=async key=>{
       if(busy)return
+      if(key==='watch')return location.assign('./?solo&clean&autoplay')
       if(key==='back')return show('home','[data-t="'+(mode==='join'?'joinp':mode==='host'?'host':'new')+'"]')
       if(key==='new'&&has)return show('reset','[data-t="back"]')
       if(key==='host')return show('host','#pv')
