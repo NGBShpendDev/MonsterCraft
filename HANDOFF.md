@@ -1,5 +1,7 @@
 # Mirewild release notes
 
+- `src/folio.js` renders hunts, jobs, trade and chest transfers. Keep the UI and page hooks with `src/folio-index.js`, `src/folio-map.js`, `src/folio.css` and `src/folio-port.svg`. The optional character field `focusJob` selects a HUD contract. The game ignores it after the job is gone. Run `node tools/test-folio.mjs` locally or set `GAME_URL` to a hosted game URL ending in a slash. The test uses a temporary browser profile.
+
 - Skill presentation lives in `src/talents.js`, `src/canopy.css` and `src/firmament.svg`. Existing growth and combat rules still own purchases. The optional character field `trainingGoal` stores a tree and skill ID. `src/polish.js`, `src/polish.css` and `src/tooltips.js` handle motion and tooltips. Use `node tools/test-skills-ui.mjs` with Playwright and Chromium to test the game or set `GAME_URL` to a hosted Mirewild URL ending in a slash.
 
 The plain ape, five fighting styles, skill trees, crafting and archery are integrated. Read the README for controls, testing and hosting. Version 2 characters migrate on load, keeping their old mastery progress and refunding combat talent points.

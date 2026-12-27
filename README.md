@@ -26,6 +26,13 @@ Characters save in each player's own browser. Menu, Settings has graphics qualit
 - Watch the weapon and the target for the moment of contact. A thrown spear returns to your hand, arrows can lodge in moving creatures, and teammates see your hits and guards.
 - Press **I** to equip weapons and toggle visible armour. Open **K** to train your skills or change your finisher. Press **H** for all controls.
 
+## Finding things in the menus
+
+- Press **/** to search in Craft, the stable, the field guide, Town, shops, chests or the controls list. In Craft, search the current category by ingredient or recipe. Select a recipe for the materials you have and the amount you need.
+- In **Hunts** (**L**), select a trophy to inspect its beast, then track it or put a marker on the map. Choose **Pin to HUD** on a job to focus on that contract. Unpin to see the other jobs again.
+- On either map (**M**), scroll to zoom and drag to pan. Click to place a marker. Select the percentage to reset the view. With the map focused, use the arrow keys, plus, minus or zero.
+- Shop quantities apply to the unit price and show the total before buying or selling. Chest transfers default to a full stack. Choose **1**, **5** or **10** to split a stack instead.
+
 ## Skill trees
 
 Press **K** and choose a mastery or weapon. Start at the bottom and follow the branches up. Select a skill to see the effect and the shortest training path. The tree shows when you need both parent skills. Press the arrow keys to explore, then use the Learn button to spend one point. The rank medallion opens your overview and mastery reset.
@@ -124,6 +131,7 @@ node tools/test-flight-coop.mjs
 node tools/test-trails.mjs
 node tools/test-interface.mjs
 node tools/test-skills-ui.mjs
+node tools/test-folio.mjs
 node --test tools/test-land.mjs
 ```
 
