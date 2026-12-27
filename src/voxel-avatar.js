@@ -30,6 +30,14 @@ async function bake(id,bind){
   const pos=new Float32Array(3*count),normal=new Float32Array(3*count),uv=new Float32Array(2*count)
   const joints=new Uint16Array(4*count),weights=new Float32Array(4*count),indices=[]
   const v=new T.Vector3(),M=new T.Matrix4()
+  // Quantify the solid mitt's actual reach in the shared bind frame.
+  // The avatar geometry has no curled fingers. Ignore sleeve weights and
+  // cap outliers from unusually long accessories.
+  const mitts={l:0,r:0}
+  const palms=['l','r'].map(side=>{
+    const name='hand_'+side
+    return {side,index:names.indexOf(name),x:Math.abs(new T.Vector3().setFromMatrixPosition(bind[name].clone().invert()).x)}
+  })
   let offset=0
   for(const [i,m] of parts.entries()){
     const a=m.geometry.attributes,mat=m.material,img=mat.map?.image
@@ -64,6 +72,8 @@ async function bake(id,bind){
       const ax=Math.abs(v.x),ay=v.y
       // Stretch the reach and stride, but preserve a square face and hands.
       pos[t*3]=Math.sign(v.x)*T.MathUtils.lerp(ax,remap(ax,xFrom,xTo),upper)
+      if(upper>.6)for(const hand of palms)if(joints[t*4]===hand.index&&weights[t*4]>.45)
+        mitts[hand.side]=Math.max(mitts[hand.side],Math.abs(pos[t*3])-hand.x)
       pos[t*3+1]=T.MathUtils.lerp(remap(ay,yFrom,yTo),1.505+(ay-leg[3])*1.08,upper)
       pos[t*3+2]=v.z-neck.z
       v.fromBufferAttribute(a.normal,j).transformDirection(M).toArray(normal,t*3)
@@ -85,7 +95,8 @@ async function bake(id,bind){
   const map=new T.CanvasTexture(atlas)
   map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.magFilter=T.NearestFilter
   const material=new T.MeshStandardMaterial({map,roughness:.78,metalness:.02,alphaTest:.35})
-  return {geometry,material,names}
+  for(const side of ['l','r'])mitts[side]=T.MathUtils.clamp(mitts[side]||.15,.118,.19)
+  return {geometry,material,names,mitts}
 }
 
 // Share the atlas and vertex buffers across the title, Pack and peers.
@@ -101,7 +112,7 @@ export async function acquire(id,rig,bind){
   mesh.name='Meebit #'+id
   mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false
   mesh.bind(new T.Skeleton(names.map(n=>rig.bones[n]),names.map(n=>bind[n])),new T.Matrix4())
-  return {mesh,release(){
+  return {mesh,mitts:asset.mitts,release(){
     mesh.removeFromParent();mesh.skeleton.dispose()
     if(!--entry.refs){
       shared.delete(id);geometry.dispose();material.map.dispose();material.dispose()

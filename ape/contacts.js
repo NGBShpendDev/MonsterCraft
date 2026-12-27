@@ -4,8 +4,15 @@ import {Vector3,Quaternion,MathUtils} from 'three'
 const {min,max,sin,cos,hypot}=Math
 const {smoothstep,clamp}=MathUtils
 
+const mittFrame=new Quaternion()
 export function palmCentre(rig,side,out,tmp){
   const b=rig.bones
+  if(rig.mitts){
+    const hand=b['hand_'+side]
+    out.set((side==='l'?1:-1)*rig.mitts[side]*.6,-.005,0)
+    out.applyQuaternion(mittFrame.copy(rig.restWorld.get(hand)).invert())
+    return hand.localToWorld(out)
+  }
   b['middle_01_'+side].getWorldPosition(out)
   out.lerp(b['middle_03_'+side].getWorldPosition(tmp),.5)
   return out.lerp(b['thumb_03_'+side].getWorldPosition(tmp),.43)

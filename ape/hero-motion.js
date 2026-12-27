@@ -1,6 +1,6 @@
 import {Euler,MathUtils,Quaternion,Vector3} from 'three'
 import {meleeRig} from './melee.js'
-import {stanceLock,grasp} from './contacts.js'
+import {stanceLock,grasp,palmCentre} from './contacts.js'
 import {wildPose} from './wild-pose.js'
 import {concordPose} from './concord-motion.js'
 import {combatPose,carryMotion} from './technique-motion.js'
@@ -404,7 +404,7 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
       z=lerp(z,right?.7:.02,slide)
       x=lerp(x,s*.21,slide)
       pitch=lerp(pitch,right?-.42:.13,slide)
-      if(wild.run||wild.hang||wild.swim||wild.sit||wild.down){
+      if(wild.leaping||wild.run||wild.hang||wild.swim||wild.sit||wild.down){
         ;({x,y,z,pitch}=wild.ankle(s,x,y,z,pitch))
       }
       ankle.x=x;ankle.z=z
@@ -513,6 +513,7 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
     alignment.setFromUnitVectors(across.normalize(),shaft)
     pose.get('hand_r').premultiply(inverse.identity().rotateTowards(alignment,.68*(1-stow)))
     articulate(pose,.55*breath,swing,strike,swing)
+    wild.shoulders()
     rig.apply(pose)
     wild.contacts()
     melee.primary()
@@ -522,13 +523,14 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
     // Do not let a lingering aim target steal the traversal IK.
     if(held.hand==='bow'&&!rider&&!wild.stow&&!pk)shoot(dt,state.bow,held)
     else {bow.visible=false;shoot.reset()}
-    rig.bones.middle_01_r.getWorldPosition(palm)
-    rig.bones.middle_03_r.getWorldPosition(finger)
-    // Seat the leather in the hollow between the curled fingers and thumb.
-    // All staves have a 26 mm offset from their parent to the shaft axis.
-    palm.lerp(finger,.5)
-    rig.bones.thumb_03_r.getWorldPosition(finger)
-    body.worldToLocal(palm.lerp(finger,.47))
+    if(rig.mitts)body.worldToLocal(palmCentre(rig,'r',palm,finger))
+    else {
+      rig.bones.middle_01_r.getWorldPosition(palm)
+      rig.bones.middle_03_r.getWorldPosition(finger)
+      palm.lerp(finger,.5)
+      rig.bones.thumb_03_r.getWorldPosition(finger)
+      body.worldToLocal(palm.lerp(finger,.47))
+    }
     staff.scale.setScalar((1-.91*evade)*max(.001,1-stow))
     finger.set(.026,-.026,0).applyQuaternion(staff.quaternion)
     staff.position.copy(palm).addScaledVector(finger,staff.scale.x)

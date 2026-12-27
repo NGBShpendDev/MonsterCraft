@@ -1,6 +1,7 @@
 // Holding a bow. The left hand carries it, the right hooks the string, and
 // both arms are solved to the bow after the body has been posed.
 import {Vector3,Quaternion,Group,Mesh,CylinderGeometry,MeshStandardMaterial,MathUtils} from 'three'
+import {palmCentre} from './contacts.js'
 import {arrowGeometry,armMaterial} from './arms.js'
 const {smoothstep,damp,lerp}=MathUtils,V=(x=0,y=0,z=0)=>new Vector3(x,y,z),UP=V(0,1,0)
 export function bowString(){
@@ -18,7 +19,7 @@ export function archer(rig,root,body,bow,string,plant,grab){
   const face={fx:0,fz:1},line=V()
   // Turn a hand so that its closed fist lies along a line in the world.
   function grip(name,line,weight){const h=rig.bones[name];h.getWorldQuaternion(q);q2.copy(rig.restWorld.get(h)).invert();across.set(0,0,1).applyQuaternion(q2).applyQuaternion(q);if(across.dot(line)<0)line.negate();q2.setFromUnitVectors(across.normalize(),line);h.parent.getWorldQuaternion(want);q.premultiply(q2);q.premultiply(want.invert());h.quaternion.slerp(q,weight)}
-  function fist(s,out){rig.bones['middle_01_'+s].getWorldPosition(out);rig.bones['middle_03_'+s].getWorldPosition(f);out.lerp(f,.5);rig.bones['thumb_03_'+s].getWorldPosition(f);return out.lerp(f,.4)}
+  function fist(s,out){if(rig.mitts)return palmCentre(rig,s,out,f);rig.bones['middle_01_'+s].getWorldPosition(out);rig.bones['middle_03_'+s].getWorldPosition(f);out.lerp(f,.5);rig.bones['thumb_03_'+s].getWorldPosition(f);return out.lerp(f,.4)}
   function shoot(dt,b,held){
     const on=held.hand==='bow'&&held.bow;bow.visible=!!on;if(!on)return 0
     // The first frame after switching back to the bow has no pose yet.

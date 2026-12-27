@@ -1,6 +1,8 @@
 import {Euler,Quaternion,Vector3,MathUtils} from 'three'
 import {knuckleGait} from './knuckle.js'
-import {grasp,treeStep} from './contacts.js'
+import {leapPose} from './flight-pose.js'
+import {arbor} from './arboreal.js'
+import {grasp} from './contacts.js'
 import {breaststroke} from './swimming.js'
 const {sin,cos,abs,min,max,PI}=Math
 const {clamp,damp,lerp,smoothstep}=MathUtils
@@ -9,6 +11,8 @@ const wave=(time,a,b)=>sin(PI*clamp((time-a)/(b-a),0,1))**2
 // Secondary animation layer. Lower-body targets are solved before the leg IK.
 // Hand plants run after the clavicles, deltoids and arm twist helpers.
 export function wildPose(root,pose,plant,rig){
+ const leap=leapPose()
+ const canopy=arbor(root,rig,plant)
  const crawl=knuckleGait(root,rig,plant)
  const catchGrip=grasp(rig,plant),line=new Vector3()
  let power=0,dive=0,phase=0,down=0,salvage=0
@@ -39,13 +43,16 @@ export function wildPose(root,pose,plant,rig){
        !input.work&&!input.ride&&!input.parkour&&!input.guarded&&!input.parry&&!input.petting&&!input.greeting
      if(w?.canopy)branch=w.canopy
      if(input.downed&&w)free=true
+     leap.begin(dt,input,free,out.run)
+     out.leaping=leap.active
      out.run=free?damp(out.run,w.canopy||w.swim>.05||input.downed||input.airborne||input.locked||input.slide>.01?0:w.run||0,input.airborne?30:15,dt):0
      crawl.begin(dt,input,out.run)
      out.contact=crawl.contact
      out.hang=free?damp(out.hang,w.canopy?1:0,w.canopy?29:18,dt):0
+     canopy.begin(dt,t,branch,out.hang,input)
      out.sit=free?damp(out.sit,w.sit&&!input.downed?1:0,w.sit?5:13,dt):0
      out.swim=free&&w.swim>.001?w.swim:0
-     out.stow=free&&!!(w.canopy||out.run>.12||w.sit||w.swim>.12||input.downed)
+     out.stow=leap.stow||free&&!!(w.canopy||out.run>.12||w.sit||w.swim>.12||input.downed)
      out.down=free?down:0
      out.grip=max(out.run,(branch?.kind==='tree'?.34:.9)*out.hang)
      if(out.swim>.1)out.grip=.17
@@ -72,15 +79,18 @@ export function wildPose(root,pose,plant,rig){
    hips(pelvis){
      const p=pelvis.position
      p.y-=out.sink
+     leap.hips(p,mix)
      crawl.hips(p,mix)
      p.y=lerp(p.y,.23,out.sit);p.z-=.14*out.sit
      p.y=lerp(p.y,.89+.18*power+.046*sin(phase*2*PI-.7),out.swim)
      p.y=lerp(p.y,.366+.012*sin(time*2.6),out.down)
      p.z-=.125*out.down
-     p.y=lerp(p.y,branch?.kind==='tree'?.93:1,out.hang)
+     if(branch?.kind==='glider')p.y=lerp(p.y,1,out.hang)
+     else canopy.hips(p,mix)
    },
    ankle(s,x,y,z,pitch){
      const {run,swim,sit,hang}=out
+     if(leap.active)({x,y,z,pitch}=leap.ankle(s,x,y,z,pitch))
      if(run)({x,y,z,pitch}=crawl.ankle(s,x,y,z,pitch))
      x=lerp(x,s*.31,sit);y=lerp(y,.113,sit)
      z=lerp(z,.56+.05*s,sit);pitch=lerp(pitch,-.6,sit)
@@ -89,11 +99,11 @@ export function wildPose(root,pose,plant,rig){
      z=lerp(z,-.85+.08*abs(kick),swim)
      pitch=lerp(pitch,1.31+.19*kick,swim)
      if(hang>.001){
-       const tree=branch.kind==='tree',step=tree&&treeStep(branch.phase||0,-s),sail=branch.kind==='glider'
-       x=lerp(x,s*(tree?.22:sail?.24:.16),hang)
-       y=lerp(y,tree?.43+.82*step.lift:sail?.31+.065*s*sin(time*4):.24+.22*abs(branch.theta)+s*.064,hang)
-       z=lerp(z,tree?.29-.15*step.release:sail?-.38+.12*s:.58*sin(branch.theta)-.1+s*.13,hang)
-       pitch=lerp(pitch,tree?-.52:.57,hang)
+       if(branch.kind!=='glider')return canopy.ankle(s,x,y,z,pitch)
+       x=lerp(x,s*.24,hang)
+       y=lerp(y,.31+.065*s*sin(time*4),hang)
+       z=lerp(z,-.38+.12*s,hang)
+       pitch=lerp(pitch,.57,hang)
      }
      if(out.down){
        x=lerp(x,s*.24,out.down)
@@ -120,11 +130,12 @@ export function wildPose(root,pose,plant,rig){
      arm('l',1,reach,door?-1.5:loot?-.95:-1.18,.13,door?-.12:-.56)
      back(reach,loot?.85:door?.29:.38,-.25,.11,loot?.44:.03)
      back(sit,.16,sin(time*.8)*.13,.03,.03)
+     leap.upper(back,arm,mix)
      crawl.upper(back,arm)
      back(swim,.39+power*.79+dive,.06*sin(stroke),.07*cos(phase*2*PI),-.12)
      back(out.down,1.13+.04*sin(time*2.6),.17,.24,.79)
-     const tree=branch?.kind==='tree',beat=sin(branch?.phase||0)
-     if(hang>.001)back(hang,tree?.19:branch.kind==='glider'?.22:-branch.theta,tree?.13*beat:0,tree?.095*beat:0,-.33)
+     if(hang>.001&&branch.kind==='glider')back(hang,.22,0,0,-.33)
+     else canopy.upper(back,arm,mix)
      for(const s of [-1,1]){
        const side=s===1?'l':'r'
        arm(side,s,sit,-.47,.52,-.15)
@@ -135,7 +146,7 @@ export function wildPose(root,pose,plant,rig){
        mix('foot_'+side,swim,.49)
        arm(side,s,swim,-.37-.41*kick,.87+.3*cos(stroke),-.65-.29*kick)
        arm(side,s,out.down,-.03,.28,s>0?-.99:-.26)
-       if(hang>.001)arm(side,s,hang,tree?-1.83-.35*s*beat:-2.79,.29,-.51)
+       if(hang>.001&&branch.kind==='glider')arm(side,s,hang,-2.79,.29,-.51)
      }
      breaststroke(pose,phase,power*swim,dive)
      if(salvage>.01){
@@ -144,6 +155,7 @@ export function wildPose(root,pose,plant,rig){
        arm('r',-1,weight,-.52-.21*pull,.17,-.15-.96*pull,.24)
      }
    },
+   shoulders(){crawl.shoulders(mix);canopy.shoulders(mix)},
    contacts(){
      if(!free||max(out.hang,out.run,out.down)<.015)return
      const a=root.rotation.y,fx=sin(a),fz=cos(a)
@@ -158,11 +170,8 @@ export function wildPose(root,pose,plant,rig){
        }else if(out.hang>out.run){
          weight=out.hang
          if(branch.kind==='tree'){
-           const step=treeStep(branch.phase,s)
-           const r=branch.radius||1,x=min(.236,r*.73)
-           const reach=.5+r-Math.sqrt(r*r-x*x)-.115-.14*step.release
-           target.set(s*x,1.59+step.lift,reach)
-           root.localToWorld(target)
+           canopy.palm(side,s,fx,fz)
+           continue
          }else{
            // The bottom ends of the glider cords move with the bank and fold.
            if(branch.kind==='glider'){

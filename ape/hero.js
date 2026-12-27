@@ -42,12 +42,12 @@ export async function createHero(load,look={}){
     if(id===chosen)return ready
     chosen=id
     const request=++version
-    costume?.release();costume=null
+    costume?.release();costume=null;rig.mitts=null
     for(const m of base)m.visible=true
     if(!id)return ready=Promise.resolve(true)
     ready=import('../src/voxel-avatar.js').then(m=>request===version?m.acquire(id,rig,bind):null).then(next=>{
       if(!next||request!==version){next?.release();return false}
-      costume=next;body.add(next.mesh)
+      costume=next;rig.mitts=next.mitts;body.add(next.mesh)
       for(const m of base)m.visible=false
       return true
     }).catch(()=>false)

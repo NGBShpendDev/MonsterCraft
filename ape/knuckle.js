@@ -16,7 +16,7 @@ export function track(u,stride,hand,bound){
 export function knuckleGait(root,rig,plant){
   const limbs=[1,-1,1,-1].map((s,i)=>({s,side:s>0?'l':'r',hand:i<2,held:false}))
   const offset=new Vector3(),offset2=new Vector3(),goal=new Vector3(),wristQ=new Quaternion(),inv=new Quaternion(),euler=new Euler()
-  let phase=0,moving=0,bound=0,bank=0,slope=0,lastX=0,lastZ=0,active=false,weight=0,state,contact,breath=0
+  let stop=1,pressure=0,phase=0,moving=0,bound=0,bank=0,slope=0,lastX=0,lastZ=0,active=false,weight=0,state,contact,breath=0
   function begin(dt,input,w){
     weight=w;state=input;contact=null;breath+=dt*2.9
     if(w<.01){
@@ -32,6 +32,11 @@ export function knuckleGait(root,rig,plant){
     moving=active?damp(moving,smoothstep(speed,.08,.82),18,dt):smoothstep(speed,.08,.82)
     bound=active?damp(bound,target,9,dt):target
     const stride=lerp(1.36,clamp(2.55+.164*speed,3.6,5.65),bound)
+    // Brace on the planted diagonal. Finish the lifted pair's arc when
+    // the player stops mid-step, instead of retracting all four together.
+    if(speed>.24)stop=0
+    else if(!active)stop=1
+    else stop=min(1,stop+dt/.235)
     phase=active?(phase+step/stride)%1:.89
     bank=damp(bank,clamp((input.turnRate||0)*.055,-.26,.26),9,dt)
     const grade=input.floor?input.floor(x+.54*sn,z+.54*c)-input.floor(x-.43*sn,z-.43*c):0
@@ -43,9 +48,20 @@ export function knuckleGait(root,rig,plant){
       const u=(phase+1-delay)%1
       const arc=track(u,stride,d.hand,bound)
       const wide=d.hand?.292:.166
+      const forward=sin(PI*arc.flight),outside=max(0,-bank*d.s)
+      const toeOff=smoothstep(arc.flight,.02,.38)*(1-smoothstep(arc.flight,.51,.96))
+      const settle=smoothstep(stop,0,1)
+      if(!stop){
+        d.restZ=clamp(arc.z,d.hand?.145:-.612,d.hand?.469:-.158)
+      }
       d.x=d.s*(wide+arc.lift*(d.hand?.14:.085))+bank*(d.hand?.32:-.18)
-      d.z=lerp(d.hand?.35:-.4,arc.z,moving)
-      d.lift=arc.lift*moving;d.flight=arc.flight*moving
+      d.x+=d.s*outside*toeOff*.28
+      d.z=lerp(arc.z,d.restZ??(d.hand?.35:-.4),settle)
+      d.lift=arc.lift*(1-settle)
+      d.flight=arc.flight
+      d.returning=1-settle
+      if(d.hand&&rig.mitts)d.z-=.025
+      d.reach=forward*d.returning
       const locked=moving>.92&&arc.planted&&w>.7&&!input.airborne
       if(locked){
         if(!d.held||move>.8){
@@ -59,26 +75,35 @@ export function knuckleGait(root,rig,plant){
       }
       d.held=locked
     }
+    pressure=damp(pressure,(limbs[1].lift-limbs[0].lift)*(1-bound),21,dt)
     active=true
   }
   function hips(p,mix){
     if(!active)return
     const t=T*phase
-    p.x=lerp(p.x,.049*cos(t-.46)+.17*bank,weight)
-    p.y=lerp(p.y,.54+.012*cos(2*t)+bound*(.071-.083*cos(t-.55))-.053*slope+.014*(1-moving)*sin(breath),weight)
+    p.x=lerp(p.x,.049*cos(t-.46)+.17*bank+.052*pressure,weight)
+    p.y=lerp(p.y,.54+.012*cos(2*t)+bound*(.071-.083*cos(t-.55))-.053*slope+.014*(1-moving)*sin(breath)-(rig.mitts?.021:0),weight)
     p.z=lerp(p.z,-.116+.055*bound*sin(t-.55),weight)
-    mix('pelvis',weight,0,-.19*sin(t+.84),.115*cos(t-.24)-.38*bank)
+    mix('pelvis',weight,0,-.19*sin(t+.84),.115*cos(t-.24)-.38*bank-.067*pressure)
   }
   function upper(back,arm){
     if(!active)return
     const t=T*phase,load=cos(t-PI*.37)
-    const pitch=2.22+bound*(-.024+.29*cos(t-.42))-1.28*slope
-    back(weight,pitch,.32*sin(t+.78)+bank,.13*sin(t-.71)-bank,-.34-.14*load*bound+.04*(1-moving)*sin(breath-.7))
+    const pitch=2.22+bound*(-.024+.29*cos(t-.42))-1.28*slope+(rig.mitts?.14:0)
+    back(weight,pitch,.32*sin(t+.78)+bank,.13*sin(t-.71)-bank,-.39-.14*load*bound+.04*(1-moving)*sin(breath-.7))
     for(const d of limbs)if(d.hand)arm(d.side,d.s,weight,-1.74-.51*d.z,.28+.27*d.lift,-.37-.87*d.lift)
+  }
+  function shoulders(mix){
+    if(!active)return
+    for(const d of limbs)if(d.hand&&rig.bones['clavicle_'+d.side]){
+      // Protract for the catch, then roll over the loaded knuckle.
+      mix('clavicle_'+d.side,weight,0,-d.s*(.14+.24*d.z),
+        d.s*(.056+.155*d.lift-.07*d.s*pressure))
+    }
   }
   function ankle(s,x,y,z,pitch){
     if(!active)return {x,y,z,pitch}
-    const d=limbs[s>0?2:3],toe=sin(PI*min(1,d.flight*1.77))**2
+    const d=limbs[s>0?2:3],toe=d.returning*sin(PI*min(1,d.flight*1.77))**2
     return {x:lerp(x,d.x,weight),z:lerp(z,d.z,weight),
       y:lerp(y,.114+.17*toe+(.118+.062*bound)*d.lift,weight),
       pitch:lerp(pitch,1.12*toe-.17*d.lift,weight)}
@@ -86,18 +111,22 @@ export function knuckleGait(root,rig,plant){
   function hand(side,s,fx,fz){
     if(!active)return
     const d=limbs[s>0?0:1],a=root.rotation.y,b=rig.bones['hand_'+side]
-    root.localToWorld(goal.set(d.x,.055+.315*d.lift,d.z))
+    root.localToWorld(goal.set(d.x,(rig.mitts?.009:.055)+.315*d.lift,d.z))
     const p=root.position
     if(state.floor)goal.y+=clamp(state.floor(goal.x,goal.z)-p.y,-.22,.28)
     // Orient the curled fist first. Convert its actual knuckle offset
     // to a wrist target, then solve the elbow, deltoid and wrist twist.
-    wristQ.setFromEuler(euler.set(-.09+.5*sin(T*d.flight),a-s*.48,-s*1.49,'YXZ')).multiply(rig.restWorld.get(b))
-    b.getWorldPosition(offset)
-    rig.bones['middle_02_'+side].getWorldPosition(offset2)
-    offset2.sub(offset).applyQuaternion(b.getWorldQuaternion(inv).invert()).applyQuaternion(wristQ)
+    wristQ.setFromEuler(euler.set(-.09+.5*d.returning*sin(T*d.flight),a-s*(.48+.32*d.lift)+bank*d.reach,-s*(1.49-.31*d.lift),'YXZ')).multiply(rig.restWorld.get(b))
+    if(rig.mitts){
+      offset2.set(s*rig.mitts[side],0,0).applyQuaternion(inv.copy(rig.restWorld.get(b)).invert()).applyQuaternion(wristQ)
+    }else{
+      b.getWorldPosition(offset)
+      rig.bones['middle_02_'+side].getWorldPosition(offset2)
+      offset2.sub(offset).applyQuaternion(b.getWorldQuaternion(inv).invert()).applyQuaternion(wristQ)
+    }
     goal.sub(offset2)
     plant({fx,fz},{target:goal,s,side,weight})
     b.quaternion.slerp(wristQ.premultiply(b.parent.getWorldQuaternion(inv).invert()),weight)
   }
-  return {begin,hips,upper,ankle,hand,get contact(){return contact}}
+  return {begin,hips,upper,ankle,hand,shoulders,get contact(){return contact}}
 }
