@@ -7,8 +7,8 @@ import {expand} from './blueprints.js'
 import {distanceTo} from '../ape/parkour.js'
 const {abs,min,max,round,hypot,sin,cos,PI}=Math
 export const parts=new Map(pieces.map(p=>[p.id,p]))
-export const edgeKind=new Set(['wall','window','door','half','stonewall','fence','spikes','gable','pediment','parapet','gate'])
-export const tall=new Set(['wall','window','door','stonewall','gate'])
+export const edgeKind=new Set(['wall','window','leaded','door','half','stonewall','fence','spikes','gable','pediment','parapet','gate'])
+export const tall=new Set(['wall','window','leaded','door','stonewall','gate'])
 export const deck=p=>p.k==='floor'||p.k==='foundation'
 const mat=k=>k==='runner'||k==='sunrug'
 export const zone=(x,z)=>abs(x)>half-2||abs(z)>half-2?'Beyond the mire':

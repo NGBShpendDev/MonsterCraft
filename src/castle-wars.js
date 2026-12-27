@@ -4,16 +4,20 @@ import * as T from 'three'
 import {height,nearby} from './world.js'
 import {cameraBlocked,distanceTo} from '../ape/parkour.js'
 import {parts,zone} from './construction.js'
+import {warMap} from './war-map.js'
 import {sound} from '../ape/foley.js'
 const {sin,cos,atan2,min,max,hypot,abs,ceil,PI}=Math
-const durability={bastion:245,gate:165,stonewall:210,parapet:120,wall:100,door:80,window:80,half:60,fence:55,spikes:75}
+const durability={bastion:245,gate:165,stonewall:210,parapet:120,wall:100,door:80,window:80,leaded:105,half:60,fence:55,spikes:75}
 const waves=[['imp','imp','ghoul'],['ghoul','imp','ghoul','imp'],['brute','ghoul','brute','imp','imp']]
+const nightwatch=[['brute','ghoul','ghoul','imp'],['brute','brute','ghoul','ghoul','imp','imp'],['brute','brute','brute','ghoul','ghoul','ghoul','imp','imp']]
+const elite=b=>b?.k==='nightfire'
 const gap=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const point=(p,h=1)=>new T.Vector3(p.x,p.y+h,p.z)
 export function createCastleWars(G,B){
   let state=null,local=null,next=0,pulse=0,readyAt=0
   const damage=new Map(),bar=document.createElement('div')
   bar.id='siege';bar.hidden=true;document.getElementById('hud').append(bar)
+  const map=warMap(G,B,bar,damage)
   const flag=()=>B.list.get(state?.id)
   const raiders=()=>G.beasts.filter(m=>m.spot==='siege'&&!m.dead&&!m.gone)
   const near=(b,r=55)=>b&&gap(G.p,b)<=r
@@ -25,8 +29,10 @@ export function createCastleWars(G,B){
     if(terminal){
       if(state&&near(b)){
         if(o.phase==='won'&&!G.player.dead){
-          G.coins(90);G.xp(120,'maker');G.stat('sieges')
-          G.hud.banner('Keep defended','90 coins · 120 Maker XP')
+          const coin=elite(b)?165:90,xp=elite(b)?200:120
+          G.coins(coin);G.xp(xp,'maker');G.stat('sieges')
+          if(elite(b))G.stat('nightwatch')
+          G.hud.banner(elite(b)?'Nightwatch held':'Keep defended',coin+' coins · '+xp+' Maker XP')
         }else G.hud.banner(o.phase==='lost'?'Standard fallen':'Siege ended','Your fort has been restored')
       }
       for(const id of damage.keys()){const q=B.list.get(id);if(q)B.breach(q,false)}
@@ -35,13 +41,17 @@ export function createCastleWars(G,B){
       return
     }
     if(!b)return
-    if(near(b)&&state?.phase!==o.phase&&o.phase==='fight')G.hud.banner('Wave '+o.wave,'Defend the war standard')
+    if(near(b)&&state?.phase!==o.phase&&o.phase==='fight')G.hud.banner('Wave '+o.wave,elite(b)?'Protect the ember beacon':'Defend the war standard')
     state=o
     let weakest=null,ratio=1
     for(const [id,hp] of o.hits){
       const q=B.list.get(id)
       if(!q||!durability[q.k])continue
-      if(!hp&&!q.piece.hidden&&near(q))G.hud.toast(parts.get(q.k).name+' breached · Host can repair with E')
+      if(!hp&&!q.piece.hidden&&near(q)){
+        G.fx.emit(point(q,1.6),0xff9b41,3,21)
+        G.hud.toast(parts.get(q.k).name+' breached · Host can repair with E')
+      }
+      if(hp&&q.piece.hidden&&near(q))G.fx.seal(point(q,.15),0x64e3bb,2)
       if(damage.get(id)!==hp)soundAt(q)
       if(hp/durability[q.k]<ratio){weakest=q;ratio=hp/durability[q.k]}
       B.breach(q,hp===0);damage.set(id,hp)
@@ -54,8 +64,11 @@ export function createCastleWars(G,B){
       const dir=['N','NE','E','SE','S','SW','W','NW'][(8+Math.round(angle*4/PI))%8]
       alert='<span>'+dir+' · '+parts.get(weakest.k).name+' '+(ratio?ceil(ratio*100)+'%':'breached')+'</span>'
     }
-    bar.innerHTML='<div><b>Castle Wars</b> Wave '+o.wave+' / 3 <span>'+detail+'</span></div>'+
-      '<div class="siegeMeter"><i style="width:'+o.hp/3+'%"></i></div><small>'+alert+'Standard '+o.hp+' / 300 · '+Math.round(gap(G.p,b))+' m away</small>'
+    map.draw(b,true)
+    bar.classList.toggle('critical',o.hp<=100)
+    bar.classList.toggle('elite',elite(b))
+    map.label.innerHTML='<div><b>'+(elite(b)?'Nightwatch':'Castle Wars')+'</b> Wave '+o.wave+' / 3 <span>'+detail+'</span></div>'+
+      '<div class="siegeMeter"><i style="width:'+o.hp/3+'%"></i></div><small>'+alert+(elite(b)?'Beacon ':'Standard ')+o.hp+' / 300 · '+Math.round(gap(G.p,b))+' m away</small>'
   }
   function publish(phase=local.phase){
     const a=local
@@ -67,7 +80,7 @@ export function createCastleWars(G,B){
     if(abs(b.y-height(b.x,b.z))>2)return G.hud.toast('Place the standard near ground level')
     local={id:b.id,wave:1,hp:300,phase:'ready',timer:8}
     publish()
-    G.hud.banner('Castle Wars','Defend the standard through three waves')
+    G.hud.banner(elite(b)?'Nightwatch':'Castle Wars',elite(b)?'Hold the beacon through three elite waves':'Defend the standard through three waves')
   }
   let confirmUntil=0
   function offer(b){
@@ -81,10 +94,10 @@ export function createCastleWars(G,B){
     }
     if(!G.net.auth)return ['Castle Wars · Only the host can start',()=>G.hud.toast('Ask the host to start a siege')]
     if(G.t<readyAt)return ['Regroup · '+ceil(readyAt-G.t)+'s',()=>{}]
-    return ['Start Castle Wars · 3 waves',()=>start(b)]
+    return [elite(b)?'Start Nightwatch · 3 elite waves':'Start Castle Wars · 3 waves',()=>start(b)]
   }
   function wave(b){
-    const kinds=waves[local.wave-1].slice()
+    const kinds=(elite(b)?nightwatch:waves)[local.wave-1].slice()
     for(let i=1;i<G.players().length;i++)kinds.push('ghoul')
     for(const [i,kind] of kinds.entries()){
       let made=false
@@ -100,6 +113,7 @@ export function createCastleWars(G,B){
     local.timer=105;local.phase='fight';publish()
   }
   function tick(dt){
+    if(state)map.draw(flag())
     if(G.net.auth&&state&&!local){
       // A successor may take over before the first monster snapshot arrives.
       // End cleanly instead of treating an empty list as a cleared wave.

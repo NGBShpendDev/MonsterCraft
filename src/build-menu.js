@@ -24,29 +24,8 @@ const descriptions={
   table:'Serve cooked food for stamina and protection. Comfort extends the effect.',
   banner:'Mark your camp on the world map.'
 }
-const labels={Base:'Foundations',Roofs:'Roofing',Living:'Home'}
-const help={
-  Plans:'Turn with R. The full cost includes every piece. You can edit each one after building.',
-  Castle:'Use E at a war standard to defend against three waves. The host can repair damaged walls. All damage clears after battle.',
-  Decor:'Add different decorations around a covered bed or table to improve comfort. X switches the quarter-metre grid on and off.',
-  Living:'A floor, two walls and a roof give one comfort. Each different decoration nearby adds one more, up to four.'
-}
-export function buildMenu(G,category,pic){
-  const B=G.build,cats=['Plans','Base','Walls','Roofs','Living','Decor','Castle']
-  const cat=cats.includes(category)?category:'Plans'
-  const cards=pieces.map((p,i)=>{
-    if(p.cat!==cat)return ''
-    const bill=B.cost(p)
-    const costs=Object.entries(bill).map(([k,n])=>'<span class="'+(G.count(k)<n?'short':'')+'">'+G.count(k)+'/'+n+' '+items[k].name+'</span>').join('')
-    return `<button data-do="bpick" data-v="${i}" class="bc-card ${B.index===i?'on':''}">
-      ${pic('b-'+p.id)}<span><b>${p.name}</b><small>${p.desc||descriptions[p.id]}</small>
-      <span class="bc-price">${costs}</span></span></button>`
-  }).join('')
-  return `<div class="bc-head"><h2>Builder’s book</h2><span>In pack / needed</span></div>
-    <nav class="pills">${cats.map(k=>`<button class="${k===cat?'on':''}" data-do="bcat" data-v="${k}">${labels[k]||k}</button>`).join('')}</nav>
-    <p class="bc-help">${help[cat]||'Choose a piece to preview. Green means ready to build. Click to place, or B to leave.'}</p>
-    <div class="bc-cards ${cat==='Plans'?'plans':''}">${cards}</div>`
-}
+import {book} from './workbook.js'
+export const buildMenu=(G,category,pic)=>book(G,category,pic,descriptions)
 export function buildBar(G,pic,cost){
   const B=G.build,p=pieces[B.index]
   const tips={remove:'Click to salvage · E to move furniture',dig:'Hold click to dig · Scroll to resize',raise:'Hold click to raise · 1 clay · Scroll to resize'}
@@ -58,7 +37,7 @@ export function buildBar(G,pic,cost){
     const q=pieces[(B.index+d+pieces.length)%pieces.length]
     return `<div class="${d?'':'on'}">${pic('b-'+q.id)}<small>${q.name}</small></div>`
   }).join('')
-  const tip=B.moving?'Click to move · Right click to cancel':'Scroll to choose · Click to place'
+  const tip=B.moving?'Click to move · Right click to cancel':'Scroll · Click to place · Right click to copy'
   return head+'<div class="strip">'+strip+'</div><div class="costs">'+(B.moving?'':cost(G,B.cost(p)))+
     '<span class="tip">'+tip+' · R turn'+(p.free?' · X grid '+(B.grid?'on':'off'):'')+'</span></div>'
 }

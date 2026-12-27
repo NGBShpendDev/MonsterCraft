@@ -24,7 +24,7 @@ export function allowFort(o,w,host){
     const parts=planParts(o),ids=new Set(w.builds.map(b=>b.id))
     return w.builds.length+parts.length<=4000&&parts.every(b=>!ids.has(b.id)&&[b.x,b.y,b.z].every(coord))
   }
-  if(o.k==='siege')return host&&(['lost','ended'].includes(o.phase)||w.builds.some(b=>b.id===o.id&&b.k==='standard'))
+  if(o.k==='siege')return host&&(['lost','ended'].includes(o.phase)||w.builds.some(b=>b.id===o.id&&['standard','nightfire'].includes(b.k)))
   const b=w.builds.find(b=>b.id===o.id)
   return o.k==='gate'?b?.k==='gate':!!byKind.get(b?.k)?.free
 }

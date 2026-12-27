@@ -1,0 +1,142 @@
+/* The builder's book borrows the folio frame and its contrast settings. */
+#menu.p-construction .frame{width:min(1180px,96vw);height:min(740px,94vh)}
+#menu.p-construction .frame main{display:flex;padding:0;min-height:0;overflow:hidden}
+.workbook{display:grid;grid-template-columns:168px minmax(0,1fr) minmax(328px,33%);height:100%;width:100%;min-height:0;min-width:0;flex:1;text-align:left;color:var(--ink);background:linear-gradient(145deg,#112d27,#081c1b)}
+.workbook svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.workbook button{display:flex;justify-content:center;align-items:center;gap:7px;border:1px solid var(--line);box-shadow:none;color:inherit;border-radius:5px;padding:8px 11px;font:600 13px inter;letter-spacing:normal;background:#08191585;white-space:normal}
+.workbook button:hover{background:#254b40;border-color:var(--gold)}
+.workbook .shelves{display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--line);padding:20px 10px;overflow:auto;background:#03130f66}
+.workbook .shelves b{font:600 15px cinzel;color:var(--gold);padding:4px 0 17px 7px}
+.workbook .shelves button{justify-content:flex-start;background:none;gap:11px;color:#becdc1;text-align:left;padding:13px 9px;border-color:transparent}
+.workbook .shelves button:last-child{margin-top:9px;border-top:1px solid var(--line)}
+.workbook .shelves .current,.workbook .shelves button:hover{color:#ffdd98;background:linear-gradient(90deg,#c6a25732,#ad853510);box-shadow:inset 2px 0 #d7ab58}
+.workbook .catalogue{display:flex;flex-direction:column;gap:15px;padding:20px 16px;min-height:0;min-width:0}
+.workbook .search-line,.workbook .search-line label,.workbook .shelf-title,.workbook .draft-actions,.workbook .quantity{display:flex;align-items:center;gap:9px}
+.search-line label{flex:1;min-width:0;color:var(--dim);border:1px solid var(--line);border-radius:6px;background:#05141194;padding-inline:10px}
+#menu .workbook input{background:transparent;box-shadow:none;border:none;padding:0;width:100%;height:36px;font:14px inter;color:var(--ink);min-width:0}
+.workbook .search-line button{height:38px}
+.workbook [aria-pressed=true]:is([data-pin],[data-ready]){color:#ffdf9b;background:#5e4a22aa;border-color:#dcb873}
+.workbook .shelf-title{justify-content:space-between}
+.workbook h2{font:600 22px/1.22 cinzel;margin:0;color:var(--ink)}
+.workbook .match-count{color:var(--dim);font-size:12px}
+.workbook .samples{display:grid;align-content:start;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));overflow:auto;min-height:0;padding:1px 4px 1px 1px}
+.workbook .sample{position:relative;min-width:0}
+.workbook button.bc-card{width:100%;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:4px;color:inherit;min-height:100%;background:linear-gradient(180deg,#3952456b,#112521);padding:7px 3px 12px}
+.workbook .bc-card>.pic{width:min(112px,88%);height:auto;aspect-ratio:1;border:none;border-radius:12px;mask-image:radial-gradient(ellipse,#000 49%,transparent 72%)}
+.workbook .bc-card strong{font-size:14px;text-align:center;line-height:1.3}
+.workbook .bc-card small{font-size:11px;margin:0;font-weight:500;color:#bdcbbf}
+.workbook .bc-card small.yes{color:#90e7ba}
+.workbook .chosen .bc-card,.workbook .bc-card:hover{border-color:#e6bc6a;background:linear-gradient(#424b32,#2e3b2c);box-shadow:inset 0 0 0 1px #c7994977}
+.workbook .chosen strong{color:#ffe4ab}
+.workbook .sample :is(.bookmark,.quickpick){position:absolute;top:4px;width:29px;height:29px;color:#c3d4c6;padding:0;background:transparent;border-color:transparent}
+.workbook .bookmark{left:2px}
+.workbook .sample .quickpick{right:2px;font-size:19px}
+.workbook .sample :is(.quickpick,.bookmark):hover{background:#09221d;color:var(--gold)}
+.workbook .bookmark[aria-pressed=true] svg{color:#edbd61;fill:currentColor}
+.workbook .rest-note{grid-column:1/-1;padding:18px;color:var(--dim);line-height:1.5}
+.workbook .model-card{min-height:0;display:grid;grid-template-rows:minmax(140px,38%) minmax(0,1fr) auto;border-left:1px solid var(--line);background:#071b18}
+.model-stage{position:relative;overflow:hidden;background:linear-gradient(90deg,#abd5b307 1px,transparent 1px),linear-gradient(#abd5b307 1px,transparent 1px),radial-gradient(ellipse at 50% 42%,#406051,#132f2a 73%);background-size:23px 23px,23px 23px,auto;border-bottom:1px solid var(--line)}
+.model-stage:before{content:"";position:absolute;bottom:12%;left:15%;width:70%;height:19%;background:radial-gradient(ellipse,#011711b0,transparent 71%);pointer-events:none}
+.maquette{position:absolute;inset:0;display:grid;place-items:center;cursor:grab}
+.maquette .pic{width:145px;height:145px}
+.maquette canvas{display:block;position:absolute;width:100%;height:100%;object-fit:contain;touch-action:none}
+.maquette:active{cursor:grabbing}
+.model-caption,.model-stage .drag{position:absolute;color:#dae7d8;left:13px;top:13px;font-size:11px;pointer-events:none;letter-spacing:.5px;text-shadow:0 2px 3px black}
+.model-stage .drag{top:auto;bottom:11px}
+.workbook .spin{position:absolute;right:10px;top:9px;display:flex;gap:6px}
+.workbook .spin button{padding:6px;font-size:11px}
+.workbook .bill{overflow:auto;padding:15px 19px;min-height:0}
+.workbook .bill h2{color:var(--gold)}
+.workbook .bill p{color:#ced7cd;font-size:13px;line-height:1.5;margin:5px 0 13px}
+.workbook .quantity{padding-top:9px;border-top:1px solid var(--line);margin-bottom:10px}
+.workbook .quantity b{margin-right:auto;text-transform:uppercase;color:#b1c7b9;font-size:11px;letter-spacing:1.3px}
+.workbook .quantity button{padding:0;width:26px;height:26px;font-size:16px}
+.quantity output{font-size:13px;font-variant-numeric:tabular-nums}
+.workbook .resources{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.workbook .resources div{display:flex;align-items:center;gap:8px;font-size:12px;color:#d8e4d9}
+.workbook .resources .pic{width:33px;height:33px;border-radius:4px}
+.workbook .resources b{display:block;margin-top:2px;color:#91eac3}
+.workbook .resources .scarce b{color:#ffaf8d}
+.workbook .draft-actions{padding:13px 16px;border-top:1px solid var(--line)}
+.workbook .draft-actions button{height:41px}
+.workbook .draft-actions .lay{flex:1;color:#1b241c;background:linear-gradient(#f5d898,#deb06a);font-size:14px}
+.workbook .draft-actions .lay:hover{filter:brightness(1.16)}
+@media(max-width:1060px){
+  .workbook{grid-template-columns:142px 1fr 305px}
+  .workbook .shelves button{gap:6px;font-size:12px}
+  .workbook .shelves b{font-size:13px}
+  .workbook .samples{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-height:720px){
+  .workbook .model-card{grid-template-rows:32% minmax(0,1fr) auto}
+  .workbook .shelves,.workbook .catalogue,.workbook .bill,.workbook .draft-actions{padding:9px}
+  .workbook .shelves button{padding-block:8px}
+  .workbook .bc-card>.pic{width:85px}
+  .workbook .resources{gap:5px}
+  .workbook .quantity{padding-top:5px;margin-bottom:5px}
+}
+@media(max-width:840px){
+  .workbook{grid-template-columns:1fr minmax(276px,44%);grid-template-rows:47px minmax(0,1fr)}
+  .workbook .shelves{flex-direction:row;grid-column:1/-1;padding:4px 7px;border-bottom:1px solid var(--line)}
+  .workbook .shelves b,.workbook .shelves svg{display:none}
+  .workbook .shelves button:last-child{margin:0;border-color:transparent}
+  .workbook .catalogue{padding:10px;gap:9px}
+  .workbook .bill{padding:10px}
+  .workbook .search-line svg{display:none}
+  .workbook .sample .bc-card strong{font-size:12px}
+}
+@media(max-width:580px){
+  .workbook{grid-template-columns:1fr;grid-template-rows:45px 45% 1fr}
+  .workbook .model-card{grid-template-columns:37% 1fr;grid-template-rows:1fr auto}
+  .workbook .model-stage{grid-row:1/-1}
+  .workbook .draft-actions{padding:4px;gap:4px}
+  .workbook .draft-actions button{padding:4px;font-size:12px;height:33px}
+  .workbook .resources{grid-template-columns:1fr}
+  .workbook .model-caption{display:none}
+  .workbook .samples{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .workbook .sample .bc-card{padding-top:16px}
+  .workbook .shelf-title{display:none}
+  .workbook .bc-card>.pic{width:80%}
+}
+#hud #track .supply{border-left:2px solid #71d2ab;padding:9px 12px;background:linear-gradient(105deg,#0b221fed,#0e231fec)}
+#hud #track .supply progress{accent-color:#6bd4ad;width:100%;height:8px;margin:7px 0}
+#hud #track .supply~.tipbox{display:none}
+#hud #siege:not([hidden]){display:flex;align-items:center;padding:6px 12px 6px 5px;gap:12px;width:min(474px,52vw);border-radius:5px;background:linear-gradient(105deg,#06201ff5,#0e231fe8);border-color:#dac2919c;box-shadow:0 7px 16px #0005}
+#hud #siege.elite{background:linear-gradient(105deg,#251a1af7,#402114eb);border-color:#e58d59}
+#siege canvas{width:80px;height:80px;flex:none}
+#siege section{flex:1;min-width:0}
+#hud #siege b{font-size:16px}
+#hud #siege .siegeMeter{height:8px;margin:8px 0;background:#030c0c}
+#hud #siege .siegeMeter i{background:linear-gradient(90deg,#53cfa7,#b6eabd)}
+#hud #siege.elite .siegeMeter i{background:linear-gradient(90deg,#de7135,#ffd68c)}
+#hud #siege.critical .siegeMeter i{background:#ff5d45}
+#hud #siege small{font-size:12px;color:#fff2d9}
+#hud #siege span{padding-top:1px}
+#hud #siege small span{color:#ffbb85}
+#hud #siege.critical{border-color:#f85f42}
+#hud #buildbar{gap:0;bottom:15px;border:1px solid #dbb97988;border-radius:6px;box-shadow:0 6px 18px #0005;background:#081b19f2}
+#hud #buildbar :is(.tools,.strip,.costs){background:none;border:none}
+#hud #buildbar .tools{font-size:12px;padding-block:7px}
+#hud #buildbar .strip{border-block:1px solid var(--line);padding:6px 10px;gap:4px}
+#hud #buildbar .strip>div{min-height:73px;background:#ffffff03;display:flex;align-items:center;justify-content:center;flex-direction:column;border-radius:4px;width:105px;padding:3px 0;gap:2px;opacity:.86}
+#hud #buildbar .strip>div.on{opacity:1;transform:none;background:linear-gradient(#71582c55,#b28a3744);border:1px solid #e6b967}
+#hud #buildbar .strip small{font-size:11px}
+#hud #buildbar .costs{padding:6px 10px;max-width:565px;font-size:12px}
+#hud #buildbar .tip{font-size:11px;display:block;flex-basis:100%;text-align:center;color:#cecbb6}
+@media(max-width:990px){
+  #hud #siege:not([hidden]){gap:6px;font-size:11px}
+  #hud #siege canvas{height:60px;width:60px}
+  #hud #siege b{font-size:13px}
+  #hud #siege small{font-size:11px}
+  #hud #buildbar .strip>div{width:88px}
+}
+@media(max-width:760px){
+  #hud #siege:not([hidden]){top:78px;width:min(410px,74vw)}
+  #hud #siege span{display:block;float:none}
+  #hud #buildbar .strip>div:first-child,#hud #buildbar .strip>div:last-child{display:none}
+  #hud #buildbar .tools{flex-wrap:wrap;justify-content:center}
+  #hud #buildbar .costs{max-width:min(410px,94vw)}
+}
+@media(min-height:751px) and (min-width:1070px){
+  .workbook .sample .bc-card>.pic{width:min(133px,92%)}
+}

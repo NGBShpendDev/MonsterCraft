@@ -1,3 +1,4 @@
+@import url('./src/workbook.css');
 @font-face{font-family:cinzel;src:url(fonts/cinzel-400.woff2);font-weight:400}
 @font-face{font-family:cinzel;src:url(fonts/cinzel-600.woff2);font-weight:600}
 @font-face{font-family:cinzel;src:url(fonts/cinzel-700.woff2);font-weight:700}
@@ -17,7 +18,7 @@ button:disabled{opacity:.42;cursor:default}button.on{border-color:var(--gold);ba
 button.big{background:var(--gold);color:#1c1608;border-color:var(--gold);font-weight:700}button.big:hover:not(:disabled){background:#ffdc8c}
 kbd{font:600 11px/1 inter;display:inline-block;padding:4px 6px;border:1px solid #ffffff4a;border-radius:4px;background:#00000070;color:#fff}
 .glyph{width:1.5em;height:1.5em;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.pic{display:inline-block;width:44px;height:44px;border-radius:6px;background-color:#1a231a;background-repeat:no-repeat;flex:none;vertical-align:middle}.pic.atlas{background-image:url(icons/atlas.webp?v=keep1)}
+.pic{display:inline-block;width:44px;height:44px;border-radius:6px;background-color:#1a231a;background-repeat:no-repeat;flex:none;vertical-align:middle}.pic.atlas{background-image:url(icons/atlas.webp?v=guild2)}
 .dim{color:var(--dim)}.good{color:var(--good)}.coin::before{content:'';display:inline-block;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff0b8,#e2a93c 60%,#94641a);margin-right:6px;vertical-align:-1px}
 #ui{position:fixed;inset:0;pointer-events:none;user-select:none}#ui button,#ui input,#ui select,#ui label,#ui canvas,#ui .list,#ui .grid,#menu,#title,#dead,#talk>div{pointer-events:auto}
 #hud{position:absolute;inset:0;text-shadow:0 1px 3px #000c;transition:opacity .2s}#hud.dim{opacity:0}

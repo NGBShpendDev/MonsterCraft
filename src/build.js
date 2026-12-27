@@ -9,6 +9,8 @@ import {createCastleWars} from './castle-wars.js'
 import {createHouse} from './house.js'
 import {pieces,items} from './items.js'
 import {plans,materials} from './blueprints.js'
+import {carpentry,motes} from './carpentry.js'
+import {guildArt,finish} from './guild-art.js'
 import {fortArt} from './fort-art.js'
 import {sound} from '../ape/foley.js'
 const {sin,cos,PI,round,abs,max,min,hypot}=Math,C=3,H=2.8,wood=0xb99a76,dark=0x7d6248,light=0xd9b98d
@@ -17,7 +19,7 @@ const planks=(b,w,h,y,d,o={})=>{const n=round(w/.375);for(let i=0;i<n;i++)b.box(
 const frame=(b,h=H)=>{for(const s of [-1,1])b.box(s*(C/2-.08),0,0,.17,h,.2,{l:L.beam,c:dark});b.box(0,h-.17,0,C,.17,.2,{l:L.beam,c:wood});b.box(0,0,0,C,.14,.2,{l:L.beam,c:wood})}
 const W=(top=H,o={})=>({x:0,z:0,w:C/2,d:.11,top,...o})
 export const pieceArt={
-  ...fortArt,
+  ...fortArt,...guildArt,
   foundation(b){b.box(0,-3.2,0,C,3.1,C,{l:L.stone,c:0xb9b3a4,b:.03});for(let i=0;i<8;i++)b.box(-C/2+(i+.5)*C/8,-.1,0,C/8-.01,.1,C,{l:L.plank,c:b.pick([wood,0xa88a68,0xc4a67e]),g:'z'});for(const s of [-1,1]){b.box(0,-.24,s*(C/2-.06),C+.04,.22,.16,{l:L.beam,c:dark});b.box(s*(C/2-.06),-.24,0,.16,.22,C+.04,{l:L.beam,c:dark})}return [{x:0,z:0,w:C/2,d:C/2,top:0,ramp:0}]},
   floor(b){for(let i=0;i<8;i++)b.box(-C/2+(i+.5)*C/8,-.1,0,C/8-.01,.1,C,{l:L.plank,c:b.pick([wood,0xa88a68,0xc4a67e]),g:'z'});for(const k of [-1,0,1])b.box(0,-.26,k*(C/2-.1),C,.17,.15,{l:L.beam,c:dark});return [{x:0,z:0,w:C/2,d:C/2,top:0,bottom:-.26}]},
   wall(b){frame(b);planks(b,C-.3,H-.3,.14,.11);b.beam([-C/2+.2,.2,.09],[C/2-.2,H-.3,.09],.12,{c:dark});return [W()]},
@@ -41,6 +43,9 @@ export const pieceArt={
   planter(b){b.box(0,0,0,1.5,.42,.7,{l:L.plank,c:0x9c7350});b.box(0,.38,0,1.36,.06,.56,{l:L.earth,c:0x4a3626});for(let i=0;i<9;i++){const x=-.6+(i%5)*.3,z=i>4?.14:-.14;for(let k=0;k<4;k++)b.beam([x,.42,z],[x+b.r(-.16,.16),.42+b.r(.2,.42),z+b.r(-.13,.13)],.035,{l:L.cloth,c:b.pick([0x4f7a36,0x7f9a3c,0x5f8f3a]),t2:.01})}return [{x:0,z:0,w:.75,d:.35,top:.45}]},
   table(b){b.box(0,.74,0,1.8,.1,.95,{l:L.plank,c:light,g:'x'});for(const x of [-.75,.75])for(const z of [-.36,.36])b.box(x,0,z,.11,.74,.11,{l:L.beam,c:dark});b.cyl(.3,.84,.1,.08,.1,.16,{l:L.brick,c:0xc97a4e,n:9});b.cyl(-.35,.84,-.1,.17,.2,.05,{l:L.brick,c:0x5d7a80,n:11});for(const s of [-1,1])b.box(0,.4,s*.85,1.6,.08,.3,{l:L.plank,c:wood,g:'x'}),b.box(-.6,0,s*.85,.1,.4,.24,{l:L.beam,c:dark}),b.box(.6,0,s*.85,.1,.4,.24,{l:L.beam,c:dark});return [{x:0,z:0,w:.9,d:.48,top:.84}]},
   banner(b){b.cyl(0,-.5,0,.06,.05,4.2,{l:L.bark,c:wood,n:7});b.beam([-.1,3.5,0],[1.0,3.5,0],.06,{c:dark});b.cloth([.05,3.46,.02],[.95,3.46,.02],[.95,1.7,.06],[.05,1.7,.06],.08,{c:cloths[3],stripe:0xe9dcc0,n:6,m:8});return []}}
+for(const [k,draw] of Object.entries(pieceArt)){
+  pieceArt[k]=b=>{const solids=draw(b);finish(k,b);return solids}
+}
 for(const plan of plans)pieceArt[plan.id]=b=>{
   for(const p of plan.tiles)b.at(p.x,p.y,p.z,p.r*PI/2,0,0,1,()=>pieceArt[p.k](b))
   return []
@@ -70,13 +75,14 @@ export function createBuild(G,surfaces){
       }
       list.set(o.id,q)
       B.breach(q,false)
-      const light={bastion:[4.45,10],torch:[1.75,11],campfire:[.6,16],lamp:[1.5,12],books:[2.2,6],lily:[1,4]}[o.k]
+      const light={nightfire:[2.44,19],hearth:[.84,12],iris:[1.46,7],leaded:[1.38,4],bastion:[4.45,10],torch:[1.75,11],campfire:[.6,16],lamp:[1.5,12],books:[2.2,6],lily:[1,4]}[o.k]
       if(light){
-        q.lamp={x:o.x,y:o.y+light[0],z:o.z,c:o.k==='lily'?0xff937c:0xffb070,p:light[1]}
+        q.lamp={x:o.x,y:o.y+light[0],z:o.z,c:o.k==='iris'?0x43ddd7:o.k==='lily'?0xff937c:0xffb070,p:light[1]}
         G.town.extra.push(q.lamp)
       }
+      if(o.k==='hearth')G.town.smokes.push(q.smoke=[o.x,o.y+2.6,o.z,.42])
       if(o.k==='campfire')G.town.smokes.push(q.smoke=[o.x,o.y+1,o.z,.8])
-      const station={campfire:'cook',bench:'bench',bed:'bed',chest:'store',planter:'planter',table:'table',gate:'gate',ballista:'ballista',standard:'standard'}[o.k]
+      const station={nightfire:'nightfire',wardrum:'wardrum',quiver:'quiver',loom:'loom',bath:'bath',hearth:'cook',campfire:'cook',bench:'bench',bed:'bed',chest:'store',planter:'planter',table:'table',gate:'gate',ballista:'ballista',standard:'standard'}[o.k]
       if(station){
         q.station={kind:station,x:o.x,y:o.y,z:o.z,r:o.k==='campfire'?2.2:1.9,built:o.id}
         G.town.stations.push(q.station)
@@ -100,7 +106,7 @@ export function createBuild(G,surfaces){
     remove(id){const q=list.get(id);if(!q)return;P.remove(q.piece);if(q.leaf){P.remove(q.leaf);gates.delete(q)}q.solids.forEach(removeSolid);const rm=(l,x)=>{const i=l.indexOf(x);if(i>=0)l.splice(i,1)};if(q.lamp)rm(G.town.extra,q.lamp);if(q.station)rm(G.town.stations,q.station);if(q.smoke)rm(G.town.smokes,q.smoke);if(q.flat){cover(q.x,q.z,q.flat,false,G.flora.variants);G.flora.refresh()}list.delete(id);return q},
     clear(){for(const id of [...list.keys()])B.remove(id)},
     toggle(on=!B.active){
-      B.active=on;B.moving=null;ghost.visible=brush.visible=false
+      B.active=on;B.moving=null;B.survey();B.hint='';ghost.visible=brush.visible=false
       G.combat.cancel();G.combat.lock=null;G.hud.build();sound('take')
     },
     choose(i){B.index=i;B.tool='build';B.moving=null;rot=0;G.hud.build()},
@@ -108,7 +114,9 @@ export function createBuild(G,surfaces){
     grid:true
   }
   const {planSpot,freeSpot}=placement(G,B)
+  const sparkle=motes(G,B)
   B.update=dt=>{
+    sparkle()
     for(const q of gates){
       const lift=q.open?min(2.18,q.lift+dt*4):max(0,q.lift-dt*5.5)
       q.leaf.c.y+=lift-q.lift;q.leaf.m.elements[13]=q.y+lift;q.lift=lift
@@ -119,16 +127,25 @@ export function createBuild(G,surfaces){
   B.practice=()=>{
     // Only boot calls this in a temporary solo game. No character or
     // world is written and no materials enter normal progression.
+    const elite=new URLSearchParams(location.search).has('nightwatch')
     const spot=planSpot(parts.get('court'),{x:25.5,z:264},0)
     G.world.op({k:'plan',plan:'court',id:'practice',x:spot.x,y:+spot.y.toFixed(2),z:spot.z,r:0})
-    Object.assign(G.save.bag,{wood:240,fibre:160,stone:240,clay:70,ore:25,resin:24,herb:20,silk:20,petal:20,arrow:96,bone:24})
+    if(elite){
+      const standard=[...list.values()].find(p=>p.k==='standard')
+      G.world.op({k:'unbuild',id:standard.id})
+      for(const [k,x,z,h] of [['nightfire',0,0,0],['wardrum',2.95,1.16,0],['quiver',-1.27,-3.86,2.8],['iris',-2.8,3,0]]){
+        G.world.op({k:'build',o:{id:'demo-'+k,k,x:spot.x+x,y:+(spot.y+h).toFixed(2),z:spot.z+z,r:0}})
+      }
+    }
+    Object.assign(G.save.bag,{hide:12,crystal:4,wood:240,fibre:160,stone:240,clay:70,ore:25,resin:24,herb:20,silk:20,petal:20,arrow:96,bone:24})
     G.save.arms.push('broadsword','woodbow')
     Object.assign(G.save,{weapon:'broadsword',bow:'woodbow',hand:'melee'})
-    G.player.reset(25.5,270.43,0);G.player.zoom=7;G.player.pitch=.28;G.world.clock=.38;G.refresh()
-    G.hud.banner('Castle Wars practice','E to lift the gate · E at the standard to start')
+    G.player.reset(25.5,270.43,0);G.player.zoom=7;G.player.pitch=.28;G.world.clock=elite?.733:.38;G.refresh()
+    G.hud.banner(elite?'Nightwatch practice':'Castle Wars practice',elite?'Open the gate · Press E at the beacon':'E to lift the gate · E at the standard to start')
   }
   B.war=createCastleWars(G,B)
   B.house=createHouse(G,B)
+  carpentry(G,B,surfaces)
   function cast(){ // march the view ray to the ground or a built surface
     G.camera.getWorldDirection(ray.d);ray.o.copy(G.camera.position);const start=G.player.arm*.9,q=V();let hit=null;for(let t=start;t<start+11;t+=.12){q.copy(ray.o).addScaledVector(ray.d,t);if(q.y<max(height(q.x,q.z),-.4)){hit=q.clone();break}
       for(const p of list.values()){if(p.k!=='foundation'&&p.k!=='floor')continue;if(abs(q.x-p.x)<C/2&&abs(q.z-p.z)<C/2&&q.y<p.y&&q.y>p.y-.35){hit=q.clone();hit.y=p.y;hit.on=p;break}}if(hit)break}
@@ -190,6 +207,13 @@ export function createBuild(G,surfaces){
     if(I.hit('build')){B.toggle();return}
     if(!B.active)return
     if(I.hit('lock')){G.ui.open('construction',pieces[B.index].cat);return}
+    if(!B.moving&&I.hit('aim')&&B.tool==='build'){
+      const q=target()
+      if(!q||q.piece.hidden)return denied('Aim at a piece to copy it')
+      B.choose(pieces.indexOf(parts.get(q.k)))
+      rot=parts.get(q.k).free?((round(q.yaw*4/PI)%8)+8)%8:q.r
+      G.hud.toast('Copied '+parts.get(q.k).name)
+    }
     if(B.moving&&(I.hit('aim')||list.get(B.moving.id)!==B.moving)){changeTool('remove');return}
     if(I.wheel&&!B.moving){
       if(B.tool==='build')B.index=(B.index+(I.wheel>0?1:-1)+pieces.length)%pieces.length
@@ -200,7 +224,7 @@ export function createBuild(G,surfaces){
     if(I.hit('guard')){B.grid=!B.grid;G.hud.build()}
     if(I.hit('school')||I.hit('vine'))changeTool({build:'remove',remove:'dig',dig:'raise',raise:'build'}[B.tool])
     for(let i=1;i<=4;i++)if(I.hit('m'+i))changeTool(['build','remove','dig','raise'][i-1])
-    ghost.visible=brush.visible=false
+    ghost.visible=brush.visible=false;B.survey()
     if(B.tool==='build'){
       const p=pieces[B.index],cost=B.moving?{}:B.cost(p)
       rot%=p.free?8:4
@@ -212,6 +236,7 @@ export function createBuild(G,surfaces){
       if(!why&&p.id==='foundation'){
         for(const q of list.values())if(q.k==='foundation'&&abs(q.x-spot.x)<2.95&&abs(q.z-spot.z)<2.95){why='Foundations overlap';break}
       }
+      B.survey(p,spot,!why)
       preview(p.id,spot,why?[1,.22,.12]:[.25,.95,.55])
       B.hint=why
       if(I.hit('light')){
@@ -224,7 +249,7 @@ export function createBuild(G,surfaces){
           const id=G.net.pid+'-'+Date.now().toString(36)+'-'+(last++).toString(36)
           const n=p.tiles?.length||1
           if(!G.world.op(p.tiles?{k:'plan',plan:p.id,id,...pos}:{k:'build',o:{id,k:p.id,...pos}}))return denied('Cannot build here')
-          G.pay(cost);G.stat('built',n);G.xp(3*n,'maker')
+          G.pay(cost);B.complete(p);G.stat('built',n);G.xp(3*n,'maker')
           G.hud.build()
         }
         sound('impact');G.fx.dust?.(V(spot.x,spot.y,spot.z),8)

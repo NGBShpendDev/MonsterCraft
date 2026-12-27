@@ -1,5 +1,25 @@
 # Build and defend a home
 
+## New in the builder’s book
+
+Press **B** and **Tab**. Search across 52 designs or choose **Buildable** to see what you can afford in the current category. Click the star to save favourites. Select a card and drag the model to rotate it. For a roofed plan, choose **Inside** to inspect the room. Click the plus on a card or **Place** below the model to take it into the world.
+
+Use the quantity controls and **Track** to plan supplies for up to 20 copies. Each placement builds one copy and reduces the remaining goal by one. A marked grid shows the footprint and the front of a plan. Right-click an existing piece while building to copy its design and orientation. Each new copy costs materials.
+
+| New plan | Uses |
+| --- | --- |
+| Banquet hall | Use the stone hearth to cook, then serve dinner at the table. |
+| Silk garden | Use the loom to weave silk from six fibre and one petal. Wash at the basin with one Bogmint to clear ailments and restore 20 health plus 10 per comfort point. |
+| Ember redoubt | Use the rack to make 12 arrows with one timber and one fibre. Fire from the upper deck or defend the beacon below. |
+
+## Nightwatch
+
+For an elite practice run use `?solo&clean&castle&nightwatch`. Raise the gate and interact with the burning beacon. Solo waves bring four, six and eight raiders. Each additional defender adds one ghoul per wave. Living defenders nearby earn 165 coins and 200 Maker XP on victory. Siege damage clears afterward.
+
+On the tactical map, north is up, orange dots are brutes, red dots are other raiders and the white arrow is you. Amber walls have taken damage. Red walls are breached. The host can use **E** at a thunder drum when attackers are within 12 metres. A pulse spends one resin, deals 28 damage and stuns nearby raiders. The drums share an 18-second cooldown.
+
+## Castle Wars practice
+
 For a practice run, add `?solo&clean&castle` to the game address. You start outside a furnished fort with a broadsword, bow, arrows and building supplies. Press **E** to raise the gate. Walk through it to the large standard, then press **E** again. Practice uses a temporary character and world. Reload to start over.
 
 ## Building

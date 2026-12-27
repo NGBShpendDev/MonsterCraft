@@ -436,7 +436,7 @@ export function createUI(G){
     slow-=dt;if(slow<=0){slow=.25;readouts.quickbar();if(U.page==='map'&&G.net.online)paintMap();for(const e of $('#party').children){const p=G.net.peers.get(+e.dataset.p);if(p){e.querySelector('i').style.width=(p.hp||0)+'%';e.classList.toggle('down',p.dead)}}
       $('#buffs').innerHTML=Object.entries(G.buffs).filter(([,t])=>t>G.t).map(([b,t])=>`<span>${{power:'Power',guard:'Tough',mind:'Focus',stam:'Breath',cry:'War cry'}[b]} ${t-G.t<60?Math.ceil(t-G.t)+'s':Math.ceil((t-G.t)/60)+'m'}</span>`).join('')+Object.entries({poison:'Poisoned',burn:'Burning',web:'Webbed',chill:'Chilled'}).filter(([a])=>G.ail[a]>G.t).map(([,n])=>`<span class="bad">${n}</span>`).join('')
       const c=G.world.clock*24,h=floor(c),t=`Day ${G.world.day} · ${h%12||12}:${String(floor((c%1)*6)*10).padStart(2,'0')} ${h<12?'am':'pm'}`;if(t!==lastClock){lastClock=t;$('#when').textContent=t}
-      const j=G.save.jobs,tip=tipNow(),tracking=G.trails.tracker()+keeper.trail()+pinnedGoal()+j.map(j=>`<div class="${j.done?'done':''}"><span>${jobText(j)}</span><small>${j.done?'Return to '+settlements.find(s=>s.id===j.town).name:(j.have||0)+' / '+j.n}</small></div>`).join('')+(!G.danger&&tip?`<div class="tipbox">${tip}</div>`:'')
+      const j=G.save.jobs,tip=tipNow(),tracking=G.build.goal()+G.trails.tracker()+keeper.trail()+pinnedGoal()+j.map(j=>`<div class="${j.done?'done':''}"><span>${jobText(j)}</span><small>${j.done?'Return to '+settlements.find(s=>s.id===j.town).name:(j.have||0)+' / '+j.n}</small></div>`).join('')+(!G.danger&&tip?`<div class="tipbox">${tip}</div>`:'')
       if($('#track')._h!==tracking){$('#track')._h=tracking;$('#track').innerHTML=tracking}
       if(shown!==(G.player.mount?'mount':G.save.school+G.save.weapon))bar();mates();const hn=!U.modal&&!G.player.dead&&!G.build.active?G.pets.hint():'';const he=$('#hint');if(he._h!==hn){he._h=hn;he.innerHTML=hn}}
     for(const [i,c] of [...$('#mates').querySelectorAll('.mateh')].entries()){const p=G.pets.out[i];if(p)style(c.querySelector('.hpb i'),'width',(max(0,p.hp/p.max)*100).toFixed(0)+'%')}
@@ -471,6 +471,7 @@ export function createUI(G){
   const tipNow=()=>{
     if(G.practice==='stormwing')return 'Flight practice · No saves. U to ride Kestrel. Hold Space to climb.'
     if(G.practice==='taming')return G.save.pets.length?'Practice complete · Press O to care for your new companion. Progress here is temporary.':'Taming practice · No saves. Aim at the golden stag and press T before approaching.'
+    if(G.build?.list.has('demo-nightfire'))return G.build.war.active?'Red dots are raiders. Sound the drum with E near the east wall, or fire the ballista upstairs.':'Nightwatch practice · No saves. Use E at the gate, then E at the burning beacon. B then Tab opens the builder’s book.'
     if(G.build?.list.has('practice-0'))return G.build.war.active?'Use the ballista on the upper deck. Repair damaged walls with E.':'Practice world · No saves. E opens the gate and starts the siege at the standard. B then Tab opens the builder’s book.';if(G.save.hand==='bow'&&!ammo.some(k=>G.count(k)))return 'Out of arrows. Press J and choose Bows and arrows. Eight cost 1 timber and 1 fibre.';for(const [k,done,t] of steps){if(G.save.tips[k])continue;if(done()){G.save.tips[k]=1;continue}return typeof t==='function'?t():t}return ''}
   return U
 }

@@ -34,9 +34,9 @@ Characters save in each player's own browser. Menu, Settings has graphics qualit
 
 ## Build a home and defend it
 
-Press **B** then **Tab** to open the builder’s book. Under **Plans**, choose a furnished cottage, a craft shed or a Marsh keep. Use **R** to turn it and click to build when the preview is green. Press **B** to put the tools away.
+Press **B** then **Tab** to open the builder’s book. Search 52 designs, rotate the model or look inside a roofed building. Choose **Track** to check supplies for several copies. Choose **Place**, use **R** to turn the preview and click to build when it turns green. Press **B** to put the tools away.
 
-The host can press **E** at a war standard to start Castle Wars. All four players can build, operate gates and fire the ballista. Try the [practice keep](https://www.theswampdock.com/mirewild/?solo&clean&castle) on the game server with a temporary character and supplies. See the [building and siege guide](BUILDING.md) for furniture, repairs, rewards and co-op rules.
+The host can press **E** at a war standard to start Castle Wars or at an ember beacon for Nightwatch. All four players can build, operate gates and fire the ballista. Try the [practice keep](https://www.theswampdock.com/mirewild/?solo&clean&castle) or [Nightwatch](https://www.theswampdock.com/mirewild/?solo&clean&castle&nightwatch) with a temporary character and supplies. See the [building and siege guide](BUILDING.md) for furniture, repairs, rewards and co-op rules.
 
 ## Out in the mire
 
@@ -102,6 +102,7 @@ npm install --no-save playwright
 npx playwright install chromium
 node tools/test-combat.mjs
 node tools/test-building.mjs
+node tools/test-guild.mjs
 node tools/test-castle-coop.mjs
 node tools/test-adventure.mjs
 node tools/test-motion.mjs
