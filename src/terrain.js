@@ -1,5 +1,7 @@
 // CDLOD terrain: instanced quarter patches displaced from the height texture.
+import {climateGLSL,groundGLSL} from './climate.js'
 import * as T from 'three'
+import {passes} from './frontier.js'
 import {size,half,villages} from './layout.js'
 import {N,field,mask,changed,height} from './world.js'
 import {noiseGLSL,sky} from './gfx.js'
@@ -21,14 +23,14 @@ export async function createTerrain(gfx,surfaces){
   const {renderer,scene}=gfx
   renderer.getContext().getExtension('OES_texture_float_linear')
   const hm=new T.DataTexture(field,N,N,T.RedFormat,T.FloatType);hm.minFilter=hm.magFilter=T.LinearFilter;hm.needsUpdate=true
-  const mm=new T.DataTexture(mask,768,768,T.RGBAFormat);mm.minFilter=mm.magFilter=T.LinearFilter;mm.needsUpdate=true
+  const mm=new T.DataTexture(mask,half,half,T.RGBAFormat);mm.minFilter=mm.magFilter=T.LinearFilter;mm.needsUpdate=true
   land.heightMap.value=hm;land.maskMap.value=mm
   const {ground:ga,groundN:gn}=surfaces
   const Q=16,geo=new T.InstancedBufferGeometry(),pos=[],idx=[]
   for(let j=0;j<=Q;j++)for(let i=0;i<=Q;i++)pos.push(i,0,j)
   for(let j=0;j<Q;j++)for(let i=0;i<Q;i++){const a=j*(Q+1)+i,b=a+1,c=a+Q+1,d=c+1;if((i+j)&1)idx.push(a,c,b,b,c,d);else idx.push(a,c,d,a,d,b)}
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(idx)
-  const MAX=1400,patch=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4);patch.setUsage(T.DynamicDrawUsage);geo.setAttribute('patch_',patch)
+  const MAX=1800,patch=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4);patch.setUsage(T.DynamicDrawUsage);geo.setAttribute('patch_',patch)
   const eye={value:new T.Vector3()},leaf=32,LEVELS=5,range=Array.from({length:LEVELS},(_,l)=>leaf*2**l*2.6)
   const vertex=`uniform vec3 eye;attribute vec4 patch_;varying vec3 vWorld;${heightGLSL}
     vec3 landVertex(){float s=patch_.z;vec2 g=position.xz;vec2 w=patch_.xy+g*s;float d=distance(vec3(w.x,ground(w),w.y),eye);
@@ -58,6 +60,7 @@ export async function createTerrain(gfx,surfaces){
       .replace('#include <begin_vertex>','vec3 transformed=lv;vWorld=lv;')
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
       varying vec3 vWorld;uniform vec3 eye;uniform sampler2D maskMap,streetMap;uniform vec4 mood;uniform highp sampler2DArray ga,gn;uniform float time,wetness;${heightGLSL}${noiseGLSL}
+      ${climateGLSL}
       vec4 lA[5];vec3 landN;float landRough,landAO;vec3 landC,lantern;
       void taps(vec2 uv,float layer,float blend,out vec3 c,out vec3 n){
         vec2 u2=mat2(.8,.6,-.6,.8)*uv*.83+.37;c=mix(texture(ga,vec3(uv,layer)).rgb,texture(ga,vec3(u2,layer)).rgb,blend);
@@ -112,6 +115,20 @@ export async function createTerrain(gfx,surfaces){
         if(R<124.){float a=atan(p.y,p.x)/.785398,spoke=abs(fract(a+.5)-.5)*.785398*R;pave=smoothstep(38.5,36.5,R);
           for(int i=0;i<3;i++){float c=i==0?59.6:i==1?78.2:92.6;pave=max(pave,smoothstep(3.1,2.2,abs(R-c)));}pave=max(pave,smoothstep(2.9,2.1,spoke)*step(30.,R)*smoothstep(122.,119.,R));}
         else{${villages.map(v=>`{vec2 q=p-vec2(${v.x.toFixed(1)},${v.z.toFixed(1)});if(dot(q,q)<260.){hub=q;unit=.62;pave=smoothstep(14.6,13.,length(q));}}`).join('')}}
+        // Tumbled aprons below the eight carved waygates. Match the
+        // market masonry at close range and let roots break up the edges.
+        if(R>800.&&dist<102.){
+          ${passes.map(p=>`{
+            vec2 q=p-vec2(${p.x.toFixed(1)},${p.z.toFixed(1)});
+            float d=length(q);
+            if(d<12.){
+              hub=q;unit=.59;
+              float yard=1.-smoothstep(5.3,8.7,d+(n2-.5)*2.2);
+              float lane=(1.-smoothstep(1.8,2.7,abs(q.x)))*(1.-smoothstep(7.5,11.8,d));
+              pave=max(yard,lane)*(.67+.33*n1);
+            }
+          }`).join('')}
+        }
         vec4 st=vec4(0.);
         if(pave>.01){st=setts(hub,unit);float fade=smoothstep(26.,70.,dist);pave*=smoothstep(.14,.34,vnoise(p*.33+50.)*.7+vnoise(p*1.7)*.3+.10*fade);st.z=mix(st.z,.82,fade);st.xy*=1.-fade;
           vec3 stone=mix(vec3(.078,.085,.09),vec3(.246,.216,.179),st.w)*mix(.8,1.2,n1)*(.86+.28*n3);stone=mix(stone,vec3(.05,.075,.028),smoothstep(.56,.8,vnoise(p*.55+12.))*.55);
@@ -125,6 +142,12 @@ export async function createTerrain(gfx,surfaces){
             float motif=abs(fract(atan(p.y,p.x)*15.27887+.5)-.5)+band*1.65;
             vec3 tile=mix(vec3(.035,.055,.059),vec3(.025,.235,.202),1.-smoothstep(.40,.46+edge,motif));
             stone=mix(stone,mix(tile,vec3(.59,.318,.092),gold),border*(1.-smoothstep(38.,85.,dist)));
+          }
+          if(R>800.){
+            float band=abs(length(hub)-2.95);
+            float gold=1.-smoothstep(.046,.09+fwidth(band),abs(band-.19));
+            stone=mix(stone,vec3(.045,.135,.12),1.-smoothstep(.19,.31,band));
+            stone=mix(stone,vec3(.47,.28,.082),gold);
           }
           float grain=vnoise(p*49.);
           float polish=smoothstep(.46,.79,.49*n2+.21*n3+.30*st.w+wetness*.39);
@@ -161,6 +184,28 @@ export async function createTerrain(gfx,surfaces){
           float focus=1.-smoothstep(.02,.48,lens);
           lantern+=vec3(.043,.119,.083)*focus*(1.-smoothstep(15.,35.,dist))*(1.-mood.x*.8)*smoothstep(.05,.58,-vWorld.y);
         }
+        // Vegetation stains, oxidised scree, wet sand and incised cart tracks.
+        // Fade fine relief before it aliases at flight altitude.
+        if(R>156.&&dist<155.){
+          float detail=(1.-smoothstep(38.,155.,dist))*smoothstep(156.,200.,R);
+          float grit=vnoise(p*18.7+n1),pepper=vnoise(p*8.6+19.);
+          float scree=smoothstep(.28,.77,rock+.19*macro);
+          float moss=smoothstep(.33,.78,m.a*.53+n2*.32+macro*.27+.14*wet)*(1.-path);
+          float clay=path*(1.-puddle);
+          float sand=(1.-smoothstep(.05,1.9,vWorld.y))*(1.-wet*.76)*(1.-moss);
+          float vein=smoothstep(.57,.84,pepper*.61+grit*.39);
+          vec3 coat=mix(vec3(1.),vec3(.74,1.15,.71),moss);
+          coat=mix(coat,vec3(1.18,.96,.86),scree*.63);
+          coat=mix(coat,vec3(1.42,1.28,1.01),sand);
+          coat=mix(coat,vec3(1.3,1.10,.84),clay*.74);
+          float stone=vein*(clay*.69+scree*.54+sand*.2);
+          float grooves=clay*smoothstep(.17,.37,m.r)*(1.-smoothstep(.51,.83,m.r));
+          landC*=mix(vec3(1.),coat*(.82+.36*grit+.26*stone-.19*grooves),detail);
+          landAO*=1.-detail*(.14*moss+.15*grooves);
+          landRough=mix(landRough,.39,detail*max(shore,wetness*.8)*stone);
+          ns.xy+=detail*(vec2(pepper,grit)-.5)*(.14+.28*scree+.22*clay)*(1.-puddle);
+        }
+        ${groundGLSL}
         landN=normalize(N*max(.2,sqrt(max(0.,1.-dot(ns.xy,ns.xy))))+(T_*ns.x-B_*ns.y)*s+vec3(st.x,0.,st.y)*.55*pave*(1.-puddle));
       }`)
       .replace('#include <map_fragment>','shadeLand();diffuseColor.rgb=landC;')
@@ -176,8 +221,8 @@ export async function createTerrain(gfx,surfaces){
   const near=(x,z,s,y,r)=>{const dx=Math.max(x-eye.value.x,0,eye.value.x-x-s),dz=Math.max(z-eye.value.z,0,eye.value.z-z-s),dy=Math.max(0,eye.value.y-y);return dx*dx+dz*dz+dy*dy<r*r}
   function visit(x,z,s,l){
     const h=s/2
-    if(l===0||!near(x,z,s,46,range[l-1])){for(let k=0;k<4;k++)put(x+(k&1)*h,z+(k>>1)*h,h,l);return}
-    for(let k=0;k<4;k++){const a=x+(k&1)*h,b=z+(k>>1)*h;if(near(a,b,h,46,range[l-1]))visit(a,b,h,l-1);else put(a,b,h,l)}
+    if(l===0||!near(x,z,s,115,range[l-1])){for(let k=0;k<4;k++)put(x+(k&1)*h,z+(k>>1)*h,h,l);return}
+    for(let k=0;k<4;k++){const a=x+(k&1)*h,b=z+(k>>1)*h;if(near(a,b,h,115,range[l-1]))visit(a,b,h,l-1);else put(a,b,h,l)}
   }
   const put=(x,z,s,l)=>{if(n<MAX)patch.setXYZW(n++,x,z,s/Q,l===LEVELS-1?1e6:range[l])}
   const last=new T.Vector3(1e9)

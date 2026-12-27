@@ -1,5 +1,6 @@
 // Renderer, cascaded sun shadows, sky, and the HDR frame: opaque world, contact
 // shading, water and effects, volumetric haze, bloom, adaptation and grade.
+import {localLight,localFog} from './climate.js'
 import * as T from 'three'
 const {min,max,exp}=Math
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
@@ -254,6 +255,7 @@ export function createGraphics(canvas){
       if(k!=='sun')c.lerp(grey.setRGB(l*.85,l*.95,l),overcast*.75)
       if(gloom>0&&k!=='sun')c.lerp(grey.setRGB(l*.62,l*.72,l*.98),gloom*.8)
     }
+    localLight(camera.position,sky,fogU,overcast)
     lightDir.copy(sd);if(night>.5){lightDir.copy(moon)}
     const fade=night>.5?T.MathUtils.smoothstep(night,.5,.95):1-T.MathUtils.smoothstep(night,.08,.5)
     const I=(night>.5?.6:5.4)*fade*(1-.86*overcast)*(1-.35*gloom)
@@ -261,6 +263,7 @@ export function createGraphics(canvas){
     // Hold onto the mist outside the palisade while keeping the market legible.
     const street=Math.max(0,Math.min(1,(158-Math.hypot(camera.position.x,camera.position.z))/48))
     fogU.density.value.set((1-.60*street)*(.0042+.0075*twilight+.004*night+.007*overcast)*(1+1.8*gloom),.13,(.0007+.0016*overcast)*(1+gloom),1)
+    localFog(fogU.density.value,camera.position)
     scene.environmentIntensity=(.95+.35*night)*(1-.2*overcast)
     if(t-envAt>6||t<envAt){envAt=t;const next=pmrem.fromScene(envScene,0,1,3000);scene.environment=next.texture;overlay.environment=next.texture;env?.dispose();env=next}
   }

@@ -20,6 +20,7 @@ import {boroughs} from './boroughs.js'
 import {atlas,drawAtlas,span} from './chart.js'
 import {wards,stamps} from './wards.js'
 import {createPages,ring,heartRow} from './pages.js'
+import {passes} from './frontier.js'
 import {settlements,dens,temple,size,start,roads,biomes,biomeAt} from './layout.js'
 import {stations} from './town.js'
 import {sound,toggleAudio,audioEnabled} from '../ape/foley.js'
@@ -27,7 +28,7 @@ import {iconOrder,wearIcons} from './icon-order.js'
 const {min,max,round,floor,hypot,sin,cos,PI,abs}=Math
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const el=(html)=>{const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstElementChild}
-const glyphs={blade:'M20 2 9 12.500l2.500 2.500L22 4zM6.500 11l6.500 6.500M8 15 3 20M2 19l3 3',spear:'M22 2l-7.500 2.500 5 5zM16 8 3 21M12 9l3 3',axe:'M6 22 16 5M12 3Q19 1 22 9 17 11 13 10 14 6 12 3zM11 8l3 2',fist:'M5 11V8a1.700 1.700 0 0 1 3.400 0V7a1.700 1.700 0 0 1 3.400 0v0a1.700 1.700 0 0 1 3.400 0v1a1.700 1.700 0 0 1 3.300 0v6q0 5-4 6H9q-4-1-4-6zM5 12h9M8.400 8v3M11.800 7v4M15.200 8v3',bow:'M5 2Q21 5 22 19M5 2 22 19M3 21 17 7M17 7h-4M17 7v4M3 21v-3M3 21h3',throw:'M22 3l-7 1.500 5 5zM17 8 9 16M3 9l4-2M2 15l5-2M5 21l4-3',rain:'M6 2v9M6 11 4 8M6 11l2-3M12 6v11M12 17l-2-3M12 17l2-3M18 2v9M18 11l-2-3M18 11l2-3M3 22h18',paw:'M12 12c3 0 6 3.4 6 6 0 2-1.700 3-3 3-1.200 0-2-.6-3-.6s-1.800.6-3 .6c-1.300 0-3-1-3-3 0-2.600 3-6 6-6zM5.500 8a2 2.600 0 1 0 .1 0M18.500 8a2 2.600 0 1 0 .1 0M9.500 2.500a2 2.800 0 1 0 .1 0M14.500 2.500a2 2.800 0 1 0 .1 0',fang:'M4 4q8 4 16 0-1 6-4 8l-1.500 9L12 14l-2.500 7L8 12Q5 10 4 4z',hand:'M7 13V6a1.500 1.500 0 0 1 3 0v5V4a1.500 1.500 0 0 1 3 0v7V5a1.500 1.500 0 0 1 3 0v7l1-2.500a1.500 1.500 0 0 1 2.800 1L17.500 18Q16 22 12 22T6 18L3.500 13a1.500 1.500 0 0 1 2.600-1.400z',leaf:'M4 20Q2 6 20 3q2 16-12 15M4 21 14 10',crown:'M3 19h18M3 16 2 6l6 5 4-8 4 8 6-5-1 10z',star:'M12 1 15 9 23 12 15 15 12 23 9 15 1 12 9 9Z',staff:'M4 21 17 8l-1-3 5-3 1 5-4 2M3 18l3 3M10 10l4 4',slash:'M2 18Q16 16 22 2Q21 20 2 18ZM6 22l11-4',spiral:'M4 20C-3 10 7 0 16 3S25 20 14 20 3 7 12 7 18 16 13 15L11 13',hammer:'M4 20 13 10M7 5l5-4 11 11-5 5zM3 14l7 7',cross:'M2 2l7 4 12 15M22 2l-7 4L3 21M3 15l6 6m6 0 6-6',sun:'M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3M12 6a6 6 0 1 0 .1 0',water:'M12 2Q-5 22 12 22T12 2M8 14q0 4 4 4',flame:'M11 22Q-1 17 9 8l1 5Q15 7 12 2Q25 13 16 21L14 15Z',bolt:'M15 1 4 14h7l-2 9 11-13h-7z',ice:'M12 1v22M3 6l18 12M3 18 21 6M9 3l3 3 3-3M9 21l3-3 3 3M3 10l4-1-1-4M21 14l-4 1 1 4',peak:'M1 20 8 6l3 4 4-8 8 18ZM7 20l5-10 4 6 2-3',shield:'M12 2 3 5Q3 18 12 22 21 18 21 5ZM12 6v11M8 10h8',wall:'M4 21V10Q4 5 12 2 20 5 20 10V21M8 21V11L12 7l4 4v10M1 21h22',return:'M4 10 11 3M4 10l7 7M5 10Q22 5 20 21Q15 13 8 14',wave:'M2 18Q5 4 16 5Q22 6 21 12Q18 8 14 11Q11 15 21 18M3 21h18',heart:'M12 21C-8 8 7-1 12 8 17-1 32 8 12 21ZM12 10v6m-3-3h6',bell:'M3 18C9 15 2 4 12 4S15 15 21 18ZM10 21h4M12 1v3',wing:'M4 21Q2 9 22 3L18 10l-8 2 7 1-4 4H8l3 1Z',rise:'M4 13 12 3 20 13 12 9ZM7 19l5-6 5 6M12 15v7',swift:'M3 7h10L9 3l13 8-13 9 4-6H6M1 11h8M3 18h3',dive:'M3 4l9 6 9-6-9 18ZM12 3v4M3 12l3 6m12 0 3-6',soul:'M12 2q8 6 5 13-2 6-5 7-3-1-5-7-3-7 5-13zM12 9v6',study:'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2zM12 6v15',flare:'M11 22Q-1 17 9 8l1 5Q15 7 12 2Q25 13 16 21L14 15Z',drain:'M12 2q8 6 5 13-2 6-5 7-3-1-5-7-3-7 5-13zM12 9v6',
+const glyphs={waypost:'M12 2 3 12l9 10 9-10zM12 7l-4 5 4 5 4-5z',blade:'M20 2 9 12.500l2.500 2.500L22 4zM6.500 11l6.500 6.500M8 15 3 20M2 19l3 3',spear:'M22 2l-7.500 2.500 5 5zM16 8 3 21M12 9l3 3',axe:'M6 22 16 5M12 3Q19 1 22 9 17 11 13 10 14 6 12 3zM11 8l3 2',fist:'M5 11V8a1.700 1.700 0 0 1 3.400 0V7a1.700 1.700 0 0 1 3.400 0v0a1.700 1.700 0 0 1 3.400 0v1a1.700 1.700 0 0 1 3.300 0v6q0 5-4 6H9q-4-1-4-6zM5 12h9M8.400 8v3M11.800 7v4M15.200 8v3',bow:'M5 2Q21 5 22 19M5 2 22 19M3 21 17 7M17 7h-4M17 7v4M3 21v-3M3 21h3',throw:'M22 3l-7 1.500 5 5zM17 8 9 16M3 9l4-2M2 15l5-2M5 21l4-3',rain:'M6 2v9M6 11 4 8M6 11l2-3M12 6v11M12 17l-2-3M12 17l2-3M18 2v9M18 11l-2-3M18 11l2-3M3 22h18',paw:'M12 12c3 0 6 3.4 6 6 0 2-1.700 3-3 3-1.200 0-2-.6-3-.6s-1.800.6-3 .6c-1.300 0-3-1-3-3 0-2.600 3-6 6-6zM5.500 8a2 2.600 0 1 0 .1 0M18.500 8a2 2.600 0 1 0 .1 0M9.500 2.500a2 2.800 0 1 0 .1 0M14.500 2.500a2 2.800 0 1 0 .1 0',fang:'M4 4q8 4 16 0-1 6-4 8l-1.500 9L12 14l-2.500 7L8 12Q5 10 4 4z',hand:'M7 13V6a1.500 1.500 0 0 1 3 0v5V4a1.500 1.500 0 0 1 3 0v7V5a1.500 1.500 0 0 1 3 0v7l1-2.500a1.500 1.500 0 0 1 2.800 1L17.500 18Q16 22 12 22T6 18L3.500 13a1.500 1.500 0 0 1 2.600-1.400z',leaf:'M4 20Q2 6 20 3q2 16-12 15M4 21 14 10',crown:'M3 19h18M3 16 2 6l6 5 4-8 4 8 6-5-1 10z',star:'M12 1 15 9 23 12 15 15 12 23 9 15 1 12 9 9Z',staff:'M4 21 17 8l-1-3 5-3 1 5-4 2M3 18l3 3M10 10l4 4',slash:'M2 18Q16 16 22 2Q21 20 2 18ZM6 22l11-4',spiral:'M4 20C-3 10 7 0 16 3S25 20 14 20 3 7 12 7 18 16 13 15L11 13',hammer:'M4 20 13 10M7 5l5-4 11 11-5 5zM3 14l7 7',cross:'M2 2l7 4 12 15M22 2l-7 4L3 21M3 15l6 6m6 0 6-6',sun:'M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3M12 6a6 6 0 1 0 .1 0',water:'M12 2Q-5 22 12 22T12 2M8 14q0 4 4 4',flame:'M11 22Q-1 17 9 8l1 5Q15 7 12 2Q25 13 16 21L14 15Z',bolt:'M15 1 4 14h7l-2 9 11-13h-7z',ice:'M12 1v22M3 6l18 12M3 18 21 6M9 3l3 3 3-3M9 21l3-3 3 3M3 10l4-1-1-4M21 14l-4 1 1 4',peak:'M1 20 8 6l3 4 4-8 8 18ZM7 20l5-10 4 6 2-3',shield:'M12 2 3 5Q3 18 12 22 21 18 21 5ZM12 6v11M8 10h8',wall:'M4 21V10Q4 5 12 2 20 5 20 10V21M8 21V11L12 7l4 4v10M1 21h22',return:'M4 10 11 3M4 10l7 7M5 10Q22 5 20 21Q15 13 8 14',wave:'M2 18Q5 4 16 5Q22 6 21 12Q18 8 14 11Q11 15 21 18M3 21h18',heart:'M12 21C-8 8 7-1 12 8 17-1 32 8 12 21ZM12 10v6m-3-3h6',bell:'M3 18C9 15 2 4 12 4S15 15 21 18ZM10 21h4M12 1v3',wing:'M4 21Q2 9 22 3L18 10l-8 2 7 1-4 4H8l3 1Z',rise:'M4 13 12 3 20 13 12 9ZM7 19l5-6 5 6M12 15v7',swift:'M3 7h10L9 3l13 8-13 9 4-6H6M1 11h8M3 18h3',dive:'M3 4l9 6 9-6-9 18ZM12 3v4M3 12l3 6m12 0 3-6',soul:'M12 2q8 6 5 13-2 6-5 7-3-1-5-7-3-7 5-13zM12 9v6',study:'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2zM12 6v15',flare:'M11 22Q-1 17 9 8l1 5Q15 7 12 2Q25 13 16 21L14 15Z',drain:'M12 2q8 6 5 13-2 6-5 7-3-1-5-7-3-7 5-13zM12 9v6',
   pack:'M9 5q0-6 6 0M5 10q0-5 5-5h4q5 0 5 5v11H5zM5 10l5 3m4 0 5-3M10 12h4v4h-4z',map:'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15',skills:'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z',hunt:'M12 3a9 9 0 1 0 .1 0M12 7v10M7 12h10M12 1v4m0 14v4M1 12h4m14 0h4',gear:'M10 2h4l.6 2.8 2 .9 2.5-1.4 2 3.5-2 2 .3 2.2 2.6 1.5-1.3 4-3-.2-1.5 1.4.1 2.7-4.3.6-1-2.6-2.3-.7-2.3 1.4-2.9-3 1.3-2.6-.7-2.1-2.4-1.2.9-4 3-.1 1.6-1.5L7 3.3zM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',craft:'M4 20 13 10M7 5l5-4 11 11-5 5zM3 14l7 7',home:'M2 12L12 3l10 9M5 10v11h14V10M10 21v-7h4v7',folk:'M12 3a4.500 4.500 0 1 0 .1 0M3.500 21q0-8 8.500-8t8.500 8z',lock:'M6 11V7a6 6 0 0 1 12 0v4M4 11h16v11H4zM12 15v3'}
 export const glyph=n=>`<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="${glyphs[n]||glyphs.star}"/></svg>`
 const cols=10,rows=Math.ceil(iconOrder.length/cols)
@@ -119,6 +120,7 @@ export function createUI(G){
   const destinations=()=>[
     ...(G.save.spawn?[{...G.save.spawn,name:'Home',icon:'home'}]:[]),
     ...settlements.map(v=>({...v,name:v.name,icon:'home'})),
+    ...passes.map(p=>({...p,icon:'waypost'})),
     ...['bench','cook','shrine'].flatMap((kind,i)=>{
       const at=stations.filter(q=>q.kind===kind||kind==='bench'&&q.kind==='market')
         .sort((a,b)=>distance(a)-distance(b))[0]
@@ -142,10 +144,10 @@ export function createUI(G){
   }
   function mapPage(){
     if(sel.chart)return atlas(G)
-    return `<div class="mapwrap"><canvas id="mapc" width="1024" height="1024" aria-label="World map. Click to mark a destination."></canvas><aside>
+    return `<div class="mapwrap"><canvas id="mapc" width="2048" height="2048" aria-label="World map. Click to mark a destination."></canvas><aside>
       <small class="eyebrow">Day ${G.world.day} · ${esc(G.area?.name||biomes[biomeAt(G.p.x,G.p.z)])}</small>
       <h2>Mirewild</h2><button data-do="page" data-v="journal">Field journal · Shift + M</button><button data-do="page" data-v="river">River log · Shift + F</button><button class="big" data-do="atlas">Lanternrest · ${stamps(G.save)}/8 seals</button>
-      <div class="map-key"><span><i class="dot vil"></i>Town</span><span><i class="dot den"></i>Den</span><span><i class="dot hun"></i>Hunt</span><span><i class="dot hom"></i>Camp</span></div>
+      <div class="map-key"><span style="color:#ffda8b">◇ Waypost</span><span><i class="dot vil"></i>Town</span><span><i class="dot den"></i>Den</span><span><i class="dot hun"></i>Hunt</span><span><i class="dot hom"></i>Camp</span></div>
       ${G.marker?`<div class="destination"><b>${esc(G.marker.name)} · ${distance(G.marker)} m</b><button data-do="unmark">Clear marker</button></div>`:'<p class="dim">Click the map or choose a destination.</p>'}
       <div class="places">${destinations().map((o,i)=>`<button data-do="mark" data-v="${i}">${glyph(o.icon)}${esc(o.name)}<small>${distance(o)} m</small></button>`).join('')}</div>
     </aside></div>`
@@ -228,15 +230,22 @@ export function createUI(G){
   }
   U.draw=draw
   // ---- map
-  const mapImg=new Image();mapImg.src='data/map.webp';mapImg.onload=()=>U.page==='map'&&paintMap()
+  const mapImg=new Image();mapImg.src='data/frontier.webp';mapImg.onload=()=>U.page==='map'&&paintMap()
   const m2=(x,z,s)=>[(x/size+.5)*s,(z/size+.5)*s]
-  function paintMap(){const c=$('#mapc');if(!c)return;if(sel.chart)return drawAtlas(G,c);const g=c.getContext('2d'),s=1024;g.drawImage(mapImg,0,0,s,s);const dot=(x,z,r,f,st='#1a1a10')=>{const [a,b]=m2(x,z,s);g.beginPath();g.arc(a,b,r,0,7);g.fillStyle=f;g.fill();g.lineWidth=3;g.strokeStyle=st;g.stroke();return [a,b]},txt=(t,a,b,px=22)=>{g.font=`600 ${px}px cinzel`;g.textAlign='center';g.lineWidth=6;g.strokeStyle='#0c120cdd';g.strokeText(t,a,b);g.fillStyle='#f3e7c4';g.fillText(t,a,b)}
+  function paintMap(){const c=$('#mapc');if(!c)return;if(sel.chart)return drawAtlas(G,c);const g=c.getContext('2d'),s=1024;g.setTransform(c.width/s,0,0,c.height/s,0,0);g.drawImage(mapImg,0,0,s,s);const dot=(x,z,r,f,st='#1a1a10')=>{const [a,b]=m2(x,z,s);g.beginPath();g.arc(a,b,r,0,7);g.fillStyle=f;g.fill();g.lineWidth=3;g.strokeStyle=st;g.stroke();return [a,b]},txt=(t,a,b,px=22)=>{g.font=`600 ${px}px cinzel`;g.textAlign='center';g.lineWidth=6;g.strokeStyle='#0c120cdd';g.strokeText(t,a,b);g.fillStyle='#f3e7c4';g.fillText(t,a,b)}
     for(const o of targets()){
       g.save();g.beginPath();g.moveTo(...m2(G.p.x,G.p.z,s));g.lineTo(...m2(o.x,o.z,s))
       g.setLineDash([11,9]);g.lineWidth=4;g.strokeStyle=o.cls==='pin'?'#8fe3ff':'#ffd766';g.stroke();g.restore()
     }
-    for(const v of settlements){const [a,b]=dot(v.x,v.z,v.id==='city'?11:8,v.id==='city'?'#ffcf6a':'#e9dcb8');txt(v.name,a,b-18,v.id==='city'?30:21)}
-    for(const d of dens){const k=G.save.seen.includes(d.id)||G.save.hunt===d.id||G.save.trophies.includes(d.id),[a,b]=dot(d.x,d.z,8,G.save.trophies.includes(d.id)?'#77806a':'#d8543e');if(k)txt(d.name,a,b+30,18)}{const [a,b]=dot(temple.x,temple.z,9,'#b98cff');txt('Sealed Temple',a,b+32,18)}
+    for(const p of passes){
+      const [x,y]=m2(p.x,p.z,s)
+      g.save();g.translate(x,y);g.rotate(Math.PI/4)
+      g.fillStyle='#183736';g.strokeStyle='#ffda8b';g.lineWidth=3
+      g.fillRect(-8,-8,16,16);g.strokeRect(-8,-8,16,16);g.restore()
+      txt(p.name,x,y-22,21)
+    }
+    for(const v of settlements){const [a,b]=dot(v.x,v.z,v.id==='city'?11:8,v.id==='city'?'#ffcf6a':'#e9dcb8');txt(v.name,a,b-17,v.id==='city'?23:17)}
+    for(const d of dens){const k=G.save.seen.includes(d.id)||G.save.hunt===d.id||G.save.trophies.includes(d.id),[a,b]=dot(d.x,d.z,8,G.save.trophies.includes(d.id)?'#77806a':'#d8543e');if(k)txt(d.name,a,b+23,14)}{const [a,b]=dot(temple.x,temple.z,9,'#b98cff');txt('Sealed Temple',a,b-17,16)}
     const h=G.save.spawn;if(h)dot(h.x,h.z,7,'#7de0b0');for(const b of G.build.list.values())if(b.k==='banner'||b.k==='bed'||b.k==='standard')dot(b.x,b.z,5,'#7de0b0')
     const hs=G.huntSpot();if(hs){const [a,b]=m2(hs.x,hs.z,s);g.beginPath();g.arc(a,b,22,0,7);g.strokeStyle='#ffd766';g.lineWidth=5;g.stroke()}
     if(G.marker){const [a,b]=m2(G.marker.x,G.marker.z,s);g.fillStyle='#8fe3ff';g.beginPath();g.moveTo(a,b);g.lineTo(a-9,b-24);g.lineTo(a+9,b-24);g.fill()}
