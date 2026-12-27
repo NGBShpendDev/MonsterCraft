@@ -25,6 +25,8 @@ try{
     await page.goto(base+'/?clean&hold')
     await page.evaluate(async catalog=>{
       document.getElementById('load').remove()
+      // The landing guide mounts before the arena creates a player.
+      document.querySelector('#ui').innerHTML='<div id="hud"></div>'
       const T=await import('three'),{createHero}=await import('./ape/hero.js'),{load,effects}=await import('./ape/scene.js')
       const {createInput}=await import('./src/input.js'),{createPlayer}=await import('./src/player.js')
       // Reproducible damage and spread without changing Three's generated IDs.
@@ -38,7 +40,7 @@ try{
       const noop=()=>{},overlay=new T.Scene(),hud=new Proxy({},{get:()=>noop})
       const enemy={kind:'gator',id:1,pos:new T.Vector3(0,0,-2),vel:new T.Vector3(),r:.6,h:2,s:{},push:new T.Vector3(),hp:1e8,threat:new Map()}
       const G=window.G={t:1,scene:new T.Scene(),overlay,camera:new T.PerspectiveCamera(),stats:{},save:fresh(),persist:noop,
-        hud,ui:{},garden:{resume:noop},siege:{reset:noop},world:{},fx:effects(overlay),aura:{},water:{ripple:noop},flora:{ids:new Map(),near:()=>[]},pets:{pack:()=>[],leave:noop},
+        hud,ui:{},build:{active:false},garden:{resume:noop},siege:{reset:noop},world:{},fx:effects(overlay),aura:{},water:{ripple:noop},flora:{ids:new Map(),near:()=>[]},pets:{pack:()=>[],leave:noop},
         input:createInput(document.querySelector('canvas')),beastsys:{byId:new Map([[1,enemy]]),pack:()=>[],unpack:noop},foes:()=>[enemy],enemy}
       if(catalog)await (await import('./ape/arms.js')).loadArms({catalog:true})
       G.hero=await createHero(load);G.scene.add(G.hero.root)

@@ -1,3 +1,4 @@
+import {approaches,approach,calls,callFor,controlNames} from './outrider.js'
 import {fieldSound} from '../ape/foley.js'
 import {species} from './beasts.js'
 import {tames,roles,hearts} from './pets.js'
@@ -47,19 +48,37 @@ export function ridingBook(G,ui){
     `<button disabled>${state}</button>`
   const flightTip=skies[q.kind]?.power?.replace(/\bF\b/g,G.input.touch?'Coast':G.input.pad?'R1 + R2':'F')
     .replace(/\bSpace\b/g,G.input.touch?'Rise':G.input.pad?'×':'Space')
-  const centre=portrait({k:q.kind,tint:q.tint,title:esc(q.name),colour:roles[t.role].color,
+  const kit=G.pets.rideMoves({s:z}),battle=!!sel.rideBattle
+  const shown=kit[sel.rideMove]||kit[0]
+  const centre=portrait({move:battle?z.moves.indexOf(shown):0,k:q.kind,tint:q.tint,title:esc(q.name),colour:roles[t.role].color,
     sub:type(t)+' · '+z.name+' · '+state,
-    caption:flightTip||(t.fly?'Climb, coast and dive. Land before dismounting.':t.swim?'Cross deep water at full pace.':'Sprint on dry ground. Deep water halves your pace.'),
+    caption:battle?`${shown.id==='butt'?'Headbutt':title(shown.id)} · ${(shown.wind/(1.2+.48*f.haste)).toFixed(2)} s to contact · ${title(shown.shape)}`:flightTip||(t.fly?'Climb, coast and dive. Land before dismounting.':t.swim?'Cross deep water at full pace.':'Sprint on dry ground. Deep water halves your pace.'),
     actions:`<button data-do="denVisit" data-v="${id}">${glyph('heart')} Care</button>${action}`})
   const controls=G.input.touch?['Strike','1','2','3']:G.input.pad?['R2','R1 ×','R1 ○','R1 □']:['Click','1','2','3']
-  const moves=G.pets.rideMoves({s:z}).map((m,i)=>{
+  const moves=kit.map((m,i)=>{
     const effect=m.heal?'Allies +18% · 12 m':title(m.shape)+' · '+m.range[1]+' m'
     const amount=m.heal?'You +22 HP':Math.round(m.dmg*f.pw*(m.shape==='rain' ? .6 : 1))+' damage'
-    return `<div class="ride-move"><kbd>${controls[i]}</kbd>
+    return `<button class="ride-move" data-do="rideMove" data-v="${i}" aria-pressed="${battle&&shown===m}" title="Preview this move"><kbd>${controls[i]}</kbd>
       <span>${m.id==='butt'?'Headbutt':title(m.id)}<small>${effect}</small></span>
-      <span>${amount}<small>${((m.cd||.9)/(1+f.haste)).toFixed(1)} s cooldown</small></span></div>`
+      <span>${amount}<small>${((m.cd||.9)/(1+f.haste)).toFixed(1)} s cooldown</small></span></button>`
   }).join('')
-  const notes=`<aside class="den-notes ride-notes" data-scroll="ride-${id}">
+  const [lock,brace,dash,call]=controlNames(G.input)
+  const selected=callFor(q)
+  const cards=`<h4>Mounted moves <span>Choose a preview</span></h4>
+    <div class="ride-moves">${moves}</div>`
+  const tactics=`<div class="call-banner">
+    <span>${glyph(calls[selected].icon)}</span><div><small>${call} · 100 resolve</small><h3>${calls[selected].name}</h3></div>
+    <strong>${active?G.player.mount.saddle.charge+'%':''}</strong></div>
+    <nav>${Object.entries(calls).map(([k,a])=>`<button data-do="rideCall" data-p="${id}" data-v="${k}" aria-pressed="${selected===k}">${a.name}</button>`).join('')}</nav>
+    <p>${calls[selected].tip} Land hits for 25 resolve each. A perfect brace grants 40.</p>
+    ${cards}
+    <h4>In the saddle <span>${esc(q.name)}</span></h4>
+    <div class="ride-keys">
+      <div><kbd>${lock}</kbd><span>Lock a wild target<small>Tracked species stay protected.</small></span></div>
+      <div><kbd>${brace}</kbd><span>Brace · 8 stamina per hit<small>Face the attacker. Block 60% or press within 0.24 s before impact to stop the hit.</small></span></div>
+      <div><kbd>${dash}</kbd><span>Dash · 18 stamina<small>Choose a direction to evade on land or in flight. Recovers in 2.4 s.</small></span></div>
+    </div>`
+  const travel=`
     <h4>Saddle <span>${hearts(q)} / 5 hearts</span></h4>
     <div class="ride-speeds">${[['Pace',f.ride*(mode==='trail' ? .62 : 1)],['Sprint',f.ride*1.55]].map(([label,n])=>`<div>${glyph(label==='Pace'?'paw':'swift')}<span><small>${label}</small>${n.toFixed(1)} m/s</span></div>`).join('')}</div>
     <nav>${Object.entries(paces).map(([k,[name]])=>`<button data-do="ridePace" data-p="${id}" data-v="${k}" aria-pressed="${mode===k}">${name}</button>`).join('')}</nav>
@@ -69,16 +88,30 @@ export function ridingBook(G,ui){
       ${n} m<small>${seconds(q.rides?.[n])}</small></button>`).join('')}</div>
     ${trial?`<button data-do="rideCancel">Cancel ${trial.metres} m trial</button>`:
       `<small>${active||state==='Ready'?'Choose a distance and move to start. Ride any path.':'Ready a mount to start a trial.'} Only horizontal distance counts. Dismounting ends the run.</small>`}
-    <h4>Mounted moves <span>Base estimates</span></h4>
-    <div class="ride-moves">${moves}</div>
-    ${G.count('saddle')?'':supply(G,ui,'saddle')}
+    ${cards}
+    ${G.count('saddle')?'':supply(G,ui,'saddle')}`
+  const notes=`<aside class="den-notes ride-notes" data-scroll="ride-${id}-${battle}">
+    <nav class="rider-tabs"><button data-do="rideTab" data-v="travel" aria-pressed="${!battle}">${glyph('wing')} Travel</button>
+      <button data-do="rideTab" data-v="battle" aria-pressed="${battle}">${glyph('shield')} Battle</button></nav>
+    ${battle?tactics:travel}
     </aside>`
   return `<div class="den-grid riding-book">${list}${centre}${notes}</div>`
 }
 
 export function ridingActions(G,sel){
   return {
-    ridePick(v){sel.ridePet=v;sel.view=null;sel.zoom=1},
+    ridePick(v){sel.ridePet=v;sel.rideMove=0;sel.view=sel.rideBattle?'attack':null;sel.zoom=1},
+    rideTab(v){sel.rideBattle=v==='battle';sel.view=sel.rideBattle?'attack':null},
+    rideMove(v){sel.rideMove=+v;sel.view='attack';sel.rideBattle=true},
+    rideCall(v,b){
+      const q=G.pets.find(b.dataset.p)
+      if(!q||!tames[q.kind].ride||!Object.hasOwn(calls,v))return
+      q.call=v;G.persist()
+    },
+    tameMethod(v){
+      if(!Object.hasOwn(approaches,v)||G.tame.m)return
+      G.save.tameMethod=v;G.persist()
+    },
     ridePace(v,b){
       const q=G.pets.find(b.dataset.p)
       if(!q||!tames[q.kind].ride||!Object.hasOwn(paces,v))return
@@ -94,9 +127,13 @@ export function ridingActions(G,sel){
   }
 }
 
-export function drill(k){
-  const t=tames[k],span=warningTime(t,species[k].boss)
-  return `<details class="bell-drill" data-span="${span}"><summary>Practice the bell <span>${span.toFixed(2)} s</span></summary>
+export function drill(G,k){
+  const method=approach(G.save)
+  const span=warningTime(tames[k],species[k].boss)*approaches[method].span
+  return `<div class="tame-method">
+    <nav aria-label="Taming approach">${Object.entries(approaches).map(([v,a])=>`<button data-do="tameMethod" data-v="${v}" aria-pressed="${v===method}" ${G.tame.m?'disabled':''}>${a.name}</button>`).join('')}</nav>
+    <small>${approaches[method].note} Two precise releases protect against a miss.</small></div>
+    <details class="bell-drill" data-span="${span}"><summary>Practice the bell <span>${span.toFixed(2)} s</span></summary>
     <p>Hold the button, release on the cue and wait for the next round. Three tries, no bait needed.</p>
     <button class="bell-key" type="button"><b>Hold to begin</b><span>0 / 3</span><i></i></button>
     <small role="status">Follow the same rhythm in the wild.</small></details>`

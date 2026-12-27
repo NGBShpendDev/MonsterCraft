@@ -56,7 +56,12 @@ export function createSurvival(G){
         P.evaded=true;G.combat.evade(o.beast)
       }
       if(P.dodge>0&&K('shadow')&&!(P.shadow>G.t)){P.shadow=G.t+6;G.hud.number(V(p.x,p.y+2.2,p.z),'Shadow step','good')}return}
-    if(why==='fall')n*=1-.45*K('soft');if(P.mount&&!o.dot&&why!=='hunger'){G.pets.hurt(P.mount,n*.7,o);n*=.45}
+    if(why==='fall')n*=1-.45*K('soft');if(P.mount&&!o.dot&&why!=='hunger'){
+      const scale=why==='fall'?1:G.pets.brace(P.mount,o.beast)
+      if(!scale)return
+      n*=scale
+      G.pets.hurt(P.mount,n*.7,o);n*=.45
+    }
     if(o.from&&G.combat.guarding()&&G.combat.block(o.beast,n,o.from)){
       const kick=G.combat.defense.last.kick
       if(kick)G.player.knock(V(p.x-o.from.x,0,p.z-o.from.z).normalize(),kick)

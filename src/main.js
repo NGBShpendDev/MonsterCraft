@@ -17,7 +17,7 @@ import {passes} from './frontier.js'
 import {loadWorld,height} from './world.js'
 import {createTerrain} from './terrain.js'
 import {createWater} from './water.js'
-import {createFlora,treesNear} from './flora.js'
+import {createFlora,loadFlora,treesNear} from './flora.js'
 import {loadSurfaces} from './surfaces.js'
 import {createHero} from '../ape/hero.js'
 import {load,effects} from '../ape/scene.js'
@@ -107,11 +107,16 @@ G.gfx=createGraphics(document.querySelector('#view'));G.scene=G.gfx.scene;G.came
 const bar=document.querySelector('#load i'),note=document.querySelector('#load p'),step=(n,t)=>{if(bar){bar.style.width=n+'%';note.textContent=t}}
 G.settings=()=>{const s=G.save.settings;G.gfx.quality(s.quality??defaultQuality);G.flora.quality.value=s.quality??defaultQuality;G.input.sensitivity=s.look||1;G.input.invert=!!s.invert}
 async function boot(){
-  step(6,'Raising the land');const [s,,models]=await Promise.all([loadSurfaces(),loadWorld(),homeModels()])
-  step(24,'Growing the swamp');[G.terrain,G.water,G.flora]=await Promise.all([createTerrain(G.gfx,s),createWater(G.gfx),createFlora(G.gfx,s)]);G.flora.near=treesNear
+  step(6,'Raising the land');const [s,,models,foliage]=await Promise.all([loadSurfaces(),loadWorld(),homeModels(),loadFlora()])
+  step(24,'Growing the swamp')
+  await new Promise(resolve=>setTimeout(resolve,0))
+  const [terrain,water,flora,hero]=await Promise.all([
+    createTerrain(G.gfx,s),createWater(G.gfx),createFlora(G.gfx,s,foliage),createHero(load,lookOf(G.save))
+  ])
+  Object.assign(G,{terrain,water,flora});G.flora.near=treesNear
   step(48,'Opening the market');G.town=await createTown(G,s);G.overlay.userData.lit=G.scene;G.fx=effects(G.overlay)
   step(60,'Waking the ape');G.input=createInput(document.querySelector('#view'));G.siege=createSiege(G);createUI(G);createNet(G);G.input.connect(G)
-  G.hero=await createHero(load,lookOf(G.save));G.scene.add(G.hero.root);createPlayer(G);G.player.reset(start.x,start.z,start.yaw)
+  G.hero=hero;G.scene.add(G.hero.root);createPlayer(G);G.player.reset(start.x,start.z,start.yaw)
   // a soft halo sprite for sparks and spells
   const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.25,'#fff8');r.addColorStop(1,'#0000');g.fillStyle=r;g.fillRect(0,0,64,64);const halo=new T.CanvasTexture(c)
   G.glow=(color,size=1)=>{const o=new T.Sprite(new T.SpriteMaterial({map:halo,color:new T.Color(color).multiplyScalar(1.6),blending:T.AdditiveBlending,depthWrite:false,transparent:true}));o.scale.setScalar(size);return o}
@@ -122,7 +127,7 @@ async function boot(){
   step(86,'Calling the crowd');G.folk=await createFolk(G);G.party=createParty(G);G.ambience=createAmbience(G)
   G.regionalWeather=regionalWeather(G)
   G.wildlife=await createWildlife(G).catch(err=>{console.warn('Wildlife unavailable',err)})
-  G.settings();step(100,'Ready')
+  G.settings();step(96,'Lighting the world')
 }
 G.play=async({fresh:again,code,create,pvp}={})=>{
   if(G.playing||G.net.connecting)throw Error('An adventure is already starting')
@@ -201,6 +206,7 @@ G.tick=dt=>{
   I.end()}
 let orbit=.6
 G.draw=dt=>{
+  G.gfx.beginFrame()
   if(G.siege?.active)return
   G.home?.view(dt)
   if(paused()||G.autoplay?.active&&!G.autoplay.live())dt=0
@@ -220,7 +226,7 @@ G.draw=dt=>{
 G.run=(n,dt=1/60)=>{for(let i=0;i<n;i++)G.tick(dt);G.draw(dt)}
 G.view=(x,z,h,yaw,pitch)=>{G.hold=true;const c=G.camera;c.position.set(x,max(height(x,z),0)+h,z);c.rotation.set(pitch,yaw,0,'YXZ');for(let i=0;i<4;i++)G.draw(.4)}
 boot().then(async()=>{
-  document.querySelector('#load')?.classList.add('done');if(q.has('solo')){await G.play({fresh:q.has('clean')});if(q.has('clean')){
+  if(q.has('solo')){await G.play({fresh:q.has('clean')});if(q.has('clean')){
     if(q.has('house'))visitHome(G,q.get('house'))
     else if(q.has('castle'))G.build.practice()
     else if(q.has('bestiary')){
@@ -234,7 +240,11 @@ boot().then(async()=>{
     }
   }
   G.ui.ready();if(q.has('autoplay')){if(practice)G.autoplay=watchRun(G);else if(!G.startAutoplay())G.hud.toast('Go on foot and start autoplay from Helpers')}
-  else if(G.practice==='bestiary')G.ui.open('beasts','sovereign');else if(q.has('siege'))G.siege.open();else if(q.has('garden')&&q.has('clean'))G.garden.practice()}else G.ui.title();G.draw(.1);window.ready=true;if(q.has('hold'))return
+  else if(G.practice==='bestiary')G.ui.open('beasts','sovereign');else if(q.has('siege'))G.siege.open();else if(q.has('garden')&&q.has('clean'))G.garden.practice()}else G.ui.title()
+  G.draw(.1)
+  step(100,'Ready')
+  document.querySelector('#load')?.classList.add('done')
+  window.ready=true;if(q.has('hold'))return
   // Reuse the last world frame beneath paused solo menus. Keep the UI,
   // character turntable, map and input live, and redraw on a resize.
   const phoneFrame=frameClock(),sceneryFrame=frameClock()

@@ -141,13 +141,16 @@ vec3 plant(vec3 p){
   #endif
   return q+iA.xyz;}
 `
-export async function createFlora(gfx,surfaces){
-  const {renderer,scene}=gfx
+export function loadFlora(){
   const tl=new T.TextureLoader()
-  const [man,buf,map,nmap]=await Promise.all([
+  return Promise.all([
     fetch('./data/flora.json').then(r=>r.json()),fetch('./data/flora.bin').then(r=>r.arrayBuffer()),
     tl.loadAsync('./textures/foliage.webp'),tl.loadAsync('./textures/foliage_n.webp')
   ])
+}
+export async function createFlora(gfx,surfaces,assets){
+  const {renderer,scene}=gfx
+  const [man,buf,map,nmap]=assets||await loadFlora()
   map.colorSpace=T.SRGBColorSpace;for(const t of [map,nmap]){t.anisotropy=8;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter}
   const variants=Object.fromEntries(Object.entries(man).map(([k,v])=>[k,v.length]))
   const shared={rider:{value:new T.Vector4()},time:sky.time,gust:{value:.5},eyeAt:{value:new T.Vector3()},walkers:{value:Array.from({length:5},()=>new T.Vector4(0,0,0,0))},surf:{value:surfaces.map},surfN:{value:surfaces.normal},rockC:{value:surfaces.ground},rockN:{value:surfaces.groundN},leafMap:{value:map},leafN:{value:nmap},wetness:gfx.wetness}
@@ -238,12 +241,15 @@ export async function createFlora(gfx,surfaces){
     const bake=(leaf)=>new T.RawShaderMaterial({glslVersion:T.GLSL3,side:T.DoubleSide,uniforms:shared,vertexShader:`in vec3 position;in vec4 normal,extra;in vec2 uv;uniform mat4 projectionMatrix,modelViewMatrix;out vec2 vU;out vec3 n,p;out vec4 e;void main(){vU=uv;n=normal.xyz;p=position;e=extra;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader:`precision highp float;precision highp sampler2DArray;in vec2 vU;in vec3 n,p;in vec4 e;uniform sampler2D leafMap;uniform sampler2DArray surf;layout(location=0)out vec4 a;layout(location=1)out vec4 b;void main(){vec3 c;${leaf?'vec4 t=texture(leafMap,vU);if(t.a<.33)discard;c=t.rgb*mix(.42,1.,e.x);':'c=texture(surf,vec3(vU,0.)).rgb;c=mix(c,vec3(dot(c,vec3(.33)))*vec3(1.2,1.2,1.05),.4)*mix(.4,1.,e.x);c=mix(c,vec3(.07,.10,.02),.3);'}a=vec4(sqrt(c),1.);b=vec4(normalize(n)*.5+.5,1.);}`})
     const ml=bake(true),mb=bake(false),old=renderer.getClearColor(new T.Color()),oa=renderer.getClearAlpha();renderer.setClearColor(0x4a5a30,0);renderer.setRenderTarget(atlas);renderer.clear()
-    const sm=renderer.shadowMap.autoUpdate
+    // Both full atlas mip chains only need to be built after the last tile.
+    for(const texture of atlas.textures)texture.mipmapsAutoUpdate=false
     list.forEach((e,row)=>{
       const parts=man[e.k][e.v].lod[0];let R=0;for(const p of Object.values(parts)){const a=new Float32Array(buf,p.p,p.v*3);for(let i=0;i<a.length;i+=3)R=Math.max(R,Math.hypot(a[i],a[i+2]));e.top=Math.max(e.top||0,...Array.from({length:p.v},(_,i)=>a[i*3+1]))}
       e.R=R;sc.clear();for(const [part,p] of Object.entries(parts)){const g=new T.BufferGeometry();attr(g,p);const m=new T.Mesh(g,part==='leaf'?ml:mb);m.frustumCulled=false;sc.add(m)}
       Object.assign(cam,{left:-R,right:R,top:e.top,bottom:0});cam.updateProjectionMatrix()
-      for(let i=0;i<8;i++){const a=i*Math.PI/4;cam.position.set(Math.sin(a)*150,0,Math.cos(a)*150);cam.lookAt(0,0,0);cam.updateMatrixWorld();atlas.viewport.set(i*F,row*F,F,F);atlas.scissor.set(i*F,row*F,F,F);atlas.scissorTest=true;renderer.setRenderTarget(atlas);renderer.render(sc,cam)}
+      for(let i=0;i<8;i++){
+        if(row===rows-1&&i===7)for(const texture of atlas.textures)texture.mipmapsAutoUpdate=true
+        const a=i*Math.PI/4;cam.position.set(Math.sin(a)*150,0,Math.cos(a)*150);cam.lookAt(0,0,0);cam.updateMatrixWorld();atlas.viewport.set(i*F,row*F,F,F);atlas.scissor.set(i*F,row*F,F,F);atlas.scissorTest=true;renderer.setRenderTarget(atlas);renderer.render(sc,cam)}
       sc.children.forEach(m=>m.geometry.dispose())
     })
     atlas.scissorTest=false;atlas.viewport.set(0,0,F*8,F*rows);renderer.setRenderTarget(null);renderer.setClearColor(old,oa)

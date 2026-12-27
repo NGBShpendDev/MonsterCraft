@@ -19,14 +19,14 @@ export function createMenagerie(G,ui){
     else sel.pet=id
     sel.view=null;sel.zoom=1
   }
-  function portrait({k,title,id,tint=0,colour,sub,caption,actions,hidden=false}){
+  function portrait({move=0,k,title,id,tint=0,colour,sub,caption,actions,hidden=false}){
     const still=sel.still??calm(),mode=sel.view||'idle'
     const modes=[['idle','Rest'],...(G.practice==='bestiary'?[['walk','Walk']]:[]),['move','Run'],['attack','Strike'],...(tames[k]?.fly?[['fly','Fly']]:[])]
     return `<section class="den-stage" style="--coat:${colour||'#ebc77d'}" data-scroll="stage-${k}">
       <div class="den-title"><small>${sub}</small>
         ${id?`<input id="petname" aria-label="Rename companion" title="Rename companion" data-pet="${esc(id)}" maxlength="14" value="${title}" autocomplete="off">`:`<h2>${title}</h2>`}</div>
       <div class="den-window ${hidden?'silhouette':''}">
-        <canvas data-live="${k}:${tint||0}" data-motion="${mode}" data-still="${!!still}" aria-label="${title} · drag to turn"></canvas>
+        <canvas data-live="${k}:${tint||0}" data-motion="${mode}" data-move="${move}" data-still="${!!still}" aria-label="${title} · drag to turn"></canvas>
         ${hidden?'':`<label class="study-zoom">Zoom <input aria-label="Model zoom" type="range" min=".65" max="2.7" step=".05" value="${sel.zoom||1}"></label>`}
       </div>
       ${hidden?'':`<nav class="den-pose">${modes.map(([v,label])=>`<button data-do="beastView" data-v="${v}" aria-pressed="${v===mode}">${label}</button>`).join('')}
@@ -46,7 +46,7 @@ export function createMenagerie(G,ui){
       <div class="den-list" data-scroll="${id}">${rows}<button hidden data-do="clearDen">No matches · Clear filters</button></div>
     </section>`
   }
-  Object.assign(ui,{portrait,library,drill})
+  Object.assign(ui,{portrait,library,drill:k=>drill(G,k)})
   function first(){
     const on=G.save.tameTrail==='stag'
     return `<div class="den-grid den-start"><section class="nobeasts">
@@ -55,7 +55,7 @@ export function createMenagerie(G,ui){
       <ol><li><b>Pack Sweet Bait</b>Gather the ingredients, then make it by hand.</li>
       <li><b>Face the stag within 19 m</b>Press <kbd>T</kbd> to throw the bait.</li>
       <li><b>Earn its trust</b>Move close, hold <kbd>E</kbd> while calm and release at the bell. Wait for green to start again.</li></ol>
-      ${drill('stag')}${supply(G,ui,'bait-sweet')}</section>
+      ${drill(G,'stag')}${supply(G,ui,'bait-sweet')}</section>
       ${portrait({k:'stag',title:species.stag.name,sub:'Runner · Forest clearings',caption:'Two hearts and a saddle unlock riding.',
         actions:`<button data-do="btab" data-v="guide">Field guide</button><button class="den-primary" data-do="tameTrail" data-v="stag">${glyph('hunt')}${on?'Stop tracking':'Track Moss Stag'}</button>`})}</div>`
   }
@@ -116,7 +116,7 @@ export function createMenagerie(G,ui){
     ...ridingActions(G,sel),
     btab(v){
       if(v==='ride'){
-        clear();sel.btab='ride';sel.view=null;sel.zoom=1
+        clear();sel.btab='ride';sel.rideMove=0;sel.rideBattle=false;sel.view=null;sel.zoom=1
         sel.ridePet=G.player.mount?.q.id||sel.pet||sel.ridePet
         return
       }

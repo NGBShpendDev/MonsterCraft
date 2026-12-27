@@ -238,8 +238,10 @@ export function createGraphics(canvas){
   function resize(){
     css.set(max(1,innerWidth),max(1,innerHeight))
     const [w,h]=fitFrame(css.x,css.y,devicePixelRatio||1,budget(),scale)
+    // Resizing the drawing buffer discards the last presented frame. Do it
+    // only at the start of a draw, and only when pixel dimensions changed.
+    if(w!==W||h!==H)renderer.setSize(w,h,false)
     W=w;H=h
-    renderer.setPixelRatio(1);renderer.setSize(W,H,false)
     main.setSize(W,H);wet.setSize(W,H);const a=W>>1,b=H>>1
     aoA.setSize(a,b);aoB.setSize(a,b)
     const div=phone?[6,5,4,3][settings.quality]:[4,3,2,2][settings.quality]
@@ -248,14 +250,15 @@ export function createGraphics(canvas){
     camera.aspect=css.x/css.y;camera.updateProjectionMatrix();endU.res.value.set(W,H);endU.fogRes.value.set(fogA.width,fogA.height)
   }
   resize()
-  let pending
+  let pending,dirty=false
+  function beginFrame(){if(dirty){resize();dirty=false}}
   addEventListener('resize',()=>{
-    if(!phone)return resize()
+    if(!phone){dirty=true;return}
     // Safari sends a burst of resizes as the toolbar and keyboard animate.
     clearTimeout(pending)
     const apply=()=>{
       if(css.x===innerWidth&&css.y===innerHeight)return
-      resize();canvas.dispatchEvent(new Event('framesize'))
+      dirty=true;canvas.dispatchEvent(new Event('framesize'))
     }
     if((css.x>css.y)!==(innerWidth>innerHeight))apply()
     else pending=setTimeout(apply,90)
@@ -268,7 +271,7 @@ export function createGraphics(canvas){
       if(ema>(battery?39:24))scale=max(.6,scale-.1)
       else if(ema>4&&ema<(battery?34:17.8))scale=min(1,scale+.05)
     }else if(ema>20.5&&scale>.62)scale=max(.62,scale*.92);else if(ema<17.2&&scale<1&&ema>4)scale=min(1,scale*1.03)
-    if(old!==scale){resize();hold=frames+(scale>old?420:phone?48:90)}
+    if(old!==scale){dirty=true;hold=frames+(scale>old?420:phone?48:90)}
   }
   const palette={zenith:[[.018,.028,.062],[.11,.13,.27],[.060,.175,.40]],horizon:[[.035,.055,.085],[.81,.265,.178],[.40,.58,.66]],nadir:[[.008,.013,.013],[.07,.055,.04],[.055,.085,.05]],sun:[[.12,.17,.29],[2.74,.78,.26],[3.3,2.85,2.1]],mist:[[.03,.05,.07],[.54,.225,.155],[.42,.55,.47]]}
   const tone=(k,n,t,o)=>{const p=palette[k];o.setRGB(...[0,1,2].map(i=>{const d=p[2][i]*(1-n)+p[0][i]*n;return d*(1-t)+p[1][i]*t}));return o}
@@ -338,10 +341,10 @@ export function createGraphics(canvas){
     endU.damage.value=fx.damage||0;endU.grade.value.set((1-.38*state.night)*(fx.exposure??1),fx.grey||0,0,0);endU.underwater.value=fx.underwater?1:0
     finish(null)
   }
-  return {lights,wetness,renderer,scene,overlay,camera,suns,weather,render,resize,pace,state,view,main,hooks,get size(){return [W,H,scale]},get ms(){return ema},quality(q){
+  return {lights,wetness,renderer,scene,overlay,camera,suns,weather,render,resize,beginFrame,pace,state,view,main,hooks,get size(){return [W,H,scale]},get ms(){return ema},quality(q){
     if(!Number.isInteger(q)||q<0||q>3)q=2
     if(frame&&q===settings.quality)return
     const samples=phone?0:[0,0,2,4][q]
     if(main.samples!==samples){main.dispose();main.samples=samples}
-    settings.quality=sky.detail.value=q;scale=1;envAt=-99;frame=0;for(const [i,l] of suns.entries()){const n=shadow(q,i);if(l.shadow.mapSize.x!==n){l.shadow.mapSize.setScalar(n);l.shadow.map?.dispose();l.shadow.map=null}}resize()}}
+    settings.quality=sky.detail.value=q;scale=1;envAt=-99;frame=0;for(const [i,l] of suns.entries()){const n=shadow(q,i);if(l.shadow.mapSize.x!==n){l.shadow.mapSize.setScalar(n);l.shadow.map?.dispose();l.shadow.map=null}}dirty=true}}
 }

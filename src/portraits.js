@@ -30,15 +30,17 @@ export function createPortraits(G){
     g.userData={h:size.y*k,b,actor,origin:b.position.clone()}
     return g})());return bodies.get(id)}
   // Large beasts have a low camera; it is what makes them look large.
-  function render(g,w,h,yaw,zoom=1,low=0,face=false){R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();const d=4.6/zoom*max(1,1.05/cam.aspect),H=g.userData.h;cam.position.set(0,H*.62+.35+low,d);cam.lookAt(0,H*.47+low,0);if(face){cam.position.set(0,H*.9,2.35);cam.lookAt(0,H*.8,0)}g.rotation.y=yaw;scene.add(g);R.render(scene,cam);scene.remove(g)}
+  function render(g,w,h,yaw,zoom=1,low=0,face=false){
+    if(R.domElement.width!==w||R.domElement.height!==h)R.setSize(w,h,false)
+    cam.aspect=w/h;cam.updateProjectionMatrix();const d=4.6/zoom*max(1,1.05/cam.aspect),H=g.userData.h;cam.position.set(0,H*.62+.35+low,d);cam.lookAt(0,H*.47+low,0);if(face){cam.position.set(0,H*.9,2.35);cam.lookAt(0,H*.8,0)}g.rotation.y=yaw;scene.add(g);R.render(scene,cam);scene.remove(g)}
   async function pump(){if(busy)return;busy=true;while(queue.length){const id=queue.shift(),[kind,t]=id.split(':');try{if(!R)setup();const g=await body(kind,+t);if(!g)continue;const off=g.userData.off;render(g,220,220,off?.4:.62,1.12,0,!!off);off?.();const url=R.domElement.toDataURL('image/webp',.9);shots.set(id,url);document.querySelectorAll(`[data-mug="${id}"]`).forEach(e=>{e.style.backgroundImage=`url(${url})`;e.classList.add('ready')})}catch(e){console.error('portrait',id,e)}await new Promise(r=>setTimeout(r))}busy=false}
   // Use the world rig here too, including the clipless stag, crab and Sovereign.
   const level=()=>0
   function posePreview(g,mode,dt){
     const {actor:m,b,origin}=g.userData
     if(!m){b.animate?.(live.act>0?'attack':'idle',dt);return}
-    const attack=m.s.moves[0]
-    if(mode!==m.preview){m.preview=mode;m.cycle=0}
+    const attack=m.s.moves[live.move]||m.s.moves[0]
+    if(mode!==m.preview||m.sample!==attack){m.preview=mode;m.sample=attack;m.cycle=0}
     m.cycle=(m.cycle+dt)%(attack.end+.62)
     const strike=mode==='attack'&&m.cycle<attack.end
     m.act=strike||live.act>0?{a:attack,t:strike?m.cycle:1.5-live.act}:null
@@ -115,7 +117,10 @@ export function createPortraits(G){
       if(w<8||h<8)return
       // A paused study needs a new frame only after a drag, zoom, resize or menu change.
       const same=live.last===canvas
-      if(still&&same&&canvas.width===w&&canvas.height===h&&live.yaw===live.angle&&live.scale===scale)return
+      const move=Number(canvas.dataset.move)||0
+      const changed=live.move!==move||live.mode!==canvas.dataset.motion
+      live.move=move;live.mode=canvas.dataset.motion
+      if(still&&same&&!changed&&canvas.width===w&&canvas.height===h&&live.yaw===live.angle&&live.scale===scale)return
       if(still)dt=0
       live.held=max(0,(live.held||0)-dt)
       if(!live.held){
@@ -125,7 +130,7 @@ export function createPortraits(G){
         }else live.yaw+=dt*.22
       }
       live.act=max(0,live.act-dt)
-      if(!still||!same)posePreview(g,canvas.dataset.motion,dt)
+      if(!still||!same||changed)posePreview(g,canvas.dataset.motion,dt)
       live.last=canvas;live.angle=live.yaw;live.scale=scale
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
       const tall=h>q*300,actor=g.userData.actor,fly=actor?.motion?.air||0

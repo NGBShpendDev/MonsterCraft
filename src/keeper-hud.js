@@ -1,3 +1,4 @@
+import {calls,callFor,controlNames,approaches} from './outrider.js'
 import {pace,paces,calmTime} from './ride-handling.js'
 import {skies} from './sky.js'
 import {species} from './beasts.js'
@@ -12,11 +13,13 @@ export function keeperHUD(G,root,glyph){
   tame.innerHTML=`<div class="trust">
     <svg viewBox="0 0 62 62" aria-hidden="true"><circle cx="31" cy="31" r="27"/><circle cx="31" cy="31" r="27" pathLength="100"/></svg>
     <strong></strong></div><div class="cue"><div><small></small><span></span></div>
-    <b></b><i><i></i></i><div class="bell-count"><span></span><strong></strong></div></div><div class="mood"></div>`
+    <b></b><i><i></i></i><div class="bell-count"><span></span><strong></strong></div>
+    <div class="trust-chain"><em></em><span></span></div></div><div class="mood"></div>`
   const cue=tame.querySelector('.cue b'),timer=tame.querySelector('.cue i i')
   const meter=tame.querySelector('circle+circle'),trust=tame.querySelector('strong')
   const name=tame.querySelector('small'),miss=tame.querySelector('span'),icon=tame.querySelector('.mood')
   const beats=tame.querySelector('.bell-count'),beatText=beats.firstChild
+  const chain=tame.querySelector('.trust-chain')
   function taming(t){
     tame.hidden=!t
     if(!t)return
@@ -34,6 +37,9 @@ export function keeperHUD(G,root,glyph){
     text(trust,pct+'%')
     const bonus=t.steady?'Steady +8% · ':''
     text(beatText,bonus+t.precise+' precise')
+    text(chain.firstChild,approaches[t.method]?.name||'Steady')
+    text(chain.lastChild,t.shield?'Shield ready':(t.chain||0)+' / 2 · Trust shield')
+    chain.classList.toggle('protected',!!t.shield)
     text(beats.lastChild,t.lock?'Release':t.on?(Math.ceil(Math.max(0,t.next)*10)/10).toFixed(1)+' s':Math.ceil(17-t.idle)+' s left')
     meter.style.strokeDasharray=pct+' 100'
     timer.style.transform='scaleX('+Math.max(0,Math.min(1,t.on?t.next/t.span:1-t.idle/17))+')'
@@ -44,13 +50,42 @@ export function keeperHUD(G,root,glyph){
     <small><kbd>Space</kbd> Climb <kbd>F</kbd> <span>Coast</span> <kbd>C</kbd> Dive</small>
     <div class="stride-line"><span></span><i><i></i></i><b></b></div>
     <div class="ride-clock" hidden><div><b></b><span></span></div><i><i></i></i></div>
-    <div class="power" hidden><span></span><i><i></i></i></div><div class="talents"></div>`
+    <div class="power" hidden><span></span><i><i></i></i></div><div class="talents"></div>
+    <section class="saddle-panel">
+      <div><label></label><i><i></i></i><output></output></div>
+      <footer><span></span><span></span><span></span></footer>
+      <p hidden></p>
+    </section>`
   const verb=flight.querySelector('small span'),power=flight.querySelector('.power'),charge=power.querySelector('i i'),powerText=power.querySelector('span'),talents=flight.querySelector('.talents')
   const mode=flight.querySelector('b'),[alt,speed]=flight.querySelectorAll('strong')
   const hud=root.querySelector('#hud'),stride=flight.querySelector('.stride-line')
   const trial=flight.querySelector('.ride-clock'),lap=trial.querySelector('b'),clock=trial.querySelector('span'),fill=trial.querySelector('i i')
   const energy=stride.querySelector('i i'),amount=stride.querySelector('b'),verbLine=flight.querySelector('small')
   const altitude=alt.parentNode,symbol=flight.querySelector('.flight-line>.glyph')
+  const panel=flight.querySelector('.saddle-panel')
+  const callName=panel.querySelector('label'),reserve=panel.querySelector('i i'),readout=panel.querySelector('output')
+  const [lock,guard,evade]=panel.querySelectorAll('footer span'),target=panel.querySelector('p')
+  function instruments(e){
+    const s=e.saddle
+    panel.hidden=!s
+    if(!s)return
+    const [focus,brace,dash,key]=controlNames(G.input),a=calls[callFor(e.q)],foe=G.combat.lock
+    const ready=s.charge===100,cool=Math.max(0,2.4-G.t+s.dashAt)
+    text(callName,key+' · '+a.name)
+    text(readout,ready?'Ready':s.charge+'%')
+    reserve.style.transform='scaleX('+s.charge/100+')'
+    panel.classList.toggle('full',ready)
+    panel.classList.toggle('braced',s.brace)
+    text(lock,focus+(foe?' Free':' Lock'))
+    text(guard,s.brace?'Bracing':brace+' Brace')
+    text(evade,cool?cool.toFixed(1)+' s':dash+' Dash')
+    target.hidden=!foe
+    if(foe){
+      const d=Math.max(0,Math.hypot(foe.pos.x-e.pos.x,foe.pos.z-e.pos.z)-(foe.r||0))
+      const reach=e.s.moves[0].range[1]
+      text(target,(foe.s?.name||'Target')+' · '+Math.ceil(d)+' m · '+(d<=reach?'In range':'Close in'))
+    }
+  }
   let ledger,inputMode
   function flying(){
     const e=G.player.mount
@@ -60,6 +95,7 @@ export function keeperHUD(G,root,glyph){
     ledger??=hud.querySelector('.watch-log')
     const touch=!!flight.closest('.using-touch'),container=touch?hud:ledger
     if(container&&container!==flight.parentNode)container.prepend(flight)
+    instruments(e)
     const ride=G.pets.handling.race
     trial.hidden=!ride
     if(ride){

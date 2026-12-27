@@ -214,3 +214,59 @@
  .using-touch #ui #hud #tame{padding:7px;gap:6px}
  .using-touch #ui #hud #tame .mood{display:none}
 }
+
+/* Match the first visible frame to the menus and keep progress on screen until the world is drawn. */
+#load{background:linear-gradient(180deg,#050b2380,#090c23b8 66%,#070b20eb),url(moonrise.svg) center 51%/cover,#0b1024;z-index:50}
+#load>div{width:min(88vw,450px);color:#edf7ff;text-align:center;text-shadow:0 4px 26px #000}
+#load h1{font:650 clamp(36px,7vw,72px)/1.1 cinzel;letter-spacing:.025em}
+#load .bar{max-width:85%;margin-inline:auto;border-radius:8px;background:#9ac3f936;overflow:hidden;height:4px}
+#load .bar i{background:linear-gradient(90deg,#9baaff,#a4f9ff);transition:width .25s ease}
+#load p{font:600 12px/1.6 inter;color:#ddf3ff;letter-spacing:.14em;text-transform:uppercase}
+#menu .beast-book .tame-method{display:grid;gap:7px;width:100%}
+#menu .beast-book .tame-method nav{display:flex;gap:5px}
+#menu .beast-book .tame-method nav button{flex:1;padding:8px 3px;min-width:0}
+#menu .beast-book .tame-method small{line-height:1.45}
+#menu .beast-book .rider-tabs{margin-top:0;border-bottom:1px solid var(--line);padding-bottom:11px}
+#menu .beast-book .rider-tabs button{gap:7px;font:650 13px inter}
+#menu .beast-book .ride-notes .ride-move{
+  display:grid;grid-template-columns:44px minmax(0,1fr) auto;width:100%;text-align:left;
+  font:600 13px/1.5 inter;gap:8px;padding:8px 9px;white-space:normal;margin:0 0 5px
+}
+#menu .beast-book .ride-move small{display:block;line-height:1.45;font-size:11px}
+#menu .beast-book .ride-move kbd{white-space:normal}
+#menu .beast-book .call-banner{display:flex;align-items:center;gap:13px;background:radial-gradient(ellipse at top left,#a592ff32,transparent),#0a1532;padding:12px;border:1px solid #a5e8ff55;border-radius:7px}
+#menu .beast-book .call-banner>span{display:grid;place-items:center;flex:none;width:44px;height:44px;color:#cff7ff;border:1px solid #98daffad;box-shadow:0 0 18px #72beff20,inset 0 0 14px #70dfff39;border-radius:50%}
+#menu .beast-book .call-banner .glyph{width:26px;height:26px}
+#menu .beast-book .call-banner h3{margin:3px 0 0;font:600 19px/1.15 cinzel;color:#eaf7ff}
+#menu .beast-book .call-banner small{font:600 10px inter;color:#b9faff;letter-spacing:.12em;text-transform:uppercase}
+#menu .beast-book .call-banner strong{margin-left:auto;font:600 15px inter;color:#c0eaff}
+#menu .ride-keys>div{display:grid;grid-template-columns:52px 1fr;align-items:start;gap:12px;padding:9px 0;border-top:1px solid var(--line);font:600 13px/1.4 inter}
+#menu .ride-keys kbd{justify-self:stretch;text-align:center;border-color:var(--edge);padding:5px 0;color:var(--gold);background:var(--dark)}
+#menu .ride-keys small{display:block;line-height:1.45;margin-top:3px}
+#hud #tame .trust-chain{margin-top:6px;border-top:1px solid #a8cdff33;padding-top:5px;color:#c7dffc}
+#hud #tame .trust-chain em{font-style:normal}
+#hud #tame .trust-chain.protected{color:#96ffe5;font-weight:750}
+#hud #flight .saddle-panel{margin-top:6px;border-top:1px solid #c4ecff44;padding-top:7px;font:650 11px/1.4 inter;font-variant-numeric:tabular-nums;color:#d5e8ff}
+#flight .saddle-panel>div,#flight .saddle-panel footer{display:flex;align-items:center;justify-content:space-between;gap:7px}
+#flight .saddle-panel footer{margin-top:6px;font-size:10px;font-weight:600;color:#ccdbfa}
+#flight .saddle-panel p{margin:5px 0 0;color:#ffdb9b}
+#flight .saddle-panel>div>i{flex:1;min-width:12px;background:#bfd8ff30;height:5px;border-radius:6px;overflow:hidden}
+#flight .saddle-panel i i{display:block;width:100%;height:100%;transform-origin:left;background:linear-gradient(90deg,#9a99ff,#aeeaff)}
+#flight .saddle-panel.full>div{color:#91ffe1}
+#flight .saddle-panel.full i i{background:currentColor}
+#flight .saddle-panel.braced footer span:nth-child(2){color:#ffe7a0}
+.using-touch #ui #hud #flight .saddle-panel :is(footer,p){display:none}
+@media(max-width:420px){
+ #menu .beast-book .call-banner{padding:8px;gap:8px}
+ #menu .beast-book .ride-notes .ride-move{font-size:12px;gap:6px;padding:7px}
+ #menu .beast-book .call-banner h3{font-size:17px}
+}
+@media(max-height:540px){
+ #hud #flight .saddle-panel{margin-top:3px;padding-top:3px}
+ #hud #flight .talents{display:none}
+ #hud #tame .trust-chain{font-size:10px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #ui:not(.calm) #hud #flight .saddle-panel i i{transition:transform .2s}
+ #ui:not(.calm) #menu .call-banner .glyph{animation:moon-lift .25s ease-out}
+}

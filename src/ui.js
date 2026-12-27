@@ -225,7 +225,19 @@ export function createUI(G){
     if(preserve)menu.querySelectorAll(scrollers).forEach((e,i)=>offsets.set(e.dataset.scroll||i,[e.scrollTop,e.scrollLeft]))
     const previous=polish.before()
     menu.className='p-'+pg
+    const prior=menu.querySelector('.beast-book canvas[data-live],.lodge canvas[data-live]')
     menu.innerHTML=`<div class="frame">${menuHeader(tabs,pg==='garden'||pg==='journal'||pg==='river'?'map':pg==='kits'?'bag':pg==='helpers'?'town':pg,G,glyph)}<main>${P[pg]()}</main></div>`
+    if(prior){
+      const next=menu.querySelector('.beast-book canvas[data-live],.lodge canvas[data-live]')
+      if(next&&next.dataset.live===prior.dataset.live){
+        // Keep the last painted model visible between a button press and the next frame.
+        for(const name of ['data-motion','data-move','data-still','aria-label']){
+          if(next.hasAttribute(name))prior.setAttribute(name,next.getAttribute(name))
+          else prior.removeAttribute(name)
+        }
+        next.replaceWith(prior)
+      }
+    }
     if(pg==='craft')bench.mount();else if(pg==='beasts')pages.den.mount(menu);else if(pg==='town'&&sel.keep)pages.guard.mount(menu);else folio.mount(pg)
     menu.querySelectorAll(scrollers).forEach((e,i)=>{
       const at=offsets.get(e.dataset.scroll||i)

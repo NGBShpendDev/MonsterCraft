@@ -92,9 +92,9 @@ export function connectTouch(G,canvas,I,press,lift){
     set('low',room?null:'low',boat?'Dock':fly||swim?'Dive':ride?'Off':air?'Plunge':'Low')
     set('vine',room||boat?null:'vine',build?'Tool':fly?'Coast':'Vine')
     set('use','use',build?(G.build.tool==='remove'?'Move':'Layout'):boat?'Haul':'Use')
-    set('dodge',room||ride?null:'dodge',boat?'Brake':air&&p.rollCue?'Roll':'Dodge')
-    set('guard',room||boat||ride?null:build||bow?'guard':G.combat.ranged?'aim':'guard',build?'Grid':bow?'Arrow':G.combat.ranged?'Aim':'Guard',bow?'aim':'guard')
-    set('lock',room||boat||ride?null:build?'lock':tool?'aim':bow?'aim':'lock',build?'Plans':tool?'Back':bow?'Aim':'Lock')
+    set('dodge',room?null:'dodge',ride?'Dash':boat?'Brake':air&&p.rollCue?'Roll':'Dodge')
+    set('guard',room||boat?null:ride||build||bow?'guard':G.combat.ranged?'aim':'guard',ride?'Brace':build?'Grid':bow?'Arrow':G.combat.ranged?'Aim':'Guard',bow?'aim':'guard')
+    set('lock',room||boat?null:ride?'lock':build?'lock':tool?'aim':bow?'aim':'lock',build?'Plans':tool?'Back':bow?'Aim':'Lock')
     set('light',room?'build':boat?null:'light',room?'Home':build?({build:'Place',remove:'Clear',dig:'Dig',raise:'Raise'})[G.build.tool]:tool?'Act':bow?'Draw':'Strike',room?'build':'light')
     set('quick',boat?null:'quick',build?'Turn':tool?'Cycle':'Heal')
     set('eat',boat?null:'eat',build?'Cut':'Eat')
@@ -104,6 +104,7 @@ export function connectTouch(G,canvas,I,press,lift){
       const k=i===5?'ult':'m'+i,move=moves[i]
       if(build)set(k,i===5?'aim':k,['','Build','Clear','Dig','Raise',G.build.moving?'Back':'Copy'][i],['','build','light','low','jump','return'][i])
       else if(field&&tool)set(k,i===5?'aim':k,i===5?'Back':'Slot '+i,'build')
+      else if(ride&&i===5)set(k,'ult','Call','spiral')
       else set(k,!room&&!boat&&move?k:null,move?.querySelector('small')?.textContent||k,k,move?.querySelector('svg'))
     }
   }
@@ -121,7 +122,7 @@ export function connectTouch(G,canvas,I,press,lift){
       const k=i===5?'ult':'m'+i
       if(buttons[k].hidden)continue
       const wait=Math.ceil((mount?mount.cds[moves[i]?.id]:battle.ready[G.save.school]?.[i])-G.t)
-      const charge=i===5?Math.floor(battle.charge[G.save.school]):100
+      const charge=i===5?mount?mount.saddle?.charge||0:Math.floor(battle.charge[G.save.school]):100
       count(k,charge<100?charge+'%':wait>0?String(wait):'')
       buttons[k].classList.toggle('recharging',wait>0||charge<100)
     }
