@@ -35,7 +35,7 @@ export function menuKeys(menu){
       focus(menu.querySelector('.stack.on,.fitting-list .on')||menu.querySelector('.folio .on')||menu.querySelector('button:enabled'))
       return
     }
-    const parent=t.closest('.stash,.fitting-list,.pack-tabs,.rack,.folio nav')
+    const parent=t.closest('.stash,.fitting-list,.pack-tabs,.rack,.folio nav,.set-catalog')
     if(!parent)return
     if(parent.matches('.folio nav')&&e.key==='ArrowDown'){
       consume()
@@ -43,7 +43,7 @@ export function menuKeys(menu){
       return
     }
     const buttons=[...parent.querySelectorAll('button:enabled')],i=buttons.indexOf(t)
-    const columns=parent.matches('.stash')?getComputedStyle(parent).gridTemplateColumns.split(' ').length:1
+    const columns=parent.matches('.set-catalog')?7:parent.matches('.stash')?getComputedStyle(parent).gridTemplateColumns.split(' ').length:1
     const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}[e.key]
     const b=buttons[i+step]
     consume()

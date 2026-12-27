@@ -1,3 +1,4 @@
+import {spare} from './armory.js'
 import {items} from './items.js'
 import {belt,healAmount,potionIssue} from './loadout.js'
 import {need} from './growth.js'
@@ -23,7 +24,7 @@ export function watchOptions(s){
   </div>`
 }
 
-export function createWatch(G,{hud,nav,pings,pic,glyph,esc}){
+export function createWatch(G,{hud,nav,pings,pic,glyph,esc,plan}){
   const compass=createCompass(G,hud,glyph,pings)
   const q=s=>hud.querySelector(s)
   const vitals=q('#vitals'),feed=q('#feed'),skills=q('#skills'),quick=q('#quick')
@@ -61,6 +62,11 @@ export function createWatch(G,{hud,nav,pings,pic,glyph,esc}){
     el.dataset.id=id
     el.dataset.n=total
     el.innerHTML=`${pic(id)}<span>${esc(items[id]?.name||id)}<small>${G.count(id)} in pack</small></span><b>+${total}</b>`
+    const pin=G.save.recipePin&&plan(G.save.recipePin),need=pin&&!pin.own&&pin.def.cost[id]
+    if(need){
+      el.dataset.progress=G.count(id)>=need?'met':'short'
+      put(el.querySelector('small'),'◆ '+G.count(id)+'/'+need+' · '+pin.name)
+    }
     el.onanimationend=e=>{if(e.target===el)el.remove()}
     if(feed.children.length>5)feed.firstElementChild.remove()
   }
@@ -80,7 +86,7 @@ export function createWatch(G,{hud,nav,pings,pic,glyph,esc}){
     const gain=(amount,key,limit)=>Math.max(0,ceil(min(limit,stats[key]+amount))-ceil(stats[key]))
     const supplies=[['R',b.potion],['V',b.food],...(s.hand==='bow'?[['X',b.ammo]]:[])].map(([k,id])=>{
       if(!id)return line(keycap(k),({V:'Food',R:'Potion',X:'Arrows'})[k],'Empty')
-      const item=items[id]
+      const item=items[id],back=spare(s,item.kind,id)
       const detail= k==='X'?(item.power?'+'+item.power+' damage':'Standard'):
         k==='V'&&stats.hunger>95&&!(item.mana&&stats.mana<stats.maxMana)?'Not hungry':
         potionIssue(G,item)||[
@@ -89,7 +95,7 @@ export function createWatch(G,{hud,nav,pings,pic,glyph,esc}){
           item.mana?'+'+gain(item.mana,'mana',stats.maxMana)+' mana':'',
           item.stamina?'+'+gain(item.stamina,'stamina',stats.maxStamina)+' stamina':'',item.cure?'Cures ailments':''
         ].filter(Boolean).join(' · ')
-      return line(keycap(k),esc(item.name)+' × '+G.count(id),detail)
+      return line(keycap(k),esc(item.name)+' × '+G.count(id),back?'Backup · Out of '+esc(items[back].name):detail)
     }).join('')
     const finds=record.map(({id,n})=>line(pic(id),esc(items[id]?.name||id)+' +'+n,G.count(id)+' held')).join('')
     const html=pane(mounted?'paw':st.icon,esc(mounted?mounted.q.name:skills.dataset.weapon||st.name),moves)+
@@ -121,6 +127,8 @@ export function createWatch(G,{hud,nav,pings,pic,glyph,esc}){
       const id=doses[i]
       const state=!id?'empty':i===0&&!eligible?'full':i===1&&stats.hunger>95&&!(items[id].mana&&stats.mana<stats.maxMana)?'full':
         i===0&&stats.health<stats.maxHealth*.35&&it.heal||i===1&&stats.hunger<20?'urgent':G.count(id)<=(i===2?3:1)?'low':''
+      const back=i<2?spare(s,i?'food':'potion',id):null
+      slot.toggleAttribute('data-backup',!!back&&!!id)
       if(slot.dataset.stock!==state)slot.dataset.stock=state
       i++
     }

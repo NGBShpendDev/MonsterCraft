@@ -99,14 +99,14 @@ export function createUI(G){
   const polish=createPolish(G,{menu,root,glyph,pic,esc})
   menuKeys(menu)
   function showRecipe(tab,id){
-    U.page='craft';arg=null;sel={craft:tab,inspected:id&&(gear[id]?'gear:':weapons[id]?'weapon:':'recipe:')+id}
+    U.page='craft';arg=null;sel={craft:tab,inspected:id&&(gear[id]?'gear:':weapons[id]?'weapon:':tools[id]?'tool:':'recipe:')+id}
     if(id)queueMicrotask(()=>{
       const row=menu.querySelector('[data-do="craft"][data-v="'+id+'"],[data-do="forge"][data-v="'+id+'"]')?.closest('.row')
       if(row){row.scrollIntoView({block:'center'});row.classList.add('from-pack');row.querySelector('button:enabled')?.focus({preventScroll:true})}
     })
   }
   const fieldTools=G.field=createFieldTools(G,menu,pic,glyph)
-  const pack=createPack(G,{esc,glyph,pic,ring,menu,draw,craft:showRecipe})
+  const pack=createPack(G,{esc,glyph,pic,ring,menu,draw,plan,craft:showRecipe})
   U.open=(page,a)=>{if(G.player?.dead&&page!=='settings')return;if(page==='craft'){sel.craft=null;sel.folioQuery='';sel.inspected=null;}if(page==='map')sel.chart=a==='city';U.page=page;arg=a??null;U.modal=true;I().free();I().clear();menu.hidden=false;hud.classList.add('dim');draw();sound('take')}
   U.close=()=>{fieldTools.leave();polish.close();pack.reset();U.modal=false;U.page=null;menu.hidden=true;menu._open=false;who();talk.hidden=true;hud.classList.remove('dim');if(G.talking){G.talking=null;if(G.folk)G.folk.talking=null}I().clear();slow=0;if(G.playing&&!G.player.dead){document.querySelector('#view').focus({preventScroll:true});I().grab()}}
   const jobText=j=>j.type==='tame'?(j.what==='any'?'Tame any beast':`Tame a ${species[j.what].name}`):j.type==='kill'?`Clear ${j.n} ${species[j.what].name}s`:`Gather ${j.n} × ${items[j.what].name}`
@@ -409,7 +409,7 @@ export function createUI(G){
   const nav=el('<div id="bearings"></div>'),alert=el('<div id="dangerCue"><b></b><i></i></div>'),hint=el('<div id="counter"></div>')
   const floatCue=el('<div id="floatCue"></div>')
   hud.append(nav,alert,hint,floatCue)
-  const watch=createWatch(G,{hud,nav,pings,pic,glyph,esc})
+  const watch=createWatch(G,{hud,nav,pings,pic,glyph,esc,plan})
   function directions(){
     const list=targets()
     if(nav.children.length!==list.length)nav.innerHTML=list.map(()=>'<div><i></i><span></span></div>').join('')

@@ -47,11 +47,12 @@ Choose **Pin goal** to follow your next step on the HUD. Your goal returns when 
 
 ## Pack and HUD
 
-- Open the Pack with **I**. Press **/** to search, then **Enter** and the arrow keys to browse. Filter by category, sort by quantity or stack value, or star items to find them later. Choose a recipe in the item details to open it in Craft.
-- Choose an equipment slot, then a piece to preview. Drag the hunter to turn. Check the stat changes and set bonuses before you equip it.
-- Select a potion for **R** or food for **V**. When you run out, the belt uses a fallback if one is available. Restocking brings back your preferred item. Choose auto-select to clear the preference.
+- Open the Pack with **I**. Press **/** to search, then **Enter** and the arrow keys to browse. Filter by category, sort by quantity or stack value, or star items to find them later. Search by name, effect or recipe, including the materials for a specific armour piece. The list view shows unit prices and stack values. The total follows your filter. Open a recipe in Craft or pin it right in the Pack. The pickup feed tracks ingredients for your pin.
+- Choose an equipment slot, then a piece to preview. Drag the hunter to turn, use the rotation buttons or zoom in. The boots camera focuses on your legs. Compare stat changes, armour reduction and set bonuses before you equip a piece.
+- Choose **Sets** to browse all five armour sets. Try the full set or only the pieces you own. Equip owned pieces when safe, leaving unrelated slots alone. You can restore your previous armour during this Pack session. Lower stat caps can reduce your current resources. Restoring armour does not refill them.
+- Select or drag a potion to **R**, food to **V** or arrows to **X**. **X** cycles ammunition in play. A curved arrow marks a backup meal or potion on the HUD. Hold Backquote for its name. When you run out, the belt uses a fallback if one is available. Restocking brings back your preferred item. Choose auto-select to clear the preference.
 - Press **Esc** to change the HUD size, contrast, resource values or starter tips. The combat bar shows the active weapon, finisher charge and missing stamina, mana or arrows.
-- Hover over supplies, recipe ingredients or gear to see effects and comparisons. Keyboard focus also opens the item card. Choose **Calmer effects and camera** to reduce interface motion.
+- Hover over supplies, recipe ingredients or gear to see effects and comparisons. Keyboard focus or a touch hold also opens the item card. The bars show current resources and the actual change up to the cap. Choose **Calmer effects and camera** to reduce interface motion.
 
 ## Build a home and defend it
 
@@ -139,6 +140,7 @@ node tools/test-interface.mjs
 node tools/test-skills-ui.mjs
 node tools/test-folio.mjs
 node tools/test-watch.mjs
+node tools/test-armory.mjs
 node --test tools/test-land.mjs
 ```
 
