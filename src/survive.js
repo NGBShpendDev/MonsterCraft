@@ -55,7 +55,11 @@ export function createSurvival(G){
       }
       if(P.dodge>0&&K('shadow')&&!(P.shadow>G.t)){P.shadow=G.t+6;G.hud.number(V(p.x,p.y+2.2,p.z),'Shadow step','good')}return}
     if(why==='fall')n*=1-.45*K('soft');if(P.mount&&!o.dot&&why!=='hunger'){G.pets.hurt(P.mount,n*.7,o);n*=.45}
-    if(o.from&&G.combat.guarding()&&G.combat.block(o.beast,n)){G.player.knock(V(p.x-o.from.x,0,p.z-o.from.z).normalize(),2.5);return}
+    if(o.from&&G.combat.guarding()&&G.combat.block(o.beast,n,o.from)){
+      const kick=G.combat.defense.last.kick
+      if(kick)G.player.knock(V(p.x-o.from.x,0,p.z-o.from.z).normalize(),kick)
+      return
+    }
     if(!o.dot){n*=1-S.armour/(S.armour+90);n*=1-min(.5,(S.cut||0)+(G.aura.cut||0));if(G.buff('guard'))n*=.75}n=max(1,round(n));S.health-=n;G.hud.number(V(p.x,p.y+2.1,p.z),n,'bad');G.hud.hurt(n,o.from)
     if(!o.dot){P.hurt=.46;P.iframes=max(P.iframes,.45);P.shake=max(P.shake,min(.8,n*.018));sound('impact');P.sit=false;P.work=null;if(n>14)G.combat.cancel();if(o.from){const d=V(p.x-o.from.x,0,p.z-o.from.z);if(d.lengthSq()<.01)d.set(1,0,0);G.player.knock(d.normalize(),o.kb||4,n>26?4.5:0)}
       if(P.climb||P.swing){P.climb=P.swing=null}const k=1-.3*K('swamp');if(o.elem==='poison')ail.poison=G.t+6*k;if(o.elem==='fire')ail.burn=G.t+3.5*k;if(o.elem==='web'){ail.web=G.t+3*k;P.slow=G.t+3*k}if(o.elem==='ice'){ail.chill=G.t+3*k;P.slow=G.t+3*k}}

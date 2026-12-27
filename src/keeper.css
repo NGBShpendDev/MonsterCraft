@@ -116,3 +116,8 @@
   #hud #flight{top:64px;right:12px;transform:scale(.88);transform-origin:top right}
   #hud:has(#flight:not([hidden])) #track{top:178px}
 }
+
+.bestiary .test-ride{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;color:var(--gold);background:#dfbe7412;border:1px solid #dfbe7466;border-radius:7px;text-decoration:none;font-weight:600}
+.bestiary .test-ride:is(:hover,:focus-visible){background:#dfbe742b}
+.bestiary .test-ride .glyph{height:18px;width:18px}
+@media(max-width:970px){.bestiary .beast-view button{font-size:11px;padding:4px 6px}}

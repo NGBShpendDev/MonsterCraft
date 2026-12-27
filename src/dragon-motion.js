@@ -63,7 +63,7 @@ export function dragonMotion(kind='cinder'){
    headTurn=follow(headTurn,(flight?.turnRate||0)/3,12)
    spineTurn=follow(spineTurn,headTurn,5)
    wind=follow(wind,min(1,speed/25+.2*boost+.29*dive+.15*abs(flight?.wind||0)),4.8)
-   stride+=dt*strideRate
+   stride=flight?.stride??stride+dt*strideRate
    const clock=t*cadence*(1+.18*young)
    const walk=pace*(1-lift),breath=sin(2.14*clock+.35*sin(clock*.83)),wag=1+2*nuzzle
    // The shoulder leads the wrist. The power stroke is faster than recovery.

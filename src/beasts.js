@@ -4,7 +4,11 @@ import * as T from 'three'
 import {skySpecies,skies} from './sky.js'
 import {skyModel} from './sky-rig.js'
 import {wingTips,beastEffects} from './beast-fx.js'
-import {prepareBeast,bindBeast,animateBeast} from './beast-motion.js'
+import {contactTime,turnBolt} from './guard.js'
+import {bossTells} from './boss-tells.js'
+import {bindBeast,animateBeast} from './beast-motion.js'
+import {rigWild} from './beast-rig.js'
+import {kitFor,wildFinish} from './wild-art.js'
 import {fit,model,fetchModel} from '../ape/scene.js'
 import {dens,temple,weights,settlementAt,half} from './layout.js'
 import {height,normalAt,nearby} from './world.js'
@@ -16,9 +20,9 @@ export async function cloneClips(id,raw){const g=await fetchModel('./models/'+id
 const A=(id,shape,dmg,wind,range,o={})=>({id,shape,dmg,wind,range,end:o.end||wind+.75,clip:'attack',...o})
 // range is the distance at which the beast will choose the move.
 export const species={
-  gator:{name:'Mire Gator',h:.85,r:.9,hp:95,speed:4.6,walk:1.6,proc:'crawl',loot:'gator',xp:18,moves:[A('bite','cone',15,.55,[0,3],{reach:3.2,arc:1.2}),A('lunge','line',19,.8,[3,8],{reach:7,w:1.4,dash:6.5,cd:5})]},
-  crab:{name:'Shardclaw',h:1.15,r:.8,hp:110,speed:3.6,walk:1.4,proc:'crab',armour:.8,loot:'crab',xp:20,moves:[A('pinch','cone',14,.6,[0,2.8],{reach:3,arc:1.5}),A('spin','ring',18,.9,[0,3.4],{reach:3.6,cd:6})]},
-  stag:{name:'Moss Stag',h:2.3,r:.7,hp:70,speed:9.2,walk:1.5,proc:'stag',flee:true,loot:'stag',xp:10,moves:[A('butt','line',14,.6,[0,5],{reach:5,w:1.3,dash:4,cd:4})]},
+  gator:{model:'gatorking',name:'Mire Gator',h:.85,r:.9,hp:95,speed:4.6,walk:1.6,loot:'gator',xp:18,moves:[A('bite','cone',15,.55,[0,3],{reach:3.2,arc:1.2}),A('lunge','line',19,.8,[3,8],{reach:7,w:1.4,dash:6.5,cd:5})]},
+  crab:{model:'wild/crab',name:'Shardclaw',h:1.15,r:.8,hp:110,speed:3.6,walk:1.4,proc:'crab',armour:.8,loot:'crab',xp:20,moves:[A('pinch','cone',14,.6,[0,2.8],{reach:3,arc:1.5}),A('spin','ring',18,.9,[0,3.4],{reach:3.6,cd:6})]},
+  stag:{model:'wild/stag',name:'Moss Stag',h:2.3,r:.7,hp:70,speed:9.2,walk:1.5,proc:'stag',flee:true,loot:'stag',xp:10,moves:[A('butt','line',14,.6,[0,5],{reach:5,w:1.3,dash:4,cd:4})]},
   spiderling:{model:'spider',name:'Silkling',h:1.05,r:.75,hp:75,speed:5.6,walk:2,loot:'spider',xp:16,moves:[A('stab','cone',12,.45,[0,2.8],{reach:3,arc:1.3}),A('pounce','circle',17,.75,[3,8],{reach:1.9,leap:1,cd:5})]},
   hopper:{model:'bloat',name:'Bog Hopper',h:1.25,r:.85,hp:100,speed:4.2,walk:1.6,loot:'toad',xp:18,moves:[A('slap','cone',13,.55,[0,3],{reach:3.2,arc:1.2}),A('spit','bolt',13,.7,[4,14],{elem:'poison',c:0x9ccf3a,cd:4,n:1})]},
   viper:{model:'serpent',name:'Fen Viper',h:1.35,r:.6,hp:80,speed:5,walk:1.8,loot:'serpent',xp:18,moves:[A('strike','line',16,.5,[0,4.6],{reach:4.6,w:1.1,dash:2,elem:'poison'})]},
@@ -31,7 +35,7 @@ export const species={
   gargoyle:{name:'Temple Gargoyle',h:2.5,r:.8,hp:210,speed:6,walk:1.5,armour:.8,loot:'golem',xp:36,moves:[A('claw','cone',20,.6,[0,3.2],{reach:3.6,arc:1.7}),A('dive','circle',28,.95,[4,13],{reach:3,leap:1.6,cd:5})]},
   ...skySpecies(A),
   // ---- the eight great hunts and what waits at the temple
-  toad:{boss:1,name:'Bloatback',title:'Glutton of the hollow',h:3.4,r:2.1,hp:1500,speed:5.2,walk:1.8,weak:'lightning',loot:'Bloatback',xp:300,parts:{head:260,belly:380},moves:[A('tongue','line',26,.75,[2,10],{reach:10,w:1.5,cd:4}),A('slam','cone',28,.8,[0,5],{reach:5.6,arc:1.8}),A('flop','circle',38,1.15,[5,16],{reach:5,leap:3.4,cd:6}),A('spew','bolt',18,.9,[5,20],{elem:'poison',c:0x9ccf3a,n:4,spread:.5,cd:6}),A('burst','ring',30,1.4,[0,7],{reach:7.5,elem:'poison',c:0x9ccf3a,cd:11,rage:1})]},
+  toad:{boss:1,model:'bloat',name:'Bloatback',title:'Glutton of the hollow',h:3.4,r:2.1,hp:1500,speed:5.2,walk:1.8,weak:'lightning',loot:'Bloatback',xp:300,parts:{head:260,belly:380},moves:[A('tongue','line',26,.75,[2,10],{reach:10,w:1.5,cd:4}),A('slam','cone',28,.8,[0,5],{reach:5.6,arc:1.8}),A('flop','circle',38,1.15,[5,16],{reach:5,leap:3.4,cd:6}),A('spew','bolt',18,.9,[5,20],{elem:'poison',c:0x9ccf3a,n:4,spread:.5,cd:6}),A('burst','ring',30,1.4,[0,7],{reach:7.5,elem:'poison',c:0x9ccf3a,cd:11,rage:1})]},
   gatorking:{boss:1,name:'The Gator King',title:'Oldest tooth in the mire',h:3.0,r:2.5,hp:2100,speed:6.4,walk:1.9,weak:'ice',armour:.92,loot:'Gator King',xp:420,parts:{head:340,tail:320},moves:[A('crunch','cone',34,.75,[0,6.4],{reach:7,arc:1.2}),A('tail','ring',30,.95,[0,7],{reach:8,clip:'special',cd:5}),A('charge','line',40,1.1,[7,22],{reach:20,w:3,dash:19,cd:7,fell:1}),A('roll','circle',46,1.2,[0,7],{reach:5.4,ahead:3.5,clip:'special',cd:10,rage:1}),A('wave','line',26,1.1,[6,18],{reach:18,w:4.6,elem:'water',c:0x69c9d8,cd:9})]},
   spider:{boss:1,name:'Silkmother',title:'Weaver of the hollow',h:3.9,r:2.4,hp:1900,speed:7.2,walk:2.3,weak:'fire',loot:'Silkmother',xp:420,parts:{legs:300,abdomen:360},moves:[A('stab','cone',26,.55,[0,5.5],{reach:6,arc:1.3}),A('web','bolt',12,.75,[5,22],{elem:'web',c:0xe8ecdf,n:3,spread:.35,cd:5}),A('pounce','circle',38,1,[6,18],{reach:4.2,leap:3,cd:6}),A('frenzy','ring',34,1.05,[0,6],{reach:6.6,cd:8,rage:1}),A('brood','summon',0,1.2,[0,30],{call:'spiderling',n:3,cd:26})]},
   serpent:{boss:1,name:'Tidecoil',title:'Shadow under the shallows',h:4.6,r:2.2,hp:2300,speed:6.2,walk:2,weak:'lightning',loot:'Tidecoil',xp:480,parts:{head:340,tail:300},moves:[A('strike','line',34,.65,[0,10],{reach:10.5,w:2,dash:3}),A('coil','ring',32,1,[0,7],{reach:8,clip:'special',cd:6}),A('venom','rain',22,1.1,[4,26],{elem:'poison',c:0x9ccf3a,n:6,reach:2.6,cd:7}),A('jet','line',36,1.3,[6,26],{reach:26,w:2.4,elem:'water',c:0x62cde4,clip:'special',cd:9,rage:1})]},
@@ -39,14 +43,97 @@ export const species={
   heron:{boss:1,name:'Stormwing',title:'Thunder on stilts',h:5,r:1.8,hp:2200,speed:8.4,walk:2.4,weak:'bow',loot:'Stormwing',xp:520,parts:{wings:340,beak:260},moves:[A('peck','line',28,.5,[0,8],{reach:8.5,w:1.4}),A('gust','ring',22,.85,[0,9],{reach:10,kb:16,elem:'wind',c:0xbfeaff,clip:'special',cd:6}),A('dive','circle',42,1.15,[7,26],{reach:4.6,leap:7,cd:6,elem:'lightning',c:0x9fd8ff}),A('storm','rain',30,1.15,[4,30],{elem:'lightning',c:0x9fd8ff,n:7,reach:2.5,clip:'special',cd:9,rage:1})]},
   witch:{boss:1,name:'Mother Gloom',title:'She who drowned the fen',h:2.9,r:1,hp:2000,speed:5,walk:1.6,keep:10,weak:'magic',loot:'Mother Gloom',xp:560,parts:{staff:300,mask:300},moves:[A('hex','bolt',20,.75,[4,28],{elem:'gloom',c:0xb06cff,n:5,spread:.8,cd:2.5}),A('nova','ring',34,1.05,[0,8],{reach:8.5,elem:'gloom',c:0xb06cff,clip:'special',cd:6}),A('graves','rain',28,1.15,[4,30],{elem:'gloom',c:0xb06cff,n:8,reach:2.4,clip:'special',cd:7}),A('blink','blink',0,.5,[0,8],{cd:6,end:.9}),A('call','summon',0,1.3,[0,40],{call:'cultist',n:3,clip:'special',cd:28})]},
   colossus:{boss:1,name:'The Broken Judge',title:'Last guard of the court',h:7.2,r:2.2,hp:3400,speed:5,walk:1.6,weak:'water',armour:.8,loot:'Broken Judge',xp:700,parts:{arm:460,core:560},moves:[A('gavel','circle',44,1.15,[0,9],{reach:5,ahead:5.5}),A('sweep','cone',36,.95,[0,8],{reach:9,arc:2.4,cd:4}),A('boulder','bolt',38,1.2,[10,32],{c:0xb5a488,v:19,big:2.2,arc_:1,n:1,cd:5}),A('verdict','rain',36,1.3,[4,34],{elem:'fire',c:0xffa648,n:8,reach:3,clip:'special',cd:9}),A('quake','ring',46,1.5,[0,13],{reach:14,clip:'special',cd:12,rage:1})]},
-  sovereign:{boss:1,model:'gargoyle',name:'The Umbral Sovereign',title:'What the temple was built to hold',h:6.4,r:1.9,hp:5200,speed:7.6,walk:2,weak:'magic',armour:.8,loot:'Sovereign',xp:1500,parts:{horns:520,wings:560},moves:[A('rend','cone',40,.6,[0,7.5],{reach:8.2,arc:1.8}),A('fall','circle',52,1.05,[6,26],{reach:6,leap:8,cd:5,elem:'gloom',c:0xc06cff}),A('eclipse','rain',38,1.15,[3,40],{elem:'gloom',c:0xc06cff,n:11,reach:3,cd:7}),A('lances','bolt',26,.8,[6,40],{elem:'gloom',c:0xc06cff,n:7,spread:1.1,cd:5}),A('nova','ring',50,1.35,[0,14],{reach:14,elem:'fire',c:0xff6a3a,cd:10,rage:1}),A('call','summon',0,1.2,[0,40],{call:'gargoyle',n:2,cd:34})]}
+  sovereign:{boss:1,model:'wild/bat',proc:'bat',name:'The Umbral Sovereign',title:'What the temple was built to hold',h:6.4,r:1.9,hp:5200,speed:7.6,walk:2,weak:'magic',armour:.8,loot:'Sovereign',xp:1500,parts:{horns:520,wings:560},moves:[A('rend','cone',40,.6,[0,7.5],{reach:8.2,arc:1.8}),A('fall','circle',52,1.05,[6,26],{reach:6,leap:8,cd:5,elem:'gloom',c:0xc06cff}),A('eclipse','rain',38,1.15,[3,40],{elem:'gloom',c:0xc06cff,n:11,reach:3,cd:7}),A('lances','bolt',26,.8,[6,40],{elem:'gloom',c:0xc06cff,n:7,spread:1.1,cd:5}),A('nova','ring',50,1.35,[0,14],{reach:14,elem:'fire',c:0xff6a3a,cd:10,rage:1}),A('call','summon',0,1.2,[0,40],{call:'gargoyle',n:2,cd:34})]}
 }
 // Rare coats. A tamed beast keeps its coat.
 export const tints=[null,{name:'Ashen',c:[.55,.6,.72],css:'#a9b4c8'},{name:'Golden',c:[1.75,1.25,.5],css:'#f2c04f'},{name:'Moonlit',c:[1.15,1.5,1.9],css:'#a5dcff'}]
 export const bossList=[...dens.map(d=>({...d,spot:d.id})),{id:'sovereign',x:temple.x,z:temple.z+37,r:26,name:'The Sealed Temple',spot:'temple'}]
 const wild=[[['cinder',.8],['moth',1.6],['gator',5],['hopper',4],['viper',3],['stag',2],['crab',1]],[['umbra',.72],['moth',2],['imp',4],['spiderling',4],['stag',3],['brute',1.4],['viper',2]],[['ray',2.5],['crab',5],['gator',3],['archer',2.5],['viper',1]],[['frost',1.1],['wyvern',1.25],['golem',2.6],['gargoyle',2],['stag',2.4],['brute',2],['imp',1.5]],[['cultist',4],['ghoul',5],['hopper',2],['imp',2]]]
+// The field guide and world must agree on pose, materials and equipment.
+// Convert the donor's local rotation delta through both rest frames. A
+// copied absolute rotation changes the recipient's shoulder and wrist axes.
+function retarget(source,raw){
+  source.scene.updateMatrixWorld(true)
+  raw.updateMatrixWorld(true)
+  const turns=new Map(),q=new T.Quaternion()
+  for(const track of source.animations.flatMap(c=>c.tracks)){
+    if(!track.name.endsWith('.quaternion')||turns.has(track.name))continue
+    const name=track.name.split('.')[0],a=source.scene.getObjectByName(name),b=raw.getObjectByName(name)
+    if(!a?.isBone||!b?.isBone)continue
+    const change=a.getWorldQuaternion(new T.Quaternion()).invert().multiply(b.getWorldQuaternion(q))
+    const pre=b.quaternion.clone().multiply(change.clone().invert()).multiply(a.quaternion.clone().invert())
+    turns.set(track.name,{pre,change})
+  }
+  // Preserve the donor's pelvis path in the recipient's units. Removing
+  // this translation leaves crouched and lunging characters in midair.
+  const hips=source.scene.getObjectByName('Hips'),dest=raw.getObjectByName('Hips')
+  const legLength=root=>{
+    const at=name=>root.getObjectByName(name).getWorldPosition(V())
+    return at('LeftUpLeg').distanceTo(at('LeftLeg'))+at('LeftLeg').distanceTo(at('LeftFoot'))
+  }
+  const ratio=legLength(raw)/legLength(source.scene)
+  const vector=new T.Matrix3().setFromMatrix4(dest.parent.matrixWorld).invert()
+    .multiply(new T.Matrix3().setFromMatrix4(hips.parent.matrixWorld))
+  return source.animations.map(c=>{
+    const tracks=[]
+    for(const track of c.tracks){
+      if(track.name==='Hips.position'){
+        const path=track.clone(),v=path.values,p=V()
+        for(let i=0;i<v.length;i+=3){
+          p.fromArray(v,i).sub(hips.position).applyMatrix3(vector).multiplyScalar(ratio).add(dest.position).toArray(v,i)
+        }
+        tracks.push(path)
+        continue
+      }
+      const mapping=turns.get(track.name)
+      if(!mapping)continue
+      const t=track.clone(),v=t.values
+      for(let i=0;i<v.length;i+=4)q.fromArray(v,i).premultiply(mapping.pre).multiply(mapping.change).normalize().toArray(v,i)
+      tracks.push(t)
+    }
+    return new T.AnimationClip(c.name,c.duration,tracks)
+  })
+}
+
+const bindBounds=new WeakMap(),motions=new WeakMap()
+export async function beastBody(kind,h,tint=0,actor){
+  const s=species[kind],kit=kitFor(kind)
+  const [raw,art,source]=await Promise.all([
+    s.sky?skyModel(kind):model(s.model||kind),
+    kit?model(kit):null,
+    s.rig?fetchModel('./models/'+s.rig+'.glb'):null
+  ])
+  if(actor?.gone)return
+  if(s.model?.startsWith('wild/'))raw.getObjectByName('Simple'+s.model.slice(5))?.removeFromParent()
+  if(source){
+    const key=raw.getObjectByProperty('isSkinnedMesh',true).geometry
+    if(!motions.has(key))motions.set(key,retarget(source,raw))
+    raw.animations=motions.get(key)
+  }
+  const b=fit(raw,h,0,bindBounds),tone=tints[tint]?.c
+  raw.traverse(o=>{
+    if(!o.isMesh)return
+    const m=o.material=o.material.clone()
+    m.envMapIntensity=.9
+    if(tone)m.color.multiply(new T.Color(...tone))
+    if(actor)(actor.mats??=[]).push(m)
+  })
+  if(!s.sky){
+    rigWild(b,kind,h)
+    wildFinish(b,kind,h,art)
+    // Differentiate the young animals without changing their standing
+    // height, attack origin or the imported joint rest transforms.
+    if(kind==='gator')b.wrap.scale.multiply(V(1.09,1,.88))
+    if(kind==='viper')b.wrap.scale.multiply(V(.85,1,.87))
+    if(kind==='spiderling')b.wrap.scale.multiply(V(1.08,1,.88))
+    if(kind==='hopper')b.wrap.scale.multiply(V(.88,1,.91))
+  }
+  return b
+}
+
+import {toxinTick} from './elements.js'
 export function createBeasts(G){
-  const list=G.beasts=[],byId=new Map(),bounds=new Map(),{scene,overlay,fx}=G,missiles=[],falls=[];let uid=1,spawnT=2
+  const list=G.beasts=[],byId=new Map(),{scene,overlay,fx}=G,missiles=[],falls=[];let uid=1,spawnT=2
   const boss=new Map(bossList.map(b=>[b.id,{ready:0,m:null,...b}]))
   // ---- telegraphs: a warning painted on the ground
   const planeG=new T.PlaneGeometry(2,2,26,26);planeG.rotateX(-PI/2)
@@ -65,13 +152,16 @@ export function createBeasts(G){
     m.material.uniforms.kind.value=kind;m.material.uniforms.arc.value=arc;m.material.uniforms.asp.value=l/w;m.material.uniforms.c.value.set(c);m.userData={t:0,d};m.visible=true;return m}
   // ---- bodies
   const heldFog=new T.Color()
-  async function dress(m){const s=m.s,raw=s.sky?await skyModel(m.kind):await model(s.model||m.kind);if(s.rig)raw.animations=await cloneClips(s.rig,raw);if(m.gone)return;const tone=tints[m.tint]?.c
-    prepareBeast(raw,m.kind)
-    const b=fit(raw,s.h,0,bounds);raw.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.envMapIntensity=.9;if(tone){const c=o.material.color;c.setRGB(c.r*tone[0],c.g*tone[1],c.b*tone[2])}(m.mats??=[]).push(o.material);if(m.kind==='sovereign'){o.material.emissive.set(0x5a2090);o.material.emissiveIntensity=.06}}});m.body=b;b.position.copy(m.pos);b.rotation.y=m.yaw;scene.add(b)
-    bindBeast(m);wingTips(m)}
+  async function dress(m){
+    const b=await beastBody(m.kind,m.h,m.tint,m)
+    if(!b||m.gone)return
+    m.body=b
+    b.position.copy(m.pos);b.rotation.y=m.yaw;scene.add(b)
+    bindBeast(m);wingTips(m)
+  }
   function spawn(kind,x,z,o={}){const s=species[kind],n=max(1,G.players().length),m={id:o.id??(G.net?.pid||1)*1e6+uid++,kind,s,boss:!!s.boss,pos:V(x,height(x,z),z),yaw:o.yaw??random()*6.28,home:{x,z},h:s.h,r:s.r,solid:s.boss?s.r*.62:s.r*.55,hp:0,state:'idle',st:0,cds:{},wait:1+random()*2,lvl:o.lvl??1,threat:new Map(),flash:0,push:V(),vis:1,broken:[],partHp:{...s.parts},spot:o.spot,dy:0,tint:o.tint||0,den:o.den,summoned:o.summoned}
     m.max=round(s.hp*(s.boss?1+.65*(n-1):1+.25*(n-1))*(1+.16*(m.lvl-1)));m.hp=o.hp??m.max;list.push(m);byId.set(m.id,m);dress(m).catch(e=>console.error(m.kind,e));return m}
-  function undress(m){m.gone=true;if(m.body){scene.remove(m.body);m.wake?.dispose();m.wings?.forEach(w=>w.trail?.dispose());m.body.traverse(o=>o.skeleton?.dispose());m.mats?.forEach(x=>x.dispose())}}
+  function undress(m){m.gone=true;if(m.body){scene.remove(m.body);m.wake?.dispose();m.wings?.forEach(w=>w.trail?.dispose());m.body.traverse(o=>{o.skeleton?.dispose();if(o.isMesh&&o!==m.tack&&o.parent!==m.tack)o.material.dispose()})}}
   function drop(m){undress(m);const i=list.indexOf(m);if(i>=0)list.splice(i,1);byId.delete(m.id)}
   // ---- attacks. begin() runs on every client from the same numbers.
   function begin(m,i,tx,tz,yaw,net){
@@ -109,10 +199,33 @@ export function createBeasts(G){
       if(G.build?.war?.blocked(old,q.g.position)){
         G.fx.dust(old,5);q.g.removeFromParent();missiles.splice(i,1);continue
       }
-      q.g.rotation.x+=dt*4;const p=q.g.position,hitR=(a.big||.4)+.55,mine=q.m.pet,near=!mine&&!G.player.dead&&hypot(p.x-G.p.x,p.z-G.p.z)<hitR&&abs(p.y-G.p.y-.9)<hitR+.6
-      if(near&&G.combat.guarding()&&!a.big&&G.combat.block(q.m,a.dmg)){q.vel.multiplyScalar(-1.4);q.back=1;q.t=0;continue}
-      if(q.back){const e=list.find(e=>!e.dead&&hypot(e.pos.x-p.x,e.pos.z-p.z)<e.r+.6&&p.y<e.pos.y+e.h+.5);if(e){G.combat.damage(e,a.dmg*3,{school:'brawn',name:'Reflected'});q.t=9}}
-      const prey=mine&&list.find(e=>!e.dead&&e.state!=='bait'&&e.state!=='calm'&&hypot(e.pos.x-p.x,e.pos.z-p.z)<hitR+e.r*.8&&p.y<e.pos.y+e.h+.5),pal=!mine&&!near&&G.pets?.near(p,hitR);if(prey&&!q.m.ghost)G.pets.missile(q.m,prey,a);if(pal)G.pets.hurt(pal,a.dmg*(1+.14*(q.m.lvl-1)),{beast:q.m})
+      q.g.rotation.x+=dt*4
+      const p=q.g.position,hitR=(a.big||.4)+.55,mine=q.m.pet
+      const entry=!mine&&!q.back&&!G.player.dead?contactTime(old,q.vel,G.p,hitR,.3-hitR,1.5+hitR,dt):Infinity
+      const near=entry!==Infinity
+      if(near){
+        p.copy(old).addScaledVector(q.vel,entry)
+        if(!a.big&&G.combat.guarding()&&!(G.player.iframes>0||G.t<G.graceUntil||G.rooms?.active)&&G.combat.block(q.m,a.dmg,p,true)){
+          const hit=G.combat.defense.last
+          turnBolt(q,hit.perfect||hit.swept)
+          continue
+        }
+      }
+      if(q.back){
+        // Resolve the nearest intersection once, even across a slow frame.
+        let first=Infinity,target
+        for(const e of list){
+          if(e.dead||e.gone||e.pet||e.state==='bait'||e.state==='calm')continue
+          const t=contactTime(old,q.vel,e.pos,e.r+.6,-.45,e.h+.5,dt)
+          if(t<first){first=t;target=e}
+        }
+        if(target){
+          p.copy(old).addScaledVector(q.vel,first)
+          G.combat.damage(target,a.dmg*3,{school:'brawn',name:'Reflected',point:p})
+          q.g.removeFromParent();missiles.splice(i,1);continue
+        }
+      }
+      const prey=mine&&list.find(e=>!e.dead&&e.state!=='bait'&&e.state!=='calm'&&hypot(e.pos.x-p.x,e.pos.z-p.z)<hitR+e.r*.8&&p.y<e.pos.y+e.h+.5),pal=!mine&&!q.back&&!near&&G.pets?.near(p,hitR);if(prey&&!q.m.ghost)G.pets.missile(q.m,prey,a);if(pal)G.pets.hurt(pal,a.dmg*(1+.14*(q.m.lvl-1)),{beast:q.m})
       if(prey||pal||near||q.t>4||p.y<max(0,height(p.x,p.z))+.08){if(near&&!q.back)G.hurt(a.dmg*(1+.14*(q.m.lvl-1)),a.id,{from:p,kb:a.big?11:4,elem:a.elem,beast:q.m});if(q.t<=4||near||prey)boom(a,p.x,p.z,a.big?3.4:1.4,a.big>1);q.g.removeFromParent();missiles.splice(i,1)}}}
   function tickAct(m,dt){
     const k=m.act,a=k.a,rate=k.rate||1;k.t+=dt*rate;const u=k.t/a.wind,end=k.end||a.end
@@ -176,7 +289,9 @@ export function createBeasts(G){
     const frozen=m.frozen>G.t
     m.downNow=m.down>G.t
     const mood=G.tame?.m===m&&G.tame.on?G.tame.mood:-1
-    if(!frozen||!m.motion)animateBeast(m,frozen?0:dt,n0,m.mounted?null:m.target?.pos||G.p,mood)
+    m.contactDetail=1-smoothstep(far,48,60)
+    if(!frozen||!m.motion)animateBeast(m,frozen?0:dt,n0,m.mounted?null:m.target?.pos||G.p,mood,far<60?height:null)
+    if(m.boss&&!frozen&&far<80)bossTells(m,G.t)
     if(!frozen)beastEffects(G,m,dt,far)
     m.hurtT=max(0,(m.hurtT||0)-dt)
     m.flash=max(0,m.flash-dt*5);const st=frozen?0x3aa0ff:m.burn>G.t?0xff5010:m.soaked>G.t?0x1f5f88:m.charged>G.t?0x8a40ff:0xffffff;const e=m.flash*.55+(frozen?.5:m.burn>G.t&&!m.dead?.12:m.soaked>G.t||m.charged>G.t?.10:0)+(m.enraged&&!m.dead?.06+.05*sin(G.t*6):0);if(m.mats)for(const q of m.mats){if(m.flash>.02||e||m.lit){q.emissive.set(m.flash>.1?0xffffff:m.enraged&&st===0xffffff?0xff3010:st);q.emissiveIntensity=e+(m.kind==='sovereign'?.03:0)}}m.lit=e>0
@@ -227,6 +342,14 @@ export function createBeasts(G){
       const left=max(0,(at-k.t)/(k.rate||1))
       if(!next||left<next.left)next={name:a.id,left,from:m.pos}
     }
+    for(const q of missiles){
+      if(q.back||q.m.pet||q.t>4)continue
+      const o=q.g.position,r=(q.a.big||.4)+.55
+      const left=contactTime(o,q.vel,p,r,.3-r,1.5+r,min(.85,4-q.t))
+      if(left===Infinity||next&&left>=next.left)continue
+      if(G.build?.war?.blocked(o,o.clone().addScaledVector(q.vel,left)))continue
+      next={name:q.a.id,left,from:o,reflect:!q.a.big}
+    }
     return next
   }
   let clock=0
@@ -235,7 +358,12 @@ export function createBeasts(G){
       if(G.net.auth)spawns(dt)
       for(let i=list.length-1;i>=0;i--){const m=list[i]
         if(m.dead){m.deadT+=dt;body(m,dt);if(m.deadT>(m.boss?116:40)||m.carved&&m.deadT>6&&!m.boss)drop(m);continue}
-        if(m.burnUntil>G.t&&G.net.auth){m.burnT=(m.burnT||0)-dt;if(m.burnT<=0){m.burnT=.7;G.combat.damage(m,m.burnD||6,{dot:1,name:''})}}
+        if(m.burnUntil>G.t&&G.net.auth){m.burnT=(m.burnT||0)-dt;if(m.burnT<=0){m.burnT=.7;G.combat.damage(m,m.burnD||6,{dot:1,name:'',by:m.burner})}}
+        if(!m.dead&&G.net.auth&&m.venom>G.t){
+          const n=toxinTick(m,G.t)
+          if(n)G.combat.damage(m,n,{dot:1,name:'Venom',by:m.poisoner})
+        }
+        if(m.dead)continue
         if(m.act&&!(m.frozen>G.t||m.stunned>G.t||m.down>G.t))tickAct(m,dt);else if(m.act&&(m.stunned>G.t||m.down>G.t)){m.act=null;m.lift=0;m.state='chase'}else if(G.net.auth)think(m,dt)
         if(!G.net.auth&&m.net){const n=m.net;n.t+=dt;const k=1-Math.exp(-dt*9);if(!m.act){m.pos.x+=(n.x-m.pos.x)*k;m.pos.z+=(n.z-m.pos.z)*k;m.yaw+=wrapA(n.yaw-m.yaw)*k}m.speed=n.v}
         body(m,dt);if(G.net.auth&&!m.boss&&!G.players().some(p=>hypot(p.pos.x-m.pos.x,p.pos.z-m.pos.z)<165))drop(m);else if(G.net.auth&&m.boss&&!G.players().some(p=>hypot(p.pos.x-m.pos.x,p.pos.z-m.pos.z)<230)){const b=boss.get(m.spot);if(b)b.m=null;drop(m)}}

@@ -3,12 +3,12 @@
 // Each player's client thinks for its own companions. Everyone else sees them.
 import * as T from 'three'
 import {skies,skyTames} from './sky.js'
+import {saddle} from './saddle.js'
 import {placeSeat,seatRider} from './flight.js'
 import {species,tints} from './beasts.js'
 import {height} from './world.js'
 import {settlementAt} from './layout.js'
 import {items} from './items.js'
-import {Builder,L} from './kit.js'
 import {sound,fieldSound} from '../ape/foley.js'
 const {min,max,hypot,random,floor,round,abs,sin,cos,atan2,PI}=Math,{clamp,smoothstep}=T.MathUtils
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),wrapA=a=>atan2(sin(a),cos(a)),gap=(a,b)=>hypot(a.x-b.x,a.z-b.z)
@@ -100,7 +100,7 @@ export function createPets(G){
     }
     s.bag.saddle=1
     const kind=flight==='stormwing'?'heron':flight
-    const q={id:'practice-'+kind,kind,name:skies[kind]?.pet||'Kestrel',lvl:6,xp:0,bond:80,hp:1,trait:'swift',tint:0,sk:{},kills:0,day:1,down:0}
+    const q={id:'practice-'+kind,kind,name:skies[kind]?.pet||(kind==='heron'?'Kestrel':species[kind].name),lvl:6,xp:0,bond:80,hp:1,trait:'swift',tint:0,sk:{},kills:0,day:1,down:0}
     s.pets.push(q);g.see(q.kind);E.call(q)
     const e=out.find(e=>e.q===q)
     await e.loaded
@@ -198,22 +198,10 @@ export function createPets(G){
   // ---- riding
   // The seated pose drops the ape by a metre, so the root goes above the back.
   E.saddleY=e=>(e.seat??e.t.seat*e.h)+.06
-  // Find the real top of the back from the posed skin, then set a saddle on it.
-  const saddleG=(()=>{const b=new Builder(7),red=0x7a2f2a,hide=0x6a4226;b.cloth([-.46,-.46,-.44],[-.46,-.46,.44],[.46,-.46,.44],[.46,-.46,-.44],-.47,{l:L.cloth,c:red,n:12,m:6});b.ball(0,-.02,0,.34,{l:L.cloth,c:hide,n:18,m:10,sy:.3});b.at(-.3,.05,-.36,0,0,-PI/2,1,()=>{b.cyl(0,0,0,.11,.11,.6,{l:L.cloth,c:0x4f6b52,n:14});for(const y of [.12,.44])b.cyl(0,y,0,.12,.12,.04,{l:L.bark,c:0x4a2c18,n:14})});for(const side of [-1,1]){
-    b.beam([side*.18,.04,.21],[side*.29,.265,.415],.03,{l:L.metal,c:0xc9a453})
-    b.beam([side*.29,.265,.31],[side*.29,.265,.52],.047,{l:L.cloth,c:0x553424})
-  }b.at(0,.0,.3,0,0,0,1,()=>{b.cyl(0,0,0,.05,.07,.2,{l:L.metal,c:0xd0a850,n:10});b.ball(0,.22,0,.08,{l:L.metal,c:0xe8c468,n:10,m:7})});for(const s of [-1,1]){b.beam([s*.34,-.04,.05],[s*.5,-.5,.1],.045,{l:L.cloth,c:0x5a3820});b.beam([s*.42,-.56,.1],[s*.58,-.56,.1],.05,{l:L.metal,c:0xd0a850})}return b.geometry()})()
-  // A raised pad leaves room for the rider's boots above the ray's fins.
-  const rayPad=new Builder(8)
-  rayPad.ball(0,-.31,0,.5,{l:L.cloth,c:0x643821,n:24,m:12,sy:.67,sz:1.17})
-  rayPad.ball(0,-.21,0,.47,{l:L.cloth,c:0x833329,n:24,m:12,sy:.42,sz:1.21})
-  const padG=rayPad.geometry()
   function tackUp(e){
     e.seated=true
     if(!e.t.ride)return
-    e.tack=new T.Mesh(saddleG,G.kit)
-    if(e.kind==='ray')e.tack.add(new T.Mesh(padG,G.kit))
-    e.tack.castShadow=true
+    e.tack=saddle(e.kind,G.kit)
     e.body.add(e.tack)
   }
   E.mountable=e=>e&&!e.fallen&&e.t.ride&&hearts(e.q)>=2&&G.count('saddle')>0

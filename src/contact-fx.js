@@ -124,26 +124,35 @@ export function contactEffects(G){
     crack(pt,dir.x,dir.z,type,power,tint)
     send(type,e,pt,dir.x,dir.z,power,tint)
   }
-  function defend(e,perfect,broke){
+  function brace(hero,type,power,dx,dz){
+    const yaw=hero.root?.rotation.y||0
+    hero.held.clash={age:0,guard:type===shatter?-1:1,strength:power,perfect:type===parry,side:dx*cos(yaw)-dz*sin(yaw)}
+    G.guardFx?.impact(pt,dx,dz,type===parry,type===shatter)
+  }
+  function defend(e,perfect,broke,from=e?.pos){
     const type=broke?shatter:perfect?parry:block,power=broke?1.54:perfect?1.15:.71
-    if(e?.pos)direction(G.p,e.pos)
+    if(from)direction(G.p,from)
     else dir.set(sin(G.hero.root.rotation.y),0,cos(G.hero.root.rotation.y))
     pt.copy(G.p).addScaledVector(dir,.59);pt.y+=1.32
-    G.hero.held.clash={age:0,guard:broke?-1:1,strength:power}
+    brace(G.hero,type,power,dir.x,dir.z)
+    if(perfect&&e?.boss&&pt.distanceTo(e.pos)<e.r+4)e.repelled=G.t
     crack(pt,dir.x,dir.z,type,power,colors[type])
-    send(type,null,pt,dir.x,dir.z,power,colors[type])
+    send(type,e,pt,dir.x,dir.z,power,colors[type])
   }
   function remote(q,data){
     if(!q.hero||!Array.isArray(data)||data.length!==9||!data.every(Number.isFinite))return
     const [type,id,x,y,z,dx,dz,power,tint]=data
+    // A strike and a parry can arrive together after a slow network frame.
+    // Budget the two streams separately so a hit cannot hide a guard.
+    const guard=type>=block&&type<=shatter,clock=guard?'nextGuard':'nextClash'
     if(!Number.isInteger(type)||type<0||type>7||power<.2||power>1.6||abs(hypot(dx,dz)-1)>.03||
-      !Number.isInteger(tint)||tint<0||tint>0xffffff||G.t<(q.nextClash||0))return
+      !Number.isInteger(tint)||tint<0||tint>0xffffff||G.t<(q[clock]||0))return
     pt.set(x,y,z)
     if(pt.distanceTo(q.to)>115||pt.distanceTo(G.p)>65)return
-    q.nextClash=G.t+.04
-    const guard=type>=block&&type<=shatter
-    if(guard)q.hero.held.clash={age:0,guard:type===shatter?-1:1,strength:power}
+    q[clock]=G.t+.04
+    if(guard)brace(q.hero,type,power,dx,dz)
     const foe=G.beastsys.byId.get(id)
+    if(type===parry&&foe?.boss&&pt.distanceTo(foe.pos)<foe.r+4)foe.repelled=G.t
     if(!guard&&foe&&pt.distanceTo(foe.pos)<(foe.h||2)+(foe.r||.5)+1)react(foe,dx,dz,power,type)
     crack(pt,dx,dz,type,power,tint)
   }

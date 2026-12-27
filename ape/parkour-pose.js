@@ -37,20 +37,23 @@ export function traversalPose(m,t){
 export function releaseBlend(rig){
   const joints=rig.list.map(bone=>({bone,from:new Quaternion()}))
   const hips=rig.bones.pelvis,start=new Vector3()
-  let attached=false,remaining=0
-  return function begin(move,freeFlight,dt){
-    if(!freeFlight||move)remaining=0
-    else if(attached){
+  let attached=false,remaining=0,rising=false
+  return function begin(move,freeFlight,dt,stand=false,combat=false){
+    // Blend from the solved four-point pose only through the wind-up.
+    // Finish before the first weapon socket or projectile is sampled.
+    if(move||(!freeFlight&&!combat)){remaining=0;rising=false}
+    else if(stand||freeFlight&&attached){
+      rising=stand
       for(const {bone,from} of joints)from.copy(bone.quaternion)
       start.copy(hips.position)
-      remaining=.115
-    }
+      remaining=rising?.085:.115
+    }else if(rising&&!combat||!rising&&!freeFlight)remaining=0
     attached=move?.kind==='hang'||move?.kind==='wall'&&move.u<.95
     remaining=max(0,remaining-dt)
     return remaining?blend:null
   }
   function blend(){
-    const keep=smoothstep(remaining,0,.115)
+    const keep=smoothstep(remaining,0,rising?.085:.115)
     hips.position.lerp(start,keep)
     for(const {bone,from} of joints)bone.quaternion.slerp(from,keep)
   }

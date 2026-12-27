@@ -5,9 +5,13 @@ import {createSpellFx} from '../ape/spellfx.js'
 import {createStyleFx} from '../ape/stylefx.js'
 import {createSchools,schools,styles,tint,melee,poseOf} from '../ape/styles.js'
 import {linkMove,extraBeat,accent,rewardAccent,followBeats} from './combat-links.js'
+import {createGuard,riposte,counterName,quickTime} from './guard.js'
+import {guardEffects} from './guard-fx.js'
 import {combatCues} from './combat-cues.js'
 import {battleEffects} from './battle-fx.js'
 import {contactEffects} from './contact-fx.js'
+import {tracking,center,castContact,chainNext,clearPath,encoded,fanTargets,releaseBonus,releaseWindow,spellLinks} from './ranged.js'
+import {rangeEffects} from './range-fx.js'
 import {createArrows,loft} from './arrows.js'
 import {spells,manaCost,cooldown,damageFor,reaction,markDuration,hasStarfall,starfall,onSpellHit} from '../ape/magic.js'
 import {levelForXP,styleXP,earned,rewardXP} from '../ape/experience.js'
@@ -21,6 +25,7 @@ const hold={cut:.105,thrust:.105,spin:.19,smash:.17,cross:.125,wave:.103,fork:.1
 function linkTime(a,assume){const {m}=a;if(m.ultimate||!a.landed&&!assume)return m.duration;const end=a.beats.at(-1)+(hold[m.form]??.16);return ['wing','gale','spin'].includes(m.form)||m.form==='cut'&&a.chain===2?max(end,m.duration*.88):min(m.duration,end)}
 function progress(form,age,contact){const t=clamp(age/contact,0,1);return form==='thrust'?smoothstep(t,.09,.97):form==='glide'?smoothstep(t**.82,0,1):form==='comet'?.36*smoothstep(t,0,.64)+.64*smoothstep(t,.56,1):smoothstep(t,0,1)}
 function steer(a){const {m,age}=a,end=a.beats.at(-1),ramp=(d,f)=>smoothstep(age,end+d,end+(m.duration-end)*f);return m.ultimate?ramp(.19,1):!a.landed?ramp(.035,1):ramp(.02,.8)}
+import {elementalCombat,setStatus} from './element-combat.js'
 export async function createCombat(G){
   const {hero,p,aim,save,camera,overlay}=G,P=G.player,S=G.stats
   const [breath,forms,finishers,shapes,combo,flow,insignia,pairs]=await Promise.all(['dragon/starters/breath','combat-forms','finishers','strike-shapes','combo-forms','strike-flow','branch-insignia','paired-arts'].map(load));insignia.add(pairs)
@@ -36,7 +41,9 @@ export async function createCombat(G){
   const contacts=G.contactFx=contactEffects(G)
   const effects=G.battleFx=battleEffects(G)
   const cues=combatCues(G)
-  let dodgeTarget=null,linkAt=-Infinity
+  const defense=createGuard(G),guardFx=G.guardFx=guardEffects(G)
+  let answerTarget=null,linkAt=-Infinity,parried=false,quickUntil=0
+  const covered=e=>G.build?.war?.blocked(p.clone().setY(p.y+.95),e.pos.clone().setY(e.pos.y+min(e.h*.6,1.5)))
   const visual=createStyleFx(overlay,hero,p,G.fx,{lightning},forms,finishers,shapes,calm,spellFx.impacts,combo,flow,insignia)
   // ---- progress
   save.schools??={};save.skills??={magic:{xp:0,learned:[]}};save.style=save.school=schoolOf(save)
@@ -44,13 +51,21 @@ export async function createCombat(G){
   const book=createSchools(save,skills,()=>G.persist?.())
   const trainMagic=n=>{if(mag.learned.includes(n)||skills.points()<=0||!book.open('magic',n))return false;mag.learned.push(n);if(n>=18)mag.ultimate=n;G.persist();return true}
   const charge=Object.fromEntries(schools.map(s=>[s,0])),ready=Object.fromEntries(schools.map(s=>[s,[0,0,0,0,0,0]])),missiles=[]
-  let action=null,pending=null,chain=0,until=0,guardUntil=0,answer=0,storm=0,stormEnd=0,castAt=null,light=0,stop=0,draw=0,drawing=false,aimEnd=0,nockAt=0
+  let action=null,pending=null,chain=0,until=0,answer=0,storm=0,stormEnd=0,castAt=null,light=0,stop=0,draw=0,drawing=false,aimEnd=0,nockAt=0
   const rains=[],stars=[],arrows=G.arrows=createArrows(G),sparkOf={fire:0xff8a3a,ice:0x9fe6ff,poison:0xb6f03a,water:0x54e0d0,lightning:0xffe28a,gloom:0xb98cff}
+  const motion=tracking(),links=spellLinks(),range=rangeEffects(G),chains=[],echoes=[]
+  let releaseUntil=-Infinity
   const bonus=()=>G.bonus||{}
   const foes=()=>G.foes(),alive=e=>e&&!e.dead&&!e.gone
-  const C=G.combat={weaponTint:id=>sparkOf[weapons[id]?.element],get action(){return action},get locked(){return C.lock},get target(){return C.lock||C.soft},get ranged(){return save.school==='magic'||save.school==='bow'},get drawing(){return drawing},get draw(){return draw},get combo(){return chain},get storm(){return storm},lock:null,soft:null,charge,ready,book,skills,styles,schools,spells,visual,trainMagic,
-    guarding:()=>P.guarding||guardUntil>G.t,primed:()=>answer>G.t,
-    cancel(){action=null;pending=null;castAt=null;P.cast=0;drawing=false;draw=0},reset(){C.cancel();chain=answer=0;linkAt=-Infinity;dodgeTarget=null;cues.hide();effects.clear();P.guarding=false;P.bow=null;hero.held.clash=null;contacts.clear();visual.clear()},
+  const elements=elementalCombat(G,stat)
+  const C=G.combat={range,links,elements,get releaseLeft(){return drawing?max(0,releaseUntil-G.t):0},weaponTint:id=>sparkOf[weapons[id]?.element],get action(){return action},get locked(){return C.lock},get target(){return C.lock||C.soft},get ranged(){return save.school==='magic'||save.school==='bow'},get drawing(){return drawing},get draw(){return draw},get combo(){return chain},get storm(){return storm},lock:null,soft:null,charge,ready,book,skills,styles,schools,spells,visual,trainMagic,
+    defense,guarding:()=>P.guarding,get parried(){return parried&&answer>G.t},get parryTarget(){return C.parried?answerTarget:null},get quickLeft(){return parried?max(0,quickUntil-G.t):0},primed:()=>answer>G.t,
+    cancel(){action=null;pending=null;castAt=null;P.cast=0;drawing=false;draw=0},reset({endEncounter=false}={}){
+      C.cancel()
+      // Loadouts call reset too. Released arrows, rain and active casts
+      // finish on their original timelines across equipment changes.
+      if(endEncounter){clearRanged();elements.clear()}
+      links.clear();releaseUntil=-Infinity;range.clear();defense.clear();guardFx.clear();P.parry=0;parried=false;chain=answer=0;linkAt=-Infinity;answerTarget=null;cues.hide();effects.clear();P.guarding=false;P.bow=null;hero.held.clash=null;contacts.clear();visual.clear()},
     train:(id,n)=>id==='magic'?trainMagic(n):book.train(id,n)}
   C.toggleLock=()=>{if(C.lock)C.lock=null;else{C.lock=pick();if(!C.lock)G.hud.toast('No target ahead')}}
   function pick(){let b=null,s=1e9;const f=aim;for(const e of foes()){if(!alive(e)||e.state==='calm'||e.state==='bait')continue;const dx=e.pos.x-p.x,dz=e.pos.z-p.z,d=hypot(dx,dz)-(e.r||.5);if(d>30)continue;const c=(dx*f.x+dz*f.z)/max(.1,hypot(dx,dz));if(d>5&&c<.55)continue;const q=d*(1.7-c)-(e===C.soft?1.5:0);if(q<s){s=q;b=e}}return b}
@@ -64,36 +79,68 @@ export async function createCombat(G){
     G.hud.number(at,n,o.pet?(crit?'pet crit':'pet'):o.dot?'dot':crit?'crit':o.weak?'weak':'',o.name)
     if(e.pvp){G.net.send('pvp',{to:e.id,n:round(n*.42),e:o.element||'',kb:o.weight||.4});return n}
     e.flash=1;if(!e.boss)e.hurtT=.3
-    const status={};if(o.burn)status.burn=o.burn;if(o.soak)status.soak=o.soak;if(o.freeze)status.freeze=o.freeze;if(o.stun)status.stun=o.stun;if(o.mark)status.mark=o.mark;if(o.slow)status.slow=o.slow
+    const status={};if(o.burn)status.burn=o.burn;if(o.soak)status.soak=o.soak;if(o.freeze)status.freeze=o.freeze;if(o.stun)status.stun=o.stun;if(o.mark)status.mark=o.mark;if(o.consume)status.consume=1;if(o.slow)status.slow=o.slow
+    if(o.poison)status.poison=o.poison
+    elements.attack(o,status)
     const part=o.dot?null:partFor(e,o);const kb=o.dot||e.boss?0:o.pet?o.petPush||0:(o.weight||.35)*6
     const source=o.petPush?o.source:p
-    const hit={m:e.id,n,by:G.net.pid,s:status,part,kx:kb?(e.pos.x-source.x)/max(.5,gap(e.pos,source))*kb:0,kz:kb?(e.pos.z-source.z)/max(.5,gap(e.pos,source))*kb:0,w:o.weight||.3,pb:o.pet?1:1+.2*g.rank('breaker'),pet:o.pet?1:0}
+    const hit={m:e.id,n,by:o.dot&&o.by||G.net.pid,s:status,part,kx:kb?(e.pos.x-source.x)/max(.5,gap(e.pos,source))*kb:0,kz:kb?(e.pos.z-source.z)/max(.5,gap(e.pos,source))*kb:0,w:o.weight||.3,pb:o.pet?1:1+.2*g.rank('breaker'),pet:o.pet?1:0}
     const intact=part&&e.partHp[part]>0
-    if(G.net.auth)C.applyHit(hit);else{G.net.send('hit',hit);stat(e,status)}
+    if(G.net.auth)C.applyHit(hit);else{G.net.send('hit',hit);stat(e,status,G.net.pid)}
     contacts.strike(e,o,crit,intact&&e.partHp[part]<=0)
     if(!o.dot&&!o.pet){if(B.leech&&S.health>0)G.heal(B.leech,true);if(o.heavy)impactSound(o.weight||.5,crit)}
     return n}
   function partFor(e,o){if(!e.partHp)return null;const keys=Object.keys(e.partHp).filter(k=>e.partHp[k]>0);if(!keys.length)return null
     const a=atan2(p.x-e.pos.x,p.z-e.pos.z),f=abs(atan2(sin(a-e.yaw),cos(a-e.yaw)));const front=f<1.1;return (front?keys.find(k=>/head|beak|mask|horns|core/.test(k)):keys.find(k=>/tail|legs|wings|abdomen|shell|belly|staff|arm/.test(k)))||keys[0]}
-  function stat(e,s){const t=G.t;if(s.burn){e.burnUntil=t+s.burn;e.burn=e.burnUntil;e.burnD=6}if(s.soak)e.soaked=t+s.soak;if(s.mark)e.charged=t+s.mark;if(s.slow)e.slow=t+s.slow;if(s.stun&&!e.boss)e.stunned=t+s.stun;if(s.freeze){if(e.boss)e.slow=t+min(2.4,s.freeze);else{e.frozen=t+s.freeze;spellFx.ice(e,s.freeze)}}}
+  function stat(e,s,by){setStatus(e,s,G.t,by,(m,d)=>spellFx.ice(m,d))}
   // Only the client that thinks for the monsters settles their health.
-  C.applyHit=h=>{const e=G.beastsys.byId.get(h.m);if(!e||e.dead)return;stat(e,h.s||{});e.hp-=h.n;e.lastBy=h.by;const who=h.pet?'p'+h.by:h.by;e.threat.set(who,(e.threat.get(who)||0)+h.n);e.push.x+=h.kx||0;e.push.z+=h.kz||0
+  C.applyHit=h=>{const e=G.beastsys.byId.get(h.m);if(!e||e.dead)return;elements.settle(e,h);e.hp-=h.n;e.lastBy=h.by;const who=h.pet?'p'+h.by:h.by;e.threat.set(who,(e.threat.get(who)||0)+h.n);e.push.x+=h.kx||0;e.push.z+=h.kz||0
     if(['idle','return','bait','calm'].includes(e.state)){if(e.tamer){e.tamer=0;e.wary=G.t+4}e.state=e.s.flee?'flee':'chase';e.st=0}
     if(e.act&&!e.boss&&h.w>.5){e.act=null;e.wait=.6}
     if(h.part&&e.partHp[h.part]>0){e.partHp[h.part]-=h.n*min(1.5,h.pb||1);if(e.partHp[h.part]<=0){e.broken.push(h.part);e.down=G.t+3.2;e.act=null;G.event('break',e,h.part)}}
     if(e.boss){e.stag=(e.stag||0)+h.n*h.w;if(e.stag>e.max*.12&&!(e.down>G.t-6)){e.stag=0;e.down=G.t+2.4;e.act=null;G.event('topple',e)}}
     if(e.hp<=0)G.beastsys.die(e,h.by)}
-  C.block=(e,dmg=0)=>{if(!(P.guarding||guardUntil>G.t))return false;const perfect=P.guarding&&G.t-P.guardAt<.24||guardUntil>G.t;const cost=perfect?0:8+dmg*.45;S.stamina=max(0,S.stamina-cost);S.rest=.8;contacts.defend(e,perfect,S.stamina<=0);techniqueSound('warden','block')
-    if(perfect){dodgeTarget=null;answer=G.t+3;P.parry=1;gainCharge(save.school,18);G.hud.number(V(p.x,p.y+2.2,p.z),'Perfect guard','good');if(e&&!e.pvp&&!e.boss&&G.net)C.damage(e,18,{school:save.school,stun:1.2,name:'Riposte'})}
-    if(S.stamina<=0){P.guarding=false;P.hurt=.46;G.hud.toast('Guard broken');return false}return true}
+  C.block=(e,dmg=0,from=e?.pos,bolt=false)=>{
+    const hit=defense.take(e,dmg,from)
+    if(!hit)return false
+    contacts.defend(e,hit.perfect,hit.broke,from)
+    if(!hit.swept)techniqueSound('warden','block')
+    if(hit.broke){
+      answer=0;parried=false;answerTarget=null;pending=null
+      G.hud.toast('Guard broken');return false
+    }
+    if(hit.perfect){
+      P.parry=1;gainCharge(save.school,18)
+      if(!calm())stop=max(stop,.055)
+      G.hud.number(V(p.x,p.y+2.2,p.z),bolt?'Reflected':'Perfect guard','good')
+      if(e&&!e.pvp){
+        if(!bolt&&!e.boss&&G.net)C.damage(e,18,{school:save.school,stun:1.2,name:'Deflect'})
+        if(alive(e)){answerTarget=e;parried=true;answer=G.t+3;quickUntil=G.t+quickTime}
+      }
+    }
+    return true
+  }
   C.evade=attacker=>{
-    dodgeTarget=attacker||C.lock||pick()
+    parried=false;answerTarget=attacker||C.lock||pick()
     effects.evade(hero)
     if(G.net.online)G.net.send('act',{s:'cadence',i:0})
     answer=G.t+2
     gainCharge(save.school,10)
     G.hud.number(V(p.x,p.y+2.15,p.z),'Perfect dodge','good')
     if(!calm())stop=max(stop,.045)
+  }
+  C.guardHint=threat=>{
+    const text=defense.hint(threat)
+    return text?' · '+text:''
+  }
+  C.counterHint=()=>{
+    const e=C.parryTarget
+    if(!e)return 'Counter · Click'
+    const range=book.moveFor(save.school,0).reach+3.25
+    if(C.lock&&C.lock!==e)return 'Tab · Release lock'
+    if(gap(p,e.pos)>=range||abs(p.y-e.pos.y)>=2.5)return 'Close in'
+    if(covered(e))return 'Find a clear path'
+    return (C.quickLeft?'Quick ':'')+counterName(save.school)+' · Click'
   }
   C.counterLeft=()=>max(0,answer-G.t)
   function gainCharge(id,n){const B=bonus(),a=charge[id];charge[id]=min(100,a+n*(B.charge||1));if(a<100&&charge[id]===100&&id===save.school){sound('relic');G.hud.toast('Finisher ready · Z')}}
@@ -112,19 +159,71 @@ export async function createCombat(G){
   function aimAt(){
     const l=C.lock;if(alive(l)){to_.set(l.pos.x,l.pos.y+l.h*.55,l.pos.z);return {to:to_,e:l}}
     camera.getWorldPosition(eye);camera.getWorldDirection(ray);let far=95,hit=null;for(let d=3;d<95;d+=d<30?.7:2){if(eye.y+ray.y*d<max(height(eye.x+ray.x*d,eye.z+ray.z*d),-.1)){far=d;break}}
-    for(const e of foes()){if(!alive(e))continue;const ox=e.pos.x-eye.x,oy=e.pos.y+e.h*.5-eye.y,oz=e.pos.z-eye.z,d=ox*ray.x+oy*ray.y+oz*ray.z;if(d<1.5||d>far+2||(e.pos.x-p.x)*aim.x+(e.pos.z-p.z)*aim.z<0)continue;const px=ray.x*d-ox,py=ray.y*d-oy,pz=ray.z*d-oz,give=P.sight>.5?.25:.25+min(1.6,d*.05);if(hypot(px,pz)<(e.r||.5)+give&&abs(py)<e.h*.5+give){far=d;hit=e}}
-    if(hit)to_.set(hit.pos.x,hit.pos.y+hit.h*.55,hit.pos.z).lerp(eye.clone().addScaledVector(ray,far),.35);else to_.copy(eye).addScaledVector(ray,far);return {to:to_,e:hit}}
+    for(const e of foes()){if(!alive(e))continue;const ox=e.pos.x-eye.x,oy=e.pos.y+e.h*.5-eye.y,oz=e.pos.z-eye.z,d=ox*ray.x+oy*ray.y+oz*ray.z;if(d<1.5||d>far+2||hit&&d>=far||(e.pos.x-p.x)*aim.x+(e.pos.z-p.z)*aim.z<0)continue;const px=ray.x*d-ox,py=ray.y*d-oy,pz=ray.z*d-oz,give=P.sight>.5?.25:.25+min(1.6,d*.05);if(hypot(px,pz)<(e.r||.5)+give&&abs(py)<e.h*.5+give){far=d;hit=e}}
+    let high=false
+    if(hit){
+      to_.copy(eye).addScaledVector(ray,far)
+      high=P.sight>.4&&to_.y>=hit.pos.y+hit.h*.76&&to_.y<=hit.pos.y+hit.h+.04
+      if(high)to_.set(hit.pos.x,hit.pos.y+hit.h*.9,hit.pos.z)
+      else to_.lerp(center(hit),.65)
+    }else to_.copy(eye).addScaledVector(ray,far)
+    return {to:to_,e:hit,high}
+  }
+  function bowSpeed(m,pull){
+    return (m?.great?74:40+26*(pull??1))*(1+book.sum('bow','speed'))
+  }
+  function bowOrigin(){
+    const o=hero.bow.getWorldPosition(V())
+    if(o.distanceTo(p)>4)o.set(p.x,p.y+1.4,p.z)
+    return o
+  }
+  function fan(from,to,e,speed){
+    const spread=fanTargets(foes(),e,from,to)
+    return spread.map(t=>t?motion.lead(from,center(t),t,speed):null)
+  }
   // ---- letting arrows go
   function loose(a){
-    const {m}=a,power=m.power,kind=a.shaft,bow=weapons[a.bow],n=m.n||1,from=hero.bow.getWorldPosition(V()),{to,e}=aimAt(),speed=(m.great?74:40+26*(a.draw??1))*(1+book.sum('bow','speed'));if(from.distanceTo(p)>4)from.set(p.x,p.y+1.4,p.z)
-    const aimed=to.clone();if(e?.vel&&!e.pvp)aimed.addScaledVector(e.vel,min(.6,from.distanceTo(to)/speed)*.7);const v0=loft(from,aimed,speed),fire=kind==='arrow-fire'||m.burn;const el=items[kind]?.element||bow?.element
-    for(let i=0;i<n;i++){const v=v0.clone(),s=n>1&&m.form==='fan'?(i-(n-1)/2)*.075:m.ultimate&&!m.great?(random()-.5)*.09:0,up=m.ultimate&&!m.great?(random()-.4)*.05:0,x=v.x,z=v.z;v.x=x*cos(s)+z*sin(s);v.z=z*cos(s)-x*sin(s);v.y+=up*speed
-      arrows.shoot({from,vel:v,kind,great:m.great,pierce:m.pierce,tint:fire?0xff8a3a:m.great?0xffe9a0:undefined,keep:i<a.paidArrows&&items[kind]?.keep?items[kind].keep+book.sum('bow','keep')*.6:0,hit:(t,s,at)=>struck(a,t,at,power,el,items[kind]?.power||0,m.ultimate&&!m.great?m.beats.length:m.n||1)})}
+    const {m}=a,power=m.power,kind=a.shaft,bow=weapons[a.bow],n=m.n||1
+    const from=bowOrigin(),{to,e,high}=aimAt(),speed=bowSpeed(m,a.draw)
+    const aimed=motion.lead(from,to,e,speed),v0=loft(from,aimed,speed)
+    const fire=kind==='arrow-fire'||m.burn,el=items[kind]?.element||bow?.element
+    const lanes=m.form==='fan'&&!G.assault?.active?fan(from,aimed,e,speed):null
+    if(high)a.high=e
+    if(a.precise)range.burst(from,0xffdb75,'loose')
+    for(let i=0;i<n;i++){
+      const lane=lanes?.[i===0?0:i===n-1?2:1]
+      const v=lane?loft(from,lane,speed):v0.clone()
+      const s=n>1&&m.form==='fan'&&!lane?(i-(n-1)/2)*.075:m.ultimate&&!m.great?(random()-.5)*.09:0
+      const up=m.ultimate&&!m.great?(random()-.4)*.05:0,x=v.x,z=v.z
+      v.x=x*cos(s)+z*sin(s);v.z=z*cos(s)-x*sin(s);v.y+=up*speed
+      arrows.shoot({from,vel:v,kind,great:m.great,pierce:m.pierce,precise:a.precise,tint:fire?0xff8a3a:m.great||a.precise?0xffe9a0:sparkOf[el],keep:i<a.paidArrows&&items[kind]?.keep?items[kind].keep+book.sum('bow','keep')*.6:0,hit:(t,s,at)=>struck(a,t,at,power,el,items[kind]?.power||0,m.ultimate&&!m.great?m.beats.length:m.n||1)})}
     bowSound('loose',a.draw??1);nockAt=G.t+.22}
   function struck(a,t,at,power,el,shaft,share){
     const {m}=a,full=(a.draw??1)>.97,spark=sparkOf[el]??0xffe6b0,q={school:'bow',bow:a.bow,multiplier:a.i===0?.42+.58*(a.draw??1):1,element:el,shaft,weight:m.great?1:m.form==='lance'?.7:a.draw!=null?.2+.3*a.draw:.35,heavy:1,beats:share,bare:m.bare,name:m.great?'Heron’s Eye':full&&a.i===0?'Full draw':''}
-    if(full&&a.i===0){if(m.full?.slow)q.slow=m.full.slow;q.crit=.08+(m.full?.crit||0)}if(m.burn)q.burn=m.burn;if(el==='fire')q.burn=max(q.burn||0,4);const enchant=weapons[a.bow]?.element;if(el==='poison'||enchant==='poison')q.burn=max(q.burn||0,5);if(enchant==='gloom')q.mark=5
-    q.point=at;if(!C.damage(t,power,q))return;bowSound('hit');if(full||m.great)G.fx.flash(at,spark,1.2);P.shake=max(P.shake,m.great?.4:.05)
+    if(full&&a.i===0){if(m.full?.slow)q.slow=m.full.slow;q.crit=.08+(m.full?.crit||0)}if(m.burn)q.burn=m.burn;if(el==='fire')q.burn=max(q.burn||0,4);const enchant=weapons[a.bow]?.element;if(el==='poison'||enchant==='poison')q.poison=5;if(enchant==='gloom')q.mark=5
+    const bonus=releaseBonus(a,t,at)
+    if(bonus){
+      q.multiplier*=bonus.power
+      q.name=bonus.high?'High shot':'Perfect draw'
+    }
+    // Only direct Ember shafts can spend a spell setup. Rain and free
+    // volleys cannot repeatedly detonate an entire group.
+    if(a.i===0&&full&&a.shaft==='arrow-fire'&&!t.pvp){
+      const combo=reaction(t,1,G.t)
+      if(combo>1){
+        q.multiplier*=combo;q.name=combo===2?'Shatter':'Detonate'
+        q.consume=1
+        if(combo===2)spellFx.ice(t,.6,true)
+        range.burst(at,combo===2?0x96edff:0xff984d,'burst')
+      }
+    }
+    if(a.i===0&&full&&a.shaft==='arrow-venom'&&!t.pvp)q.slow=max(q.slow||0,2.5)
+    q.point=at
+    if(m.ultimate)q.ultimate=a
+    if(!C.damage(t,power,q))return
+    if(bonus&&!a.landed&&bonus.charge)gainCharge('bow',bonus.charge)
+    range.hit(at,bonus?0xffdd77:spark,!!bonus)
+    bowSound('hit');if(full||m.great)G.fx.flash(at,spark,1.2);P.shake=max(P.shake,m.great?.4:.05)
     credit(a,full&&a.i===0?m.full:null)}
   // The timed second press gives back part of the meter, once, only
   // after the last beat and a confirmed hit (even on a delayed arrow).
@@ -164,30 +263,40 @@ export async function createCombat(G){
     const timed=chain>0&&melee(id)&&!m.ultimate&&tapped>=linkAt&&tapped-linkAt<=.21
     m=linkMove(m,id,i,chain===2)
     const step3=i===0&&melee(id)?chain:0;if(m.combo?.[step3])m={...m,...m.combo[step3]};m.color=tint(id)
-    const chase=i===0&&melee(id)&&answer>G.t&&alive(dodgeTarget)&&dodgeTarget.pos&&!dodgeTarget.pvp&&
-      (!C.lock||C.lock===dodgeTarget)&&gap(p,dodgeTarget.pos)<m.reach+3.25&&Math.abs(p.y-dodgeTarget.pos.y)<2.5
-    const shot=id==='bow'||m.shot,e=chase?dodgeTarget:C.lock||(shot?null:pick()),d=e?gap(e.pos,p)-(e.r||.5)*.75:1e9;let ghost=null
+    const chase=i===0&&melee(id)&&answer>G.t&&alive(answerTarget)&&answerTarget.pos&&!answerTarget.pvp&&
+      (!C.lock||C.lock===answerTarget)&&gap(p,answerTarget.pos)<m.reach+3.25&&Math.abs(p.y-answerTarget.pos.y)<2.5&&!covered(answerTarget)
+    const shot=id==='bow'||m.shot,e=chase?answerTarget:C.lock||(shot?null:pick()),d=e?gap(e.pos,p)-(e.r||.5)*.75:1e9;let ghost=null
     if(m.form==='rain'){const t=aimAt(),l=hypot(t.to.x-p.x,t.to.z-p.z),k=min(1,m.reach/max(1,l)),x=p.x+(t.to.x-p.x)*k,z=p.z+(t.to.z-p.z)*k;ghost={pos:V(x,max(0,height(x,z)),z),h:1.4,dead:false,gone:true,ghost:true}}
     else if(m.remote&&(!alive(e)||d>m.reach)){const r=min(m.reach,11),q=V(p.x+aim.x*r,0,p.z+aim.z*r);q.y=max(0,height(q.x,q.z));ghost={pos:q,h:1.4,dead:false,gone:true,ghost:true}}
     const T_=ghost||e,face=alive(e)&&d<m.reach+5||ghost?T_:null,dir=face?V(face.pos.x-p.x,0,face.pos.z-p.z):!shot&&P.moveDir?.lengthSq()?P.moveDir.clone():aim.clone();if(dir.lengthSq()<.001)dir.copy(aim);dir.normalize()
     const step=alive(e)&&!m.travel&&['cut','bash','smash','cross','thrust','flurry'].includes(m.form)&&d<m.reach+1.2,travel=m.travel<0?m.travel:m.travel?(alive(e)&&d<m.reach+4?min(m.travel,max(0,d-1.3)):m.travel*.75):step?min(1.1,max(0,d-m.reach+.9)):0
     const we=id==='bow'?null:weapons[save.weapon]?.element
     action={id:poseOf(id,m),school:id,plain:id!=='magic',spark:melee(id)?sparkOf[we]:undefined,i,m,ticket:{},branch:null,age:0,beat:0,dir,center:(m.remote?T_.pos:p).clone(),e:T_||{pos:p.clone().addScaledVector(dir,3),h:1.6,dead:false},remote:!!m.remote,travel,offset:0,airborne:P.falling||m.form==='leap',chain:step3||(i===2&&melee(id)?chain:0),landed:false,beats:m.beats||[m.contact],stride:0,freedom:0,draw:pull??undefined,weapon:save.weapon,bow:save.bow}
+    defense.lower()
     action.timed=timed;action.chase=!!chase
+    action.riposte=!!(chase&&parried);action.quick=action.riposte&&G.t<quickUntil
     if(chase||m.route==='spear'&&alive(e)&&d<m.reach+2)
       action.travel=max(action.travel,clamp(d-1.45,0,chase?3.25:2.1))
     if(m.route){chain=0;linkAt=-Infinity}
     if(id==='spear')arrows.ready(hero)
-    P.idle=0;if(m.ultimate){charge[id]=0;G.player.shake=.2;if(id==='magic')sound('gate')}else ready[id][i]=G.t+m.cd*(1-(bonus().haste||0));if(cost){S[res]-=cost;if(res==='stamina')S.rest=.5}
-    if(id==='bow'){action.shaft=m.ultimate?'arrow':save.arrow;action.paidArrows=m.ammo||0;if(action.paidArrows){G.pay({[action.shaft]:action.paidArrows});G.hud.quiver?.()}if(m.contact>.1)bowSound('draw');aimEnd=G.t+m.duration+.9}
+    P.idle=0;if(m.ultimate){action.colors=elements.flow.keys.slice();action.primed=elements.flow.spend(G.t);charge[id]=0;G.player.shake=.2;if(id==='magic')sound('gate')}else ready[id][i]=G.t+m.cd*(1-(bonus().haste||0));if(cost){S[res]-=cost;if(res==='stamina')S.rest=.5}
+    if(id==='bow'){action.precise=i===0&&pull===1&&tapped<=releaseUntil&&Number.isFinite(tapped)
+      action.shaft=m.ultimate?'arrow':save.arrow;action.paidArrows=m.ammo||0;if(action.paidArrows){G.pay({[action.shaft]:action.paidArrows});G.hud.quiver?.()}if(m.contact>.1)bowSound('draw');aimEnd=G.t+m.duration+.9}
     if(m.form==='leap')P.launch(10.5);if(m.form==='hop'&&!P.falling)P.launch(4.6)
     if(!action.plain)visual.begin(action);if(id!=='bow')techniqueSound(id,m.ultimate&&id==='magic'?'rise':'swing',i);if(m.ultimate&&melee(id))techniqueSound(id,'rise',1)
-    const packet={i,s:id,route:m.route,pace:timed||undefined,chase:chase||undefined,y:+atan2(dir.x,dir.z).toFixed(2),e:e?.id,c:action.chain,v:m.variant};if(shot){const t=aimAt().to;packet.n=m.n;packet.target=[+t.x.toFixed(1),+t.y.toFixed(1),+t.z.toFixed(1)];packet.k=action.shaft||'arrow'}if(ghost)packet.target=[+ghost.pos.x.toFixed(1),+ghost.pos.y.toFixed(1),+ghost.pos.z.toFixed(1)];G.net.send('act',packet)}
+    const packet={i,s:id,route:m.route,pace:timed||undefined,chase:chase||undefined,riposte:action.riposte||undefined,y:+atan2(dir.x,dir.z).toFixed(2),e:e?.id,c:action.chain,v:m.variant};
+    if(shot){
+      const {to,e:target}=aimAt(),speed=m.shot?46:bowSpeed(m,pull)
+      const from=m.shot?hero.staff.getWorldPosition(V()):bowOrigin()
+      const t=motion.lead(from,to,target,speed)
+      packet.speed=speed;packet.precise=action.precise||undefined
+      if(m.form==='fan'&&G.net.online&&!G.assault?.active)packet.lanes=fan(from,t,target,speed).map(v=>v&&encoded(v))
+      packet.n=m.n;packet.target=[+t.x.toFixed(1),+t.y.toFixed(1),+t.z.toFixed(1)];packet.k=action.shaft||'arrow'}if(ghost)packet.target=[+ghost.pos.x.toFixed(1),+ghost.pos.y.toFixed(1),+ghost.pos.z.toFixed(1)];G.net.send('act',packet)}
   function hurl(a){
-    const from=hero.staff.getWorldPosition(V()),{to,e}=aimAt(),aimed=to.clone();if(e?.vel&&!e.pvp)aimed.addScaledVector(e.vel,min(.5,from.distanceTo(to)/46)*.7);const w=weapons[a.weapon]?.element;bowSound('loose',1)
+    const from=hero.staff.getWorldPosition(V()),{to,e}=aimAt(),aimed=motion.lead(from,to,e,46);const w=weapons[a.weapon]?.element;bowSound('loose',1)
     arrows.shoot({from,vel:loft(from,aimed,46),kind:'spear',owner:hero,weapon:a.weapon,tint:a.spark,hit:(t,s,at)=>{const q={school:'spear',weapon:a.weapon,element:w,weight:.7,heavy:1,name:'Hurl',point:at,burn:a.m.on?.burn};touch(q,w,true);if(C.damage(t,a.m.power,q)){visual.contact({...a,m:{...a.m,form:'thrust'}},at,1,[t],false);techniqueSound('spear','hit',3);credit(a)}}})}
   // what an enchanted weapon leaves behind
-  function touch(q,we,big){if(we==='fire'&&big)q.burn=max(q.burn||0,4);if(we==='ice')q.slow=max(q.slow||0,2);if(we==='poison')q.burn=max(q.burn||0,3);if(we==='water')q.soak=5;if(we==='gloom')q.mark=5}
+  function touch(q,we,big){if(we==='fire'&&big)q.burn=max(q.burn||0,4);if(we==='ice')q.slow=max(q.slow||0,2);if(we==='poison')q.poison=3;if(we==='water')q.soak=5;if(we==='gloom')q.mark=5}
   function contact(a){
     const {school:id,m,beat,dir}=a,f=m.form,last=beat===a.beats.length-1;if(id==='bow'){if(f==='rain'){rains.push({at:a.e.pos.clone(),r:m.radius,t:0,n:0,a,shaft:items[a.shaft]});bowSound('loose',1);return}loose(a);return}
     if(m.shot)return hurl(a)
@@ -208,10 +317,20 @@ export async function createCombat(G){
         else{q.mark=5;if(m.variant===19)q.freeze=3}
       }
       if(id!=='magic'){touch(q,we,third||harvest||m.ultimate);if(we==='lightning'&&(third||f==='smash'||m.ultimate&&last))lightning(V(o.pos.x,o.pos.y+14,o.pos.z),V(o.pos.x,o.pos.y+o.h*.5,o.pos.z),0xffe28a)}
-      if(!o.pvp&&melee(id)&&a.i===0&&answer>G.t&&(!a.chase||o===a.e)){
-        answer=0;dodgeTarget=null;n*=1.35;name='Counter'
+      // A counter started on the last frame of the prompt can still land.
+      // Do not transfer the reserved hit to another target after expiry.
+      const riposteHit=a.riposte&&o===a.e&&!a.counterHit
+      if(riposteHit&&covered(o))continue
+      if(!o.pvp&&melee(id)&&a.i===0&&(riposteHit||!a.riposte&&!parried&&answer>G.t&&(!a.chase||o===a.e))){
+        if(riposteHit){
+          a.counterHit=true
+          n*=riposte(id,a.quick,o.boss,q);name=counterName(id)
+          if(a.quick){S.stamina=min(S.maxStamina,S.stamina+8);G.hud.number(V(p.x,p.y+2.1,p.z),'+8 stamina','good')}
+        }else{n*=1.35;name='Counter'}
+        answer=0;answerTarget=null;parried=false
         G.fx.seal(V(o.pos.x,o.pos.y+.15,o.pos.z),0xffe29a,2)
       }
+      if(m.ultimate)q.ultimate=a
       if(C.damage(o,n,{...q,name}))victims.push(o)}
     visual.contact(a,at,round?radius:min(radius,4.4),victims,false);if(f==='smash'||f==='leap'||m.ultimate&&last){contacts.ground(a);G.fx.dust?.(at,m.ultimate?18:7);if(at.y<.1)G.water.ripple(at.x,at.z,2.4);P.shake=max(P.shake,m.ultimate?.7:.3);if(m.ultimate)G.breakNear?.(at,radius)}
     if(!victims.length){if(m.ultimate)techniqueSound(id,last?'crash':'hit',a.i);if(!bonusHit&&!P.falling&&melee(id)&&!m.ultimate)G.chop?.(p,dir,m.reach,f);return}
@@ -224,33 +343,158 @@ export async function createCombat(G){
       while(r.n<8&&r.t>.42+r.n*.24){r.n++;for(const o of foes())if(alive(o)&&!r.ghost&&gap(o.pos,r.at)<r.r+(o.r||.5)*.7){const el=r.shaft?.element||weapons[x.bow]?.element;struck(x,o,V(o.pos.x,o.pos.y+o.h*.7,o.pos.z),x.m.power,el,r.shaft?.power||0,6)}}
       if(r.t>2.6)rains.splice(i,1)}}
   // another player's arrows, for show
-  C.ghostShot=(q,m,k,t,i)=>{const from=(m.shot?q.hero?.staff:q.hero?.bow)?.getWorldPosition(V())||V(q.pos.x,q.pos.y+1.4,q.pos.z),to=V(...t);if(m.form==='rain'){rains.push({at:to,r:m.radius,t:0,n:0,ghost:1,a:{shaft:k,m}});return}
-    if(m.shot){arrows.shoot({from,vel:loft(from,to,46),kind:'spear',owner:q.hero,arrival:from.distanceTo(to)/46,weapon:weapons[q.look?.weapon]?.school==='spear'?q.look.weapon:'woodspear',show:true});return}const n=m.n||1,v0=loft(from,to,60);for(let j=0;j<n;j++){const v=v0.clone(),s=m.form==='fan'?(j-(n-1)/2)*.075:m.ultimate&&!m.great?(random()-.5)*.09:0,x=v.x,z=v.z;v.x=x*cos(s)+z*sin(s);v.z=z*cos(s)-x*sin(s);arrows.shoot({from,vel:v,kind:k,great:m.great,tint:m.burn?0xff8a3a:undefined,show:true})}if(gap(from,p)<40)bowSound('loose',.6)}
-  // ---- arcane spells fly as missiles
-  function cast(i){if(stuck_()||action)return;if(castAt||ready.magic[i]>G.t){if((ready.magic[i]||0)-G.t<.25)pending={i,end:G.t+.32};return}
-    pending=null;const cost=manaCost(skills,i)*(G.buff('mind')?.7:1);if(S.mana<cost)return fail('Not enough mana');S.mana-=cost;S.manaRest=.9;ready.magic[i]=G.t+cooldown(skills,i)*(1-(bonus().haste||0));const e=C.lock||pick(),emp=i===4&&storm>=3;if(emp){storm=0}
-    P.cast=1;P.lastSpell=i;P.idle=0;castAt={i,e:alive(e)?e:null,emp,at:G.t+(i===0?.11:.19)};sound('cast',i);G.net.send('act',{i,s:'magic',e:e?.id})}
-  function release({i,e,emp}){const o=hero.tip.getWorldPosition(V()),to=e?V(e.pos.x,e.pos.y+e.h*.5,e.pos.z):camera.getWorldDirection(V()).multiplyScalar(30).add(V(p.x,p.y+1.4,p.z));if(!e)to.y=max(to.y,height(to.x,to.z)+.2);const d=to.clone().sub(o).normalize();visual.castSpell(i,o,d,spells[i].color);G.fx.seal(o,spells[i].color,i===1?2.1:1.3,d);missiles.push({i,e,to,emp,shot:spellFx.launch(i,o,to)})}
-  C.ghostCast=(i,from,e,to)=>missiles.push({i,e:null,to,show:true,shot:spellFx.launch(i,from,to)})
-  function hitSpell(e,i,k=1){const r=reaction(e,i,G.t),q={school:'magic',element:['lightning','fire','gloom','ice','lightning'][i],weight:[.25,.7,.3,.4,.7][i],heavy:1};if(i===0)q.mark=markDuration(skills);if(i===1){q.burn=3;if(e.frozen>G.t)spellFx.ice(e,.6,true);e.frozen=e.charged=0}if(i===3)q.freeze=skills.has('magic',13)?5:3;return C.damage(e,damageFor(skills,i,k*r),{...q,name:r>1?(r===2?'Shatter':'Detonate'):''})}
+  C.ghostShot=(q,m,k,t,i,options={})=>{const from=(m.shot?q.hero?.staff:q.hero?.bow)?.getWorldPosition(V())||V(q.pos.x,q.pos.y+1.4,q.pos.z),to=V(...t);if(m.form==='rain'){rains.push({at:to,r:m.radius,t:0,n:0,ghost:1,a:{shaft:k,m}});return}
+    if(m.shot){arrows.shoot({from,vel:loft(from,to,46),kind:'spear',owner:q.hero,arrival:from.distanceTo(to)/46,weapon:weapons[q.look?.weapon]?.school==='spear'?q.look.weapon:'woodspear',show:true});return}const speed=options.speed||60,n=m.n||1,v0=loft(from,to,speed)
+    if(options.precise)range.burst(from,0xffdb75,'loose')
+    for(let j=0;j<n;j++){
+      const lane=options.lanes?.[j===0?0:j===n-1?2:1]
+      const v=lane?loft(from,lane,speed):v0.clone(),s=m.form==='fan'&&!lane?(j-(n-1)/2)*.075:m.ultimate&&!m.great?(random()-.5)*.09:0
+      const x=v.x,z=v.z;v.x=x*cos(s)+z*sin(s);v.z=z*cos(s)-x*sin(s)
+      arrows.shoot({from,vel:v,kind:k,great:m.great,precise:options.precise,tint:m.burn?0xff8a3a:options.precise?0xffdb75:undefined,show:true})
+    }
+    if(gap(from,p)<40)bowSound('loose',.6)}
+  // ---- Arcane combat
+  function clearRanged(){
+    for(const m of missiles)m.shot.cancel()
+    missiles.length=chains.length=rains.length=stars.length=echoes.length=0
+    storm=stormEnd=0;arrows.cancelFlight()
+  }
+  function spellAim(){
+    const manual=P.sight>.33||G.input.down('aim')
+    const ray=aimAt(),e=C.lock||(manual?ray.e:pick())
+    if(alive(e))return {e,to:center(e)}
+    // Free aim follows the camera. Keep the endpoint within the shortest
+    // projectile's lifetime and just above the ground for area spells.
+    const to=ray.to.clone().sub(p)
+    if(to.length()>48)to.setLength(48)
+    to.add(p);to.y=max(to.y,.18,height(to.x,to.z)+.18)
+    return {e:null,to}
+  }
+  function cast(i){
+    if(stuck_()||action)return
+    if(castAt||ready.magic[i]>G.t){
+      if((ready.magic[i]||0)-G.t<.25)pending={i,end:G.t+.32}
+      return
+    }
+    pending=null
+    const cost=manaCost(skills,i)*(G.buff('mind')?.7:1)
+    if(S.mana<cost)return fail('Not enough mana')
+    S.mana-=cost;S.manaRest=.9;ready.magic[i]=G.t+cooldown(skills,i)*(1-(bonus().haste||0))
+    const {e,to}=spellAim(),emp=i===4&&storm>=3
+    if(emp)storm=0
+    const linked=links.take(i,G.t),duration=(i===0?.11:.19)*(linked?.64:1)
+    P.cast=1;P.lastSpell=i;P.idle=0;defense.lower()
+    castAt={i,e,to,emp,linked,cost,duration,at:G.t+duration}
+    sound('cast',i)
+    G.net.send('act',{i,s:'magic',e:e?.id,target:encoded(to),linked:linked||undefined,emp:emp||undefined})
+  }
+  function release(m){
+    const {i,e,to}=m,o=hero.tip.getWorldPosition(V())
+    if(alive(e))center(e,to)
+    const d=to.clone().sub(o).normalize()
+    visual.castSpell(i,o,d,spells[i].color);G.fx.seal(o,spells[i].color,i===1?2.1:1.3,d)
+    if(m.linked)range.burst(o,spells[i].color,'loose')
+    missiles.push({...m,shot:spellFx.launch(i,o,to)})
+  }
+  C.ghostCast=(i,peer,e,to,linked,emp)=>{
+    if(echoes.length>=16||peer.pos.distanceToSquared(p)>90*90)return
+    echoes.push({i,peer,e,to,linked,emp,wait:(i===0?.11:.19)*(linked?.64:1)})
+  }
+  function hitSpell(e,i,k=1){
+    const r=reaction(e,i,G.t),q={school:'magic',element:['lightning','fire','gloom','ice','lightning'][i],weight:[.25,.7,.3,.4,.7][i],heavy:1}
+    if(i===0)q.mark=markDuration(skills)
+    if(i===1){
+      q.burn=3
+      if(e.frozen>G.t)spellFx.ice(e,.6,true)
+      if(r>1){q.consume=1;range.burst(center(e),r===2?0x99eaff:0xff9152,'burst')}
+    }
+    if(i===3)q.freeze=skills.has('magic',13)?5:3
+    return C.damage(e,damageFor(skills,i,k*r),{...q,name:r>1?(r===2?'Shatter':'Detonate'):''})
+  }
+  // Each fork travels from the last confirmed contact. Keep one set of
+  // visited victims and one reward for the entire cast.
+  function stormFork(c,t){
+    const at=center(t),color=c.emp?0xffc443:0xffe28a
+    lightning(c.from,at,color)
+    if(!c.show)hitSpell(t,4,(c.emp?1.8:1)*(c.seen.size?.72:1))
+    c.seen.add(t);c.from=at;range.burst(at,color,'fork')
+    if(c.seen.size<c.limit){c.wait=.095;chains.push(c)}
+  }
   function flight(dt){
+    for(let j=echoes.length-1;j>=0;j--){
+      const m=echoes[j];m.wait-=dt
+      if(m.wait>0)continue
+      echoes.splice(j,1)
+      if(!m.peer.hero||m.peer.dead||m.peer.pos.distanceToSquared(p)>90*90||missiles.length>32)continue
+      const o=m.peer.hero.tip.getWorldPosition(V())
+      if(alive(m.e))center(m.e,m.to)
+      if(m.linked)range.burst(o,spells[m.i].color,'loose')
+      missiles.push({...m,show:true,shot:spellFx.launch(m.i,o,m.to)})
+    }
+    for(let j=chains.length-1;j>=0;j--){
+      const c=chains[j];c.wait-=dt
+      if(c.wait>0)continue
+      chains.splice(j,1)
+      const t=chainNext(foes(),c.seen,c.from,c.emp?17:11,G.t)
+      if(t)stormFork(c,t)
+    }
     for(let j=stars.length-1;j>=0;j--){
       const s=stars[j];s.wait-=dt;if(s.wait>0)continue
       stars.splice(j,1);spellFx.land(s.pos)
-      for(const o of foes())if(alive(o)&&gap(o.pos,s.pos)<starfall.radius+(o.r||.5)*.6)C.damage(o,s.damage,{school:'magic',element:'fire',heavy:1,weight:.7,name:'Starfall'})
+      for(const o of foes())if(alive(o)&&gap(o.pos,s.pos)<starfall.radius+(o.r||.5)*.6&&clearPath(s.pos,center(o)))
+        C.damage(o,s.damage,{school:'magic',element:'fire',heavy:1,weight:.7,name:'Starfall'})
     }
-    for(let j=missiles.length-1;j>=0;j--){const m=missiles[j],{i,e,to,shot}=m;if(alive(e)){to.set(e.pos.x,e.pos.y+e.h*.5,e.pos.z)}if(!shot.advance(dt,to))continue;const q=shot.pos,r=spells[i].radius;let landed=0,det=false
-      if(!m.show){if(r){for(const o of foes())if(alive(o)&&gap(o.pos,q)<r+(o.r||.5)*.6&&abs(o.pos.y-q.y)<r+o.h){if(reaction(o,i,G.t)>1)det=true;if(hitSpell(o,i))landed++}}
-        else if(i===4&&alive(e)){let from=V(e.pos.x,e.pos.y+15,e.pos.z),t=e;const seen=new Set(),lim=(m.emp?5:3)+(skills.has('magic',14)?2:0);while(t&&seen.size<lim){const at=V(t.pos.x,t.pos.y+t.h*.5,t.pos.z);lightning(from,at,m.emp?0xffc443:0xffe28a);hitSpell(t,4,(m.emp?1.8:1)*(seen.size?.72:1));seen.add(t);landed++;from=at;t=foes().find(o=>alive(o)&&!seen.has(o)&&gap(o.pos,at)<(m.emp?17:11))}}
-        else if(alive(e)&&hitSpell(e,i))landed++}
-      if(landed||r||!e){sound('impact',i);spellFx.impact(q,i,det,landed&&alive(e)?e:null);if(r)G.fx.flash(q,spells[i].color,3.4);if(q.y<.6&&height(q.x,q.z)<0)G.water.ripple(q.x,q.z,2)}
-      if(landed){visual.spellHit(i,q,det||m.emp);gainCharge('magic',i?12:6);xp('magic',i?12:6);if(i===2)G.heal(skills.has('magic',11)?36:24)
+    for(let j=missiles.length-1;j>=0;j--){
+      const m=missiles[j],{i,to,shot}=m
+      let e=m.e
+      if(alive(e))center(e,to)
+      const old=shot.pos.clone(),done=shot.advance(dt,to),q=shot.pos
+      const contact=i===4?null:castContact(old,q,m.show?[]:foes(),q)
+      if(!done&&!contact)continue
+      const obstructed=contact==='wall'||!contact&&q.distanceToSquared(to)>.001
+      const radius=spells[i].radius
+      if(contact&&contact!=='wall')e=contact
+      if(obstructed||m.show){
+        range.burst(q,spells[i].color,'burst')
+        if(!obstructed&&i===4&&alive(e))stormFork({from:q.clone().setY(q.y+15),seen:new Set(),emp:m.emp,limit:m.emp?5:3,show:true},e)
+        shot.finish();missiles.splice(j,1);continue
+      }
+      let landed=0,det=false
+      if(radius){
+        for(const o of foes()){
+          if(!alive(o)||gap(o.pos,q)>=radius+(o.r||.5)*.6||abs(o.pos.y-q.y)>=radius+o.h)continue
+          if(o!==e&&!clearPath(q,center(o)))continue
+          if(reaction(o,i,G.t)>1)det=true
+          if(hitSpell(o,i))landed++
+        }
+      }else if(i===4&&alive(e)){
+        const limit=(m.emp?5:3)+(skills.has('magic',14)?2:0)
+        stormFork({from:q.clone().setY(q.y+15),seen:new Set(),emp:m.emp,limit},e)
+        landed++
+      }else if(alive(e)&&hitSpell(e,i))landed++
+      if(landed||radius||!e){
+        sound('impact',i)
+        if(i!==2||landed)spellFx.impact(q,i,det,landed&&alive(e)?e:null)
+        else range.burst(q,spells[i].color,'burst')
+        if(radius)G.fx.flash(q,spells[i].color,3.4)
+        if(q.y<.6&&height(q.x,q.z)<0)G.water.ripple(q.x,q.z,2)
+      }
+      if(landed){
+        visual.spellHit(i,q,det||m.emp);gainCharge('magic',i?12:6);xp('magic',i?12:6)
+        range.hit(q,spells[i].color,det||m.linked)
+        links.arm(i,G.t)
+        if(i===2)G.heal(skills.has('magic',11)?36:24)
         const reward=onSpellHit(skills,i,det,storm)
-        S.mana=min(S.maxMana,S.mana+reward.mana);ready.magic[1]-=reward.refund
+        const refund=m.linked?min(5,m.cost):0
+        if(refund)G.hud.number(V(p.x,p.y+2.1,p.z),'Linked  +'+Math.floor(refund)+' mana','good')
+        S.mana=min(S.maxMana,S.mana+reward.mana+refund);ready.magic[1]-=reward.refund
         if(i<4){storm=reward.combo;stormEnd=G.t+8}
         if(m.emp&&hasStarfall(skills)){const pos=q.clone();stars.push({pos,wait:starfall.delay,damage:damageFor(skills,6)});spellFx.meteor(pos)}
-        if(!r)stop=max(stop,.012)}
-      shot.finish();missiles.splice(j,1)}}
+        if(!radius)stop=max(stop,.012)
+      }
+      shot.finish();missiles.splice(j,1)
+    }
+  }
   C.slam=v=>{const r=2.4+v*.08;spellFx.impacts.burst('dust',V(p.x,p.y+.3,p.z),r,true);G.fx.seal(V(p.x,p.y+.1,p.z),0xffe0a0,r*1.4);P.shake=.4;for(const e of foes())if(alive(e)&&gap(e.pos,p)<r+(e.r||.5))C.damage(e,14+v*2,{school:'brawn',weight:.8,stun:.8,name:'Plunge',heavy:1})}
   C.input=(I)=>{
     const id=save.school,bow=id==='bow'
@@ -258,7 +502,12 @@ export async function createCombat(G){
     if(I.hit('school'))return C.next()
     if(I.hit('lock'))C.toggleLock()
     if(bow&&I.hit('guard'))C.nextArrow()
-    const g=!bow&&(I.down('guard')||melee(id)&&I.down('aim'))&&!action&&!P.busy()&&!P.falling&&S.stamina>1;if(g&&!P.guarding)P.guardAt=G.t;P.guarding=g
+    if(bow)defense.lower()
+    else{
+      const held=I.down('guard')||melee(id)&&I.down('aim'),tap=I.hit('guard')||melee(id)&&I.hit('aim')
+      const free=!action&&!P.busy()&&!P.falling
+      defense.input(held,tap,free,!!(action||P.dodge>0))
+    }
     const go=i=>{drawing=false;draw=0;return press(i,null,G.t)}
     if(I.hit('ult')&&action?.m.ultimate){
       if(accent(action)){
@@ -269,8 +518,8 @@ export async function createCombat(G){
     }
     if(I.hit('ult'))return go(5);for(let i=1;i<=4;i++)if(I.hit('m'+i))return go(i)
     if(bow){
-      if(drawing){if(!I.down('light')){const k=draw;drawing=false;draw=0;press(0,k)}else if(stuck_()){drawing=false;draw=0}}
-      else if((I.hit('light')||I.down('light'))&&!stuck_()&&!action&&(ready.bow[0]||0)<=G.t){if(!quiver()){if(I.hit('light'))fail('No arrows. Craft some with J.')}else{drawing=true;draw=0;bowSound('draw')}}
+      if(drawing){if(!I.down('light')){const k=draw;drawing=false;draw=0;press(0,k,G.t)}else if(stuck_()){drawing=false;draw=0}}
+      else if((I.hit('light')||I.down('light'))&&!stuck_()&&!action&&(ready.bow[0]||0)<=G.t){if(!quiver()){if(I.hit('light'))fail('No arrows. Craft some with J.')}else{drawing=true;draw=0;releaseUntil=-Infinity;bowSound('draw')}}
       return}
     if(I.hit('light')){light=G.t;return press(0,null,G.t)}
     if(I.down('light')&&G.t-light>.34&&!action&&!castAt)press(0)}
@@ -279,17 +528,22 @@ export async function createCombat(G){
   function bowState(dt,I){
     if(save.school!=='bow'){P.bow=null;drawing=false;draw=0;return}
     if(drawing&&(G.ui.modal||P.dead||G.talking||P.mount||G.build?.active))drawing=false
-    if(drawing){const was=draw;draw=min(1,draw+dt/.95*(1+book.sum('bow','draw')));if(was<1&&draw===1){sound('take');P.shake=max(P.shake,.03)}aimEnd=G.t+.7}else draw=0
+    if(drawing){const was=draw;draw=min(1,draw+dt/.95*(1+book.sum('bow','draw')));if(was<1&&draw===1){releaseUntil=G.t+releaseWindow;sound('take');P.shake=max(P.shake,.03)}aimEnd=G.t+.7}else draw=0
     const a=action?.school==='bow'?action:null,b=hold_;b.aim=drawing||!!a||G.t<aimEnd||P.sight>.3;b.arrow=save.arrow
     if(a){const {m,age}=a,c=m.contact,end=a.beats.at(-1);if(a.i===0){b.draw=0;b.nocked=false}else if(a.beats.length>1){const k=age<c?age/c:age>end?0:((age-c)%.1)/.1;b.draw=.75*smoothstep(k,0,.9);b.nocked=age<end}else{b.draw=age<c?smoothstep(age,0,c*.85):0;b.nocked=age<c}}
     else{b.draw=smoothstep(draw,0,1);b.nocked=b.aim&&G.t>nockAt&&G.count(save.arrow)>0}
-    if(b.aim){const t=aimAt().to,want=a?.m.form==='rain'?1.0:atan2(t.y-p.y-1.45,max(1,hypot(t.x-p.x,t.z-p.z)));b.pitch+=(want-b.pitch)*(1-Math.exp(-dt*18))}
+    if(b.aim){const {to,e,high}=aimAt(),from=bowOrigin(),speed=bowSpeed(a?.m,draw),t=motion.lead(from,to,e,speed)
+      if(!a&&(drawing||P.sight>.3))range.aim(from,t,loft(from,t,speed),speed,C.releaseLeft,high,e,save.arrow)
+      const want=a?.m.form==='rain'?1.0:atan2(t.y-p.y-1.45,max(1,hypot(t.x-p.x,t.z-p.z)));b.pitch+=(want-b.pitch)*(1-Math.exp(-dt*18))}
     P.bow=b}
   C.tick=dt=>{
+    range.begin()
+    if(C.ranged)for(const e of foes())if(e.pos.distanceToSquared(p)<110**2)motion.observe(e,G.t)
     if(C.lock&&(!alive(C.lock)||gap(C.lock.pos,p)>46))C.lock=alive(C.lock)?null:(()=>{const n=foes().filter(e=>alive(e)&&e.state!=='idle'&&gap(e.pos,p)<14).sort((a,b)=>gap(a.pos,p)-gap(b.pos,p))[0];return n||null})()
-    if(G.ui.modal||G.talking||P.dead||P.mount||G.build?.active){P.guarding=false;pending=null}
-    if(P.dead){chain=answer=0;dodgeTarget=null}
-    if(answer<=G.t)dodgeTarget=null
+    if(G.ui.modal||G.talking||P.dead||P.mount||G.build?.active){defense.lower();pending=null}
+    if(P.dead){chain=answer=0;defense.clear();elements.clear()}
+    elements.flow.expire(G.t)
+    if(answer<=G.t||parried&&!alive(answerTarget)){parried=false;answerTarget=null;answer=0}
     C.soft=C.lock||pick();if(pending){
       if(pending.end<G.t)pending=null
       else if(!pending.roll||P.dodge<=0){
@@ -307,8 +561,12 @@ export async function createCombat(G){
     S.manaRest=max(0,(S.manaRest||0)-dt);if(!S.manaRest)S.mana=min(S.maxMana,S.mana+dt*(5.5+skills.level()*.4)*(1+(G.aura?.mana||0)))
     cues.update(action,chain,until,linkAt,pending)
     effects.pose(hero,action,P.dodge,P.steps.quick,dt)
-    effects.tick(dt)
-    contacts.tick(dt);bowState(dt);weather(dt);arrows.tick(dt);flight(dt);spellFx.tick(dt);drawBolts(dt)}
+    effects.tick(dt);guardFx.tick(dt)
+    contacts.tick(dt);bowState(dt);weather(dt);arrows.tick(dt);flight(dt);spellFx.tick(dt);drawBolts(dt);if(save.school==='magic'&&!action&&(P.sight>.33||castAt||C.lock)){
+      const plan=castAt||spellAim()
+      range.spell(hero.tip.getWorldPosition(V()),plan.to,plan.e,castAt)
+    }
+    range.tick(dt,rains,links)}
   C.freeze=()=>{const s=stop;stop=0;return calm()?0:s}
   return C
 }

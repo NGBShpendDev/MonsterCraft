@@ -14,10 +14,10 @@ import {createInput} from './input.js'
 import {createPlayer} from './player.js'
 import {createTown} from './town.js'
 import {createFolk} from './folk.js'
-import {createBeasts} from './beasts.js'
+import {createBeasts,species} from './beasts.js'
 import {createCombat} from './combat.js'
 import {createGrowth} from './growth.js'
-import {createPets} from './pets.js'
+import {createPets,tames} from './pets.js'
 import {createSurvival,fresh,upgrade,lookOf} from './survive.js'
 import {createSiege} from './siege-table.js'
 import {createBuild} from './build.js'
@@ -174,11 +174,16 @@ G.view=(x,z,h,yaw,pitch)=>{G.hold=true;const c=G.camera;c.position.set(x,max(hei
 boot().then(async()=>{
   document.querySelector('#load')?.classList.add('done');if(q.has('solo')){await G.play({fresh:q.has('clean')});if(q.has('clean')){
     if(q.has('castle'))G.build.practice()
-    else{
+    else if(q.has('bestiary')){
+      G.practice='bestiary'
+      for(const kind of Object.keys(species))G.growth.see(kind)
+    }else{
       const flight=['stormwing',...Object.keys(skies)].find(k=>q.has(k))
-      if(flight||q.has('taming'))await G.pets.practice(flight)
+      const mount=q.get('ride')
+      if(tames[mount]?.ride)await G.pets.practice(mount)
+      else if(flight||q.has('taming'))await G.pets.practice(flight)
     }
   }
-  G.ui.ready();if(q.has('siege'))G.siege.open()}else G.ui.title();G.draw(.1);window.ready=true;if(q.has('hold'))return
+  G.ui.ready();if(G.practice==='bestiary')G.ui.open('beasts','sovereign');else if(q.has('siege'))G.siege.open()}else G.ui.title();G.draw(.1);window.ready=true;if(q.has('hold'))return
   let l=performance.now();(function f(n){requestAnimationFrame(f);const ms=n-l,dt=min(.05,max(.001,ms/1000));l=n;G.tick(dt);G.draw(dt);if(G.save.settings.pace!==false&&!document.hidden)G.gfx.pace(ms)})(l)
 }).catch(e=>{console.error(e.stack);step(100,'Something went wrong: '+e.message);window.ready='error'})

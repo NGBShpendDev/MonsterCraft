@@ -97,6 +97,14 @@ export function meleeRig(rig,root,body,staff,grasp){
           act.sink+=.115*load*weight;act.lean+=.17*drive*weight
           y-=.36*load;z+=.12*drive;tip-=.27*through
         }
+        if(a.riposte){
+          // Catch the blow on the outside, then drive back across the body.
+          const cross=weight*(drive-load)
+          act.twist+=(pike?.16:heavy||fist?.3:.42)*cross
+          if(pike){slide=.43-.18*drive;z+=.12*drive;tip-=.32*load}
+          else if(heavy||fist){act.sink+=.1*load*weight;act.lean+=.11*cross;y+=.3*drive}
+          else{x+=.28*load-.17*drive;bank-=.52*load;turn+=.48*drive}
+        }
         if(a.m.route==='spear'||f==='flurry'){
           const final=i===beats.length-1
           act.twist+=weight*side*.22*(drive-load)
@@ -119,8 +127,22 @@ export function meleeRig(rig,root,body,staff,grasp){
         x=-.29;y=1.05+.22*guard+.72*raise+.24*catching;z=.42+.13*guard-.67*raise
         tip=.44+.52*guard-1.09*raise+.57*catching;turn=.49+.71*guard;bank=-.18
         if(pike){tip+=.54;turn+=.16;slide=.36}
+        act.sink+=.072*guard;act.lean+=.087*guard
+        act.twist+=(pike?.21:heavy?.25:.12)*guard
+        if(heavy){y-=.1*guard;tip+=.21*guard;bank+=.29*guard}
         punch=fist
       }
+    }
+    if(free&&clash?.guard&&clash.age<.45&&!a){
+      const settle=sin(PI*clash.age/.45),sweep=sin(PI*min(1,clash.age/.31))
+      const sign=clash.side||0
+      act.bank+=.19*sign*settle
+      if(clash.perfect){
+        act.twist+=.33*sweep;turn+=.78*sweep;x+=.28*sweep
+        y+=.16*sweep;bank-=.4*sweep;shield-=.68*sweep
+      }else if(clash.guard<0){
+        act.lean-=.3*settle;act.open+=.48*settle;act.sink+=.12*settle
+      }else{act.sink+=.072*settle;turn+=.38*sign*settle}
     }
     if(wave){
       act.lean-=wave*.2;act.bank+=wave*.105

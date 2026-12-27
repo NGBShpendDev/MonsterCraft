@@ -1,6 +1,7 @@
 // The mount steers the velocity vector. Losing thrust should cost altitude,
 // never cut forward momentum or drop the rider into the on-foot fall model.
 import * as T from 'three'
+import {seatLift,stirrupFor} from '../ape/saddle-fit.js'
 import {skies} from './sky.js'
 const {sin,cos,atan2,abs,max,min,hypot,PI}=Math
 const {clamp,damp,smoothstep,lerp}=T.MathUtils
@@ -108,6 +109,7 @@ export function mountMotion(m,dt,yaw=m.yaw){
   const speed=min(24,m.speed||0)
   const dy=m.mounted?m.vertical||0:clamp((alt-f.alt)/max(dt,.001),-15,15)
   const turn=atan2(sin(yaw-f.yaw),cos(yaw-f.yaw))/max(.001,dt)
+  f.dt=dt
   f.kind=m.kind
   f.turn=damp(f.turn,clamp(turn,-3,3),8,dt)
   f.speed=damp(f.speed,speed,7,dt)
@@ -173,12 +175,12 @@ export function fitSeat(e){
   })
   tops.sort((a,b)=>b-a)
   e.seat=tops.length?tops[Math.floor(tops.length*.055)]:t.seat*e.h
-  if(e.kind==='ray')e.seat+=.32
+  e.seat+=stirrupFor(e.kind).pad
   const spine=e.bones.body?.b||e.bones.Core?.b||b.wrap
   const anchor=new T.Object3D()
   spine.add(anchor)
   anchor.position.copy(spine.worldToLocal(b.localToWorld(point.set(0,e.seat+.05,z))))
-  if(e.s.sky)anchor.quaternion.copy(spine.getWorldQuaternion(q)).invert().multiply(b.quaternion)
+  anchor.quaternion.copy(spine.getWorldQuaternion(q)).invert().multiply(b.quaternion)
   e.anchor=anchor
 }
 
@@ -189,7 +191,23 @@ export function placeSeat(e){
   // The neck stretches forward in flight. Keep the seat level relative
   // to the shoulders while the chest rotates underneath the rider.
   anchor.getWorldQuaternion(q).premultiply(invQ.copy(b.quaternion).invert())
-  rot.setFromQuaternion(q,'YXZ')
+  rot.setFromQuaternion(q.normalize(),'YXZ')
+  // Measure the real chest and saddle travel, independently of forward
+  // progress. Include ground slopes without feeding network teleports
+  // or the entire climb velocity into the seated pose.
+  const f=e.motion
+  if(f?.dt>0){
+    const dt=f.dt
+    const y=tack.position.y
+    const velocity=clamp((y-(f.lastY??y))/dt,-3,3)
+    const sway=clamp((tack.position.x-(f.lastX??tack.position.x))/dt,-2,2)
+    f.heave=damp(f.heave||0,velocity,14,dt)
+    f.sway=damp(f.sway||0,sway,11,dt)
+    f.lastY=y
+    f.lastX=tack.position.x
+    f.slope=damp(f.slope||0,e.anim.tilt,7,dt)
+    f.crossSlope=damp(f.crossSlope||0,e.anim.roll,7,dt)
+  }
   tack.rotation.set(clamp(rot.x*(e.t.fly?.16:.65),-.24,.24),clamp(rot.y,-.32,.32),clamp(rot.z,-.22,.22),'YXZ')
 }
 
@@ -197,5 +215,5 @@ export function seatRider(e,root){
   if(!e.tack)return
   e.tack.getWorldPosition(root.position)
   e.tack.getWorldQuaternion(root.quaternion)
-  root.position.add(point.set(0,.018,0).applyQuaternion(root.quaternion))
+  root.position.add(point.set(0,seatLift,0).applyQuaternion(root.quaternion))
 }

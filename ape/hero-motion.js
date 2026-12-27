@@ -6,7 +6,7 @@ import {concordPose} from './concord-motion.js'
 import {combatPose,carryMotion} from './technique-motion.js'
 import {shoulderRig} from './art/hero/shoulders.js'
 import {traversalPose,handContacts,releaseBlend} from './parkour-pose.js'
-import {saddleMotion,saddleHands} from './saddle-motion.js'
+import {saddleMotion,saddleContacts} from './saddle-motion.js'
 import {archer} from './archer.js'
 
 const {PI,sin,cos,min,max,abs,hypot,atan2}=Math
@@ -146,7 +146,7 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
   const shoot=archer(rig,root,body,bow,string,place,grab)
   const locks={l:stanceLock(),r:stanceLock()},ankle={x:0,z:0}
   let relax=1,loose=0,drawn=0
-  const riding=saddleMotion(),hold=saddleHands(rig,root)
+  const riding=saddleMotion(),hold=saddleContacts(rig,root)
   let stow=0,returnStaff=0
   let phase=0,speed=0,ride=0,air=0,turn=0,drive=0,ready=0
   let mx=0,mz=1,wasFlying=false,lead=1,landing=1,impact=0,lastVertical=0
@@ -183,6 +183,7 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
     const move=state.parkour,pk=traversalPose(move,t)
     const free=1-(pk?.fold||0)
     const rider=riding(dt,state.dragonFlight)
+    const low=wild.run>.52
     wild.begin(dt,t,state)
     returnStaff=pk||state.petting||rider||wild.stow ? .15 : max(0,returnStaff-dt)
     stow=damp(stow,returnStaff>0&&!state.cast?1:0,pk||state.cast?35:17,dt)
@@ -196,7 +197,8 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
     relax=damp(relax,busy?0:1,busy?22:5,dt);loose=damp(loose,held.empty||held.rest?.[0]>1?relax:0,9,dt);drawn=damp(drawn,held.hand==='bow'&&state.bow?.aim?1:0,16,dt)
     const running=min(state.wild?10.5:9,state.speed||0),flying=!!state.airborne&&!state.ride
     const grounded=!state.ride&&!flying
-    const blend=release(move,flying&&!act.flip&&!cast&&!dodge,dt)
+    const engage=!!(state.technique||cast||state.guarded)&&!dodge&&!flying&&!pk
+    const blend=release(move,flying&&!act.flip&&!cast&&!dodge,dt,low&&engage,engage)
     const before=speed
     speed=damp(speed,running,18,dt)
     ride=damp(ride,state.ride?1:0,16,dt)
@@ -332,7 +334,7 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
     pelvis.position.z+=.082*push+.082*strike-.04*wind+.09*evade*dz+.044*reach
     pelvis.position.x+=weight*(act.hipX-.043*wind+.068*thrust-.029*returnArc+.084*catchX*catchWeight)
     pelvis.position.z+=weight*(act.hipZ+.039*thrust-.07*check+.086*catchZ*catchWeight)
-    wild.hips(pelvis,stride,length)
+    wild.hips(pelvis)
     // Rotate the tucked body about the axis perpendicular to the dodge,
     // leaving root travel, facing, and follow camera under game control.
     const angle=state.ride||flow?.quick ? 0 : -tau*smoothstep(dodge,.075,.925)
@@ -417,7 +419,7 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
         const X=p.x+x*c+z*sn,Z=p.z+z*c-x*sn
         const ground=state.floor(X,Z)
         y+=clamp(ground-p.y,-.21,.28)*(1-ride)
-        if(state.wild&&gait>.12&&heel>.02){
+        if(wild.run<.1&&state.wild&&gait>.12&&heel>.02){
           const ahead=state.floor(X+.21*sn*mz,Z+.21*c*mz)-ground
           if(ahead>.055&&ahead<=.32)y+=ahead*heel*gait
         }
@@ -425,7 +427,7 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
         // at the edge of a platform, release the ankle as the toe lifts.
         const toe=state.floor(X+.23*sn,Z+.23*c)-ground
         const edge=state.floor(X+s*.1*c,Z-s*.1*sn)-ground
-        const weight=(1-slide)*(1-evade)*(1-heel*gait)*(1-ride)
+        const weight=(1-slide)*(1-evade)*(1-heel*gait*(1-wild.run))*(1-ride)
         sole.pitch=damp(sole.pitch,abs(toe)<.11?-atan2(toe,.23):0,24,dt)
         sole.bank=damp(sole.bank,abs(edge)<.04?atan2(s*edge,.1):0,24,dt)
         pitch+=weight*sole.pitch;footBank=weight*sole.bank
@@ -516,7 +518,7 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
     melee.primary()
     if(pk)plant(move,pk)
     if(blend)blend()
-    if(rider)hold(smoothstep(ride,.2,.91),rider.tilt)
+    if(rider)hold(smoothstep(ride,.2,.91),rider,state.dragonFlight.kind)
     // Do not let a lingering aim target steal the traversal IK.
     if(held.hand==='bow'&&!rider&&!wild.stow&&!pk)shoot(dt,state.bow,held)
     else {bow.visible=false;shoot.reset()}
@@ -535,9 +537,13 @@ export function heroMotion(rig,root,body,staff,bow,string,flicker) {
     flicker(t,held.hand==='magic'?max(cast,.9*strike,.55*guard):0,state.spell)
     // Report the actual limb for terrain marks and sounds. At full sprint
     // the leading knuckle touches before the rear foot.
+    if(wild.run>.55&&!flying&&!pk&&!landed){
+      state.contact=wild.contact
+      return !!state.contact
+    }
     const step=wild.swim<.08&&!state.wild?.sit&&!state.downed&&!pk&&!state.wild?.canopy&&
       (landed||contact&&running>.7&&slide<.15&&!quick)
-    if(step)state.contact=(wild.run>.65?'hand_':'foot_')+(phase<.5?'l':'r')
+    if(step)state.contact='foot_'+(phase<.5?'l':'r')
     return step
   }
 }

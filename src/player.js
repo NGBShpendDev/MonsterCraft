@@ -155,6 +155,9 @@ export function createPlayer(G){
     const terrain=steps.approach(dt,p,vel,dir,travel.surface,{active:free,wet,air:P.falling,plunge,care:sight&&!sprint&&!steps.sliding})
     if(free&&!P.falling&&steps.sliding)steps.carve(vel,dir,dt,jump)
     const sliding=steps.update(vel,dt,swim.active||P.falling||P.dodge>0||tech||jump||P.work)
+    // Hold Low on foot to knuckle-walk. Slides, dives, jumps and aim own
+    // the input first. Sprint acceleration and stamina use the old ramp.
+    const low=free&&live&&!sprint&&!wet&&!locked&&!sight&&!P.guarding&&!G.combat?.drawing&&!P.falling&&!sliding&&!jump&&I.down('low')
     let flightSpeed
     if(flying){
       flightSpeed=steerFlight(dt,ride,vel,dir,rate*(sprint?1.55:1)*throttle,alt,{
@@ -162,7 +165,7 @@ export function createPlayer(G){
       ride.side=ride.hover?sx:ride.slip?ride.slipSide:0
       if(ride.hover)stam(dt*3.5)
     }
-    else if(!P.climb&&!P.swing&&!travel.coast&&!sliding&&steps.spring!==1){const pace=rate*(sprint?1.55:1)*terrain*throttle;steer(vel,dir.x,dir.z,P.glide?max(pace,7.5*throttle):P.work?0:pace,P.falling,dt)}
+    else if(!P.climb&&!P.swing&&!travel.coast&&!sliding&&steps.spring!==1){const pace=(low?min(2.48,rate):rate*(sprint?1.55:1))*terrain*throttle;steer(vel,dir.x,dir.z,P.glide?max(pace,7.5*throttle):P.work?0:pace,P.falling,dt)}
     if(tech){vel.copy(tech.dir).multiplyScalar(tech.stride||0);if(tech.freedom)vel.addScaledVector(dir,rate*tech.freedom)
       const rem=tech.m.contact-tech.age;if(P.falling&&tech.m.form==='leap'&&rem<.23)travel.launch(min(-1,(travel.surface(p.x,p.z)-p.y)/max(dt,rem+dt)))}
     kick.multiplyScalar(exp(-dt*7));
@@ -213,7 +216,7 @@ export function createPlayer(G){
     const canopy=gear.update(dt,t,p,a,turn,P.climb,P.swing,P.glide&&!ride,!!G.save.settings?.calm)
     wild.vertical=swim.vertical;wild.salvage=G.river?.reach||0
     P.idle=speed<.2&&!tech&&!P.work&&!P.falling&&!locked?P.idle+dt:0
-    wild.canopy=canopy;wild.run=run;wild.swim=swim.blend;wild.depth=swim.depth;wild.dive=max(0,-swim.vertical)*.2;wild.idle=P.idle;wild.sit=P.sit;wild.rain=G.rain||0;wild.look=sin(t*.6)*.4;wild.reach=damp(wild.reach,P.reach?1:0,9,dt)
+    wild.canopy=canopy;wild.run=low||sprint&&free&&!wet&&!locked&&!sight&&!P.guarding&&!P.falling&&!sliding&&speed>5.6?1:0;wild.swim=swim.blend;wild.depth=swim.depth;wild.dive=max(0,-swim.vertical)*.2;wild.idle=P.idle;wild.sit=P.sit;wild.rain=G.rain||0;wild.look=sin(t*.6)*.4;wild.reach=damp(wild.reach,P.reach?1:0,9,dt)
     const s=P.pose={wild,downed:P.dead,hitX:hitDirection.x*cos(a)-hitDirection.z*sin(a),
       hitZ:hitDirection.x*sin(a)+hitDirection.z*cos(a),footwork:steps,slide:steps.weight,aimWeight:P.sight,technique:tech,guarded:P.guarding,style:G.save.school,bow:P.bow,speed:tech&&!tech.freedom?0:min(speed,moved/max(dt,1e-3)+.01),airborne:P.falling&&!swim.active,vertical:P.dy,clearance:p.y-ground,turnRate:turn/max(dt,1e-3),
       cast:P.cast,dodge:P.dodge,work:P.work?P.work.phase:0,workType:P.work?.type,petting:P.work?.type==='petting',floor:travel.surface,parkour,moveX:(dx*cos(a)-dz*sin(a))/max(.001,moved),moveZ:(dx*sin(a)+dz*cos(a))/max(.001,moved),dodgeYaw:atan2(dash.x,dash.z)-a,hit:P.hurt/.46,parry:P.parry,spell:P.lastSpell,spellBranch:P.spellBranch,locked:!!locked||sight||P.guarding,greeting:P.wave||0,combo:G.combat?.combo||0}

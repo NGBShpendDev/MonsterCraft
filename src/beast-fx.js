@@ -105,14 +105,22 @@ export function beastEffects(G,m,dt,far){
   const touchdown=f.landAge===0,launch=f.launchAge===0
   const wash=flying&&(launch||f.thump&&f.alt<2.5)
   if(!wash&&!touchdown&&(flying||m.lift>.1||f.speed<1.2||m.act))return
-  m.stepDistance=(m.stepDistance||0)+dt*f.speed
-  if(!wash&&!touchdown&&m.stepDistance<max(.65,m.h*.57))return
-  m.stepDistance=0
-  m.leftFoot=!m.leftFoot
+  const print=m.gait&&m.feet?.length&&m.anim.swim<.1&&!wash&&!touchdown?f.contact:null
+  if(!wash&&!touchdown){
+    if(m.gait&&m.feet?.length&&m.anim.swim<.1){
+      if(!print||G.t<(m.nextPrint||0))return
+      m.nextPrint=G.t+.082
+    }else{
+      m.stepDistance=(m.stepDistance||0)+dt*f.speed
+      if(m.stepDistance<max(.65,m.h*.57))return
+      m.stepDistance=0
+      m.leftFoot=!m.leftFoot
+    }
+  }
   const burst=wash||touchdown
   for(let i=0;i<(burst?2:1);i++){
     const side=burst?(i?1:-1)*1.25:m.leftFoot?.36:-.36
-    const x=m.pos.x+cos(m.yaw)*side*m.r,z=m.pos.z-sin(m.yaw)*side*m.r
+    const x=print?.x??m.pos.x+cos(m.yaw)*side*m.r,z=print?.z??m.pos.z-sin(m.yaw)*side*m.r
     const y=height(x,z)
     if(m.pos.y-max(0,y)>3.2)continue
     point.set(x,max(.05,y+.04),z)

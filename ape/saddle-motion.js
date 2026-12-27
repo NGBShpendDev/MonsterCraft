@@ -1,5 +1,18 @@
 import {Vector3,Quaternion,Euler,MathUtils} from 'three'
 
+import {grip,stirrupFor,seatLift} from './saddle-fit.js'
+
+// Response frequency, rise on the stride, side-to-side movement, forward
+// seat and knee opening. A broad shell and a stag's withers need distinct seats.
+const seats={
+  stag:[12,.044,.026,.13,.22], gator:[9,.016,.061,.096,.38],
+  crab:[10,.018,.045,.04,.54], toad:[7,.048,.021,.11,.48],
+  gatorking:[7,.023,.064,.09,.5], spider:[12,.016,.048,.15,.45],
+  turtle:[6,.025,.057,.024,.56], heron:[10,.037,.029,.13,.16],
+  moth:[14,.012,.026,.035,.18], ray:[6,.028,.044,.062,.36],
+  cinder:[12,.03,.04,.17,.26], frost:[8,.027,.033,.1,.33],
+  umbra:[13,.021,.052,.15,.29], wyvern:[8,.038,.04,.195,.36]
+}
 const {damp,smoothstep,clamp}=MathUtils
 const {max,min,abs,PI,sqrt,sin}=Math
 const v=()=>new Vector3(),q=()=>new Quaternion()
@@ -7,10 +20,11 @@ const v=()=>new Vector3(),q=()=>new Quaternion()
 // Shoulder and eyes lead the bank. Hips absorb the vertical acceleration
 // a little later. All offsets are relative to the rotating Rider socket.
 export function saddleMotion(){
+ let rise=0,sway=0,shoulderRise=0,sideLag=0,breath=0
  let turn=0,roll=0,dive=0,rush=0,lift=0,load=0,stroke=1,heave=0,shoulder=0
  const pose={lean:0,tilt:0,twist:0,eyes:0,nod:0,sink:0,clamp:0,slide:0}
  return (dt,f)=>{
-   if(!f){turn=roll=dive=rush=lift=load=heave=shoulder=0;stroke=1;return null}
+   if(!f){rise=sway=shoulderRise=sideLag=0;turn=roll=dive=rush=lift=load=heave=shoulder=0;stroke=1;return null}
    const {launchAge:launch,landAge:land,landingForce:force}=f
    stroke=f.thump?0:stroke+dt
    const pulse=(t,peak,end)=>smoothstep(t,0,peak)*(1-smoothstep(t,peak,end))
@@ -75,13 +89,33 @@ export function saddleMotion(){
        pose.nod-=.092*power
      }
    }
+   const [frequency,bounce,lateral,forward,open]=seats[f.kind]||seats.stag
+   breath+=dt*(2.2+.65*rush)
+   const pace=f.groundPace||0
+   const wave=(f.stepRoll||0)*lateral
+   rise=damp(rise,clamp((f.heave||0)*.29,-.75,.75)+.62*stride,frequency,dt)
+   shoulderRise=damp(shoulderRise,rise,frequency*.55,dt)
+   sway=damp(sway,wave+.029*(f.sway||0),frequency,dt)
+   sideLag=damp(sideLag,sway,frequency*.55,dt)
+   const landing=rise-shoulderRise
+   const rear=f.reaction||0,jerk=f.brake||0
+   pose.lean+=forward*pace-.095*jerk+.11*landing-.085*rear-.42*(f.slope||0)+.011*sin(breath)
+   pose.tilt+=sway+.72*sideLag-.48*(f.crossSlope||0)
+   pose.twist+=.7*sideLag-.054*(f.turn||0)
+   pose.eyes-=.08*(f.turn||0)+.5*sideLag
+   pose.nod+=.066*shoulderRise-.09*landing-.05*rear-.012*sin(breath-.45)
+   pose.sink=clamp(pose.sink+bounce*rise+.014*rear,-.048,.057)
+   pose.slide=clamp(pose.slide-.027*jerk+.022*rise,-.066,.083)
+   pose.clamp=clamp(pose.clamp+.19*abs(rise)+.12*abs(rear),0,1)
+   pose.open=open
+   pose.ankle=.09*shoulderRise-.068*pose.clamp-.075*brace
    return pose
  }
 }
 
 // Match the middle knuckle / curled fingertip / thumb pocket to each
 // leather grip. Solve in world space so pitch and bank do not move the grip.
-export function saddleHands(rig,root){
+export function saddleContacts(rig,root){
  const a=v(),b=v(),w=v(),palm=v(),tip=v(),goal=v(),dir=v(),pole=v(),joint=v()
  const from=v(),to=v(),rot=q(),parent=q(),inv=q(),seat=q(),desired=q(),euler=new Euler()
  function point(bone,start,end,target,blend){
@@ -95,21 +129,38 @@ export function saddleHands(rig,root){
    return {s:i?-1:1,upper:bone('upperarm'),fore:bone('lowerarm'),hand:bone('hand'),
      knuckle:bone('middle_01'),finger:bone('middle_03'),thumb:bone('thumb_03')}
  })
- return (blend,tilt)=>{
+ const legs=['l','r'].map((side,i)=>{
+   const bone=k=>rig.bones[k+'_'+side]
+   return {s:i?-1:1,upper:bone('thigh'),fore:bone('calf'),hand:bone('foot'),ball:bone('ball')}
+ })
+ const limbs=[...arms,...legs]
+ return (blend,pose,kind)=>{
+   const {tilt}=pose,iron=stirrupFor(kind)
    root.getWorldQuaternion(seat)
-   for(const {s,upper,fore,hand,knuckle,finger,thumb} of arms){
+   for(const {s,upper,fore,hand,knuckle,finger,thumb,ball} of limbs){
      upper.getWorldPosition(a);fore.getWorldPosition(b);hand.getWorldPosition(w)
      const l=a.distanceTo(b),r=b.distanceTo(w)
-     desired.copy(seat).multiply(rot.setFromEuler(euler.set(.24,-s*PI/2,0,'XYZ'))).multiply(rig.restWorld.get(hand))
-     knuckle.getWorldPosition(palm);finger.getWorldPosition(tip)
-     palm.lerp(tip,.5);thumb.getWorldPosition(tip)
-     palm.lerp(tip,.47).sub(w).applyQuaternion(hand.getWorldQuaternion(inv).invert()).applyQuaternion(desired)
-     root.localToWorld(goal.set(s*.29,.265,.415)).sub(palm)
+     if(ball){
+       // The ball of the boot rests on the iron. Counter-rotate the ankle
+       // around this point so the heel can drop under load.
+       desired.copy(seat).multiply(rot.setFromEuler(euler.set(.124+pose.ankle,s*.21,-s*.052,'YXZ'))).multiply(rig.restWorld.get(hand))
+       ball.getWorldPosition(palm)
+       root.localToWorld(goal.set(s*iron.x,iron.y+iron.sole-seatLift,iron.z))
+     }else{
+       desired.copy(seat).multiply(rot.setFromEuler(euler.set(.24,-s*PI/2,0,'XYZ'))).multiply(rig.restWorld.get(hand))
+       knuckle.getWorldPosition(palm);finger.getWorldPosition(tip)
+       palm.lerp(tip,.5);thumb.getWorldPosition(tip);palm.lerp(tip,.47)
+       root.localToWorld(goal.set(s*grip.x,grip.y-seatLift,grip.z))
+     }
+     palm.sub(w).applyQuaternion(hand.getWorldQuaternion(inv).invert()).applyQuaternion(desired)
+     goal.sub(palm)
      dir.subVectors(goal,a)
      const d=clamp(dir.length(),abs(l-r)+.001,l+r-.001)
      dir.normalize()
      const u=(l*l+d*d-r*r)/(2*d)
-     pole.set(s*.88,-.43+s*tilt*.42,-.94).applyQuaternion(seat)
+     if(ball)pole.set(s*(pose.open-.16*pose.clamp)+.22*tilt,.05,1)
+     else pole.set(s*.88,-.43+s*tilt*.42,-.94)
+     pole.applyQuaternion(seat)
      pole.addScaledVector(dir,-pole.dot(dir)).normalize()
      joint.copy(a).addScaledVector(dir,u).addScaledVector(pole,sqrt(max(0,l*l-u*u)))
      point(upper,a,b,joint,blend)

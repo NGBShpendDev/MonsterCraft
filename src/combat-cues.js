@@ -1,3 +1,4 @@
+import {breakTime,parryTime} from './guard.js'
 import {linkRoute,accentWindow} from './combat-links.js'
 
 // This sits just above the weapon row. The existing danger and counter
@@ -50,6 +51,12 @@ export function combatCues(G){
       const title=a.rewarded?'Encore  +12':a.accent?'Encore':open?'Press Z again':a.age<start?'Encore soon':''
       const progress=a.accent?1:open?(end-a.age)/(end-start):1-a.age/start
       return show(open||a.accent?'now':'finish','Z',a.m.name,title,'',progress)
+    }
+    if(!a&&C.defense.recovery)return show('finish','Guard broken','Recovering','','',1-C.defense.recovery/breakTime)
+    if(!C.primed()&&!a&&P.guarding){
+      const beat=C.defense.window,left=G.stats.stamina/G.stats.maxStamina
+      return beat?show('now','Parry','Ready','','',beat/parryTime):
+        show(left<.25?'finish':'chain','Guard',left<.25?'Low stamina':'Blocking','','Face the hit',left)
     }
     if(!tip||C.primed())return hide()
     if(a?.m.route)return show('finish',String(a.i),a.m.name,

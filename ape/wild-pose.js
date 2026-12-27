@@ -1,4 +1,5 @@
 import {Euler,Quaternion,Vector3,MathUtils} from 'three'
+import {knuckleGait} from './knuckle.js'
 import {grasp,treeStep} from './contacts.js'
 import {breaststroke} from './swimming.js'
 const {sin,cos,abs,min,max,PI}=Math
@@ -8,11 +9,12 @@ const wave=(time,a,b)=>sin(PI*clamp((time-a)/(b-a),0,1))**2
 // Secondary animation layer. Lower-body targets are solved before the leg IK.
 // Hand plants run after the clavicles, deltoids and arm twist helpers.
 export function wildPose(root,pose,plant,rig){
+ const crawl=knuckleGait(root,rig,plant)
  const catchGrip=grasp(rig,plant),line=new Vector3()
  let power=0,dive=0,phase=0,down=0,salvage=0
  const e=new Euler(),q=new Quaternion(),target=new Vector3()
  const out={run:0,sit:0,swim:0,hang:0,bank:0,sink:0,grip:0,stow:false}
- let state,w,branch,length=4,stroke=0,cycle=0,time=0,quiet=0,free=false
+ let state,w,branch,stroke=0,time=0,quiet=0,free=false
  const mix=(name,amount,x,y=0,z=0,order='YXZ')=>{
    if(amount>.001)pose.get(name).slerp(q.setFromEuler(e.set(x,y,z,order)),amount)
  }
@@ -37,11 +39,13 @@ export function wildPose(root,pose,plant,rig){
        !input.work&&!input.ride&&!input.parkour&&!input.guarded&&!input.parry&&!input.petting&&!input.greeting
      if(w?.canopy)branch=w.canopy
      if(input.downed&&w)free=true
-     out.run=free?damp(out.run,w.canopy||w.swim>.05||input.downed?0:w.run||0,input.airborne?22:14,dt):0
+     out.run=free?damp(out.run,w.canopy||w.swim>.05||input.downed||input.airborne||input.locked||input.slide>.01?0:w.run||0,input.airborne?30:15,dt):0
+     crawl.begin(dt,input,out.run)
+     out.contact=crawl.contact
      out.hang=free?damp(out.hang,w.canopy?1:0,w.canopy?29:18,dt):0
      out.sit=free?damp(out.sit,w.sit&&!input.downed?1:0,w.sit?5:13,dt):0
      out.swim=free&&w.swim>.001?w.swim:0
-     out.stow=free&&!!(w.canopy||w.run>.12||w.sit||w.swim>.12||input.downed)
+     out.stow=free&&!!(w.canopy||out.run>.12||w.sit||w.swim>.12||input.downed)
      out.down=free?down:0
      out.grip=max(out.run,(branch?.kind==='tree'?.34:.9)*out.hang)
      if(out.swim>.1)out.grip=.17
@@ -65,13 +69,10 @@ export function wildPose(root,pose,plant,rig){
      out.bank=damp(out.bank,bank,17,dt)
      out.sink=damp(out.sink,sink,19,dt)
    },
-   hips(pelvis,stride,distance){
-     length=distance
-     cycle=stride
+   hips(pelvis){
      const p=pelvis.position
      p.y-=out.sink
-     p.y=lerp(p.y,.414+.036*sin(2*cycle-.35),out.run)
-     p.z-=.13*out.run
+     crawl.hips(p,mix)
      p.y=lerp(p.y,.23,out.sit);p.z-=.14*out.sit
      p.y=lerp(p.y,.89+.18*power+.046*sin(phase*2*PI-.7),out.swim)
      p.y=lerp(p.y,.366+.012*sin(time*2.6),out.down)
@@ -80,13 +81,7 @@ export function wildPose(root,pose,plant,rig){
    },
    ankle(s,x,y,z,pitch){
      const {run,swim,sit,hang}=out
-     if(run){
-       const u=(cycle/(2*PI)+(s<0?.5:0)+.38)%1
-       const contact=.72/length,flight=max(0,(u-contact)/(1-contact))
-       y=lerp(y,.116+.29*sin(PI*flight)**2,run)
-       z=lerp(z,-.39+(flight?.72*smoothstep(flight,.12,.89)-.36:.36-u*length),run)
-       pitch=lerp(pitch,.65*wave(flight,0,.74),run)
-     }
+     if(run)({x,y,z,pitch}=crawl.ankle(s,x,y,z,pitch))
      x=lerp(x,s*.31,sit);y=lerp(y,.113,sit)
      z=lerp(z,.56+.05*s,sit);pitch=lerp(pitch,-.6,sit)
      const kick=s*sin(2*stroke)
@@ -125,7 +120,7 @@ export function wildPose(root,pose,plant,rig){
      arm('l',1,reach,door?-1.5:loot?-.95:-1.18,.13,door?-.12:-.56)
      back(reach,loot?.85:door?.29:.38,-.25,.11,loot?.44:.03)
      back(sit,.16,sin(time*.8)*.13,.03,.03)
-     back(run,1.58+.095*sin(2*cycle),.21*sin(cycle),.085*cos(cycle),-.1)
+     crawl.upper(back,arm)
      back(swim,.39+power*.79+dive,.06*sin(stroke),.07*cos(phase*2*PI),-.12)
      back(out.down,1.13+.04*sin(time*2.6),.17,.24,.79)
      const tree=branch?.kind==='tree',beat=sin(branch?.phase||0)
@@ -133,7 +128,6 @@ export function wildPose(root,pose,plant,rig){
      for(const s of [-1,1]){
        const side=s===1?'l':'r'
        arm(side,s,sit,-.47,.52,-.15)
-       arm(side,s,run,-1.05+.29*s*sin(cycle),.23,-.25)
        // Scull at rest, then transition into the baked frog kick and pull.
        const kick=s*sin(stroke)
        mix('thigh_'+side,swim,-.46+.29*kick,.075*s,s*.23)
@@ -185,12 +179,8 @@ export function wildPose(root,pose,plant,rig){
            continue
          }
        }else{
-         weight=out.run
-         const u=(cycle/(2*PI)+(s<0?.5:0))%1,contact=.53/length
-         const recovery=max(0,(u-contact)/(1-contact))
-         target.set(s*.29,.18+.271*sin(PI*recovery)**2,recovery?.095+.53*smoothstep(recovery,.08,.91):.625-u*length)
-         root.localToWorld(target)
-         if(state.floor)target.y+=clamp(state.floor(target.x,target.z)-root.position.y,-.18,.19)
+         crawl.hand(side,s,fx,fz)
+         continue
        }
        plant({fx,fz},{target,side,s,weight})
      }
