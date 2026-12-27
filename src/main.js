@@ -1,3 +1,4 @@
+import {frameClock} from './palm-rules.js'
 import {phone,defaultQuality} from './phone-profile.js'
 import * as T from 'three'
 import {skies} from './sky.js'
@@ -203,19 +204,23 @@ boot().then(async()=>{
   G.ui.ready();if(G.practice==='bestiary')G.ui.open('beasts','sovereign');else if(q.has('siege'))G.siege.open();else if(q.has('garden')&&q.has('clean'))G.garden.practice()}else G.ui.title();G.draw(.1);window.ready=true;if(q.has('hold'))return
   // Reuse the last world frame beneath paused solo menus. Keep the UI,
   // character turntable, map and input live, and redraw on a resize.
+  const phoneFrame=frameClock(),sceneryFrame=frameClock()
   let l=performance.now(),frozen=false,lastQuality
   addEventListener('resize',()=>{frozen=false})
   G.gfx.renderer.domElement.addEventListener('framesize',()=>{frozen=false})
   document.addEventListener('visibilitychange',()=>{frozen=false})
   ;(function frame(n){
     requestAnimationFrame(frame)
-    // A quiet title screen leaves headroom for the character preview.
-    if(phone&&!G.playing&&n-l<40)return
+    // Keep the character preview responsive over a slower title panorama.
+    // The optional battery cap uses a stable deadline even on 120 Hz screens.
+    const battery=phone&&G.save.settings.touchBattery===true
+    if(phone&&!phoneFrame(n,!G.playing?30:battery?30:60))return
     const ms=n-l,dt=min(.05,max(.001,ms/1000))
     l=n;G.tick(dt)
     const still=paused()&&G.ui.page!=='garden'&&!G.field?.shot&&!G.vault?.active&&!G.siege?.active
-    if(!still||!frozen||lastQuality!==G.save.settings.quality)G.draw(dt)
+    if((!still||!frozen||lastQuality!==G.save.settings.quality)&&
+       (!phone||sceneryFrame(n,!G.playing?10:0)))G.draw(dt)
     frozen=still;lastQuality=G.save.settings.quality
-    if(!still&&G.playing&&G.save.settings.pace!==false&&!document.hidden)G.gfx.pace(ms)
+    if(!still&&G.playing&&G.save.settings.pace!==false&&!document.hidden)G.gfx.pace(ms,battery)
   })(l)
 }).catch(e=>{console.error(e.stack);step(100,'Something went wrong: '+e.message);window.ready='error'})

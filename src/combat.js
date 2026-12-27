@@ -67,6 +67,13 @@ export async function createCombat(G){
       if(endEncounter){clearRanged();elements.clear()}
       links.clear();releaseUntil=-Infinity;range.clear();defense.clear();guardFx.clear();P.parry=0;parried=false;chain=answer=0;linkAt=-Infinity;answerTarget=null;cues.hide();effects.clear();P.guarding=false;P.bow=null;hero.held.clash=null;contacts.clear();visual.clear()},
     train:(id,n)=>id==='magic'?trainMagic(n):book.train(id,n)}
+  // Manual touch selection uses the same opponents, reach, facing and
+  // visibility rules. It never attacks, spends stamina or changes PvP.
+  C.touchCandidates=()=>foes().filter(e=>{
+    if(!alive(e)||e.state==='calm'||e.state==='bait'||e.inside||e.hero?.root.visible===false)return false
+    const dx=e.pos.x-p.x,dz=e.pos.z-p.z,d=hypot(dx,dz),edge=d-(e.r||.5)
+    return edge<=30&&(edge<=5||(dx*aim.x+dz*aim.z)>=.55*d)&&!covered(e)
+  })
   C.toggleLock=()=>{if(C.lock)C.lock=null;else{C.lock=pick();if(!C.lock)G.hud.toast('No target ahead')}}
   function pick(){let b=null,s=1e9;const f=aim;for(const e of foes()){if(!alive(e)||e.state==='calm'||e.state==='bait')continue;const dx=e.pos.x-p.x,dz=e.pos.z-p.z,d=hypot(dx,dz)-(e.r||.5);if(d>30)continue;const c=(dx*f.x+dz*f.z)/max(.1,hypot(dx,dz));if(d>5&&c<.55)continue;const q=d*(1.7-c)-(e===C.soft?1.5:0);if(q<s){s=q;b=e}}return b}
   // ---- damage

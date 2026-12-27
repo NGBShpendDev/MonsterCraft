@@ -261,12 +261,12 @@ export function createGraphics(canvas){
     else pending=setTimeout(apply,90)
   })
   // Hold the frame rate by trading resolution in small, rare steps.
-  function pace(ms){
+  function pace(ms,battery=false){
     ema+=(min(80,ms)-ema)*.04;if(++frames<(phone?54:150)||frames<hold)return
     const old=scale
     if(phone){
-      if(ema>24)scale=max(.6,scale-.1)
-      else if(ema>4&&ema<17.8)scale=min(1,scale+.05)
+      if(ema>(battery?39:24))scale=max(.6,scale-.1)
+      else if(ema>4&&ema<(battery?34:17.8))scale=min(1,scale+.05)
     }else if(ema>20.5&&scale>.62)scale=max(.62,scale*.92);else if(ema<17.2&&scale<1&&ema>4)scale=min(1,scale*1.03)
     if(old!==scale){resize();hold=frames+(scale>old?420:phone?48:90)}
   }

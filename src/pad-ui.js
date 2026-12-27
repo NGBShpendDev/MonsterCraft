@@ -24,6 +24,7 @@ export function actions(G,instructions=guide){
     ...(G.net.online?[['chat','Chat'],['ping','Ping']]:[['photo','Photo mode']]),
     ['help','Controls'],['menu','Settings']
   ]
+  if(G.input?.touch&&G.input.deck)return G.input.deck.render(buttons,instructions)
   return '<section class="field-actions"><div>'+buttons.map(([a,b])=>'<button data-do="padAction" data-v="'+a+'">'+b+'</button>').join('')+'</div><aside>'+instructions+'</aside></section>'
 }
 

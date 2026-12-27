@@ -146,7 +146,7 @@
 .using-touch #ui #hud #flight :is(kbd,small){display:none}
 .using-touch #ui #hud #tame{bottom:calc(var(--bt) + 64px);max-width:40vw}
 .using-touch #ui #hud #sk-helm .sk-panel{bottom:calc(var(--bt) + 38px);width:min(40vw,340px)}
-.using-touch #ui #menu{padding:var(--tt) var(--rt) var(--bt) var(--lt);height:var(--visible-height,100dvh);top:var(--visible-top,0px)}
+.using-touch #ui #menu{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:var(--tt) var(--rt) var(--bt) var(--lt);height:var(--visible-height,100dvh);top:var(--visible-top,0px)}
 .using-touch #ui #menu .frame{max-height:100%;max-width:100%}
 .using-touch #ui #menu .folio :is(button.x,nav button){min-height:44px;min-width:44px}
 .using-touch #ui #menu .field-actions{display:block;overflow:auto;max-height:100%;padding:10px}
@@ -195,3 +195,106 @@
  #touch-play button,#touch-play .tc-stick i{transition:none}
 }
 .touch-calm #touch-play button,.touch-calm #touch-play .tc-stick i{transition:none}
+
+/* Field actions are organized by activity. The tab rail stays in reach while
+   the body scrolls, including when the phone is held sideways. */
+.using-touch #ui #menu .pm-book .pm-note{display:none}
+.using-touch #ui #menu .pm-book {
+  --pm-text:#f5e9c9;--pm-gold:#f2cb83;--pm-mint:#8fe6ce;
+  display:grid;grid-template-columns:clamp(122px,19vw,205px) minmax(0,1fr);
+  color:var(--pm-text);height:100%;width:100%;min-height:0;overflow:hidden;
+  background:radial-gradient(ellipse at 75% -45%,#28625688,transparent 75%),#091b1b;
+  text-align:left;font:500 14px/1.3 inter,system-ui
+}
+.using-touch #ui #menu .pm-book :is(button,.glyph){box-sizing:border-box}
+.using-touch #ui #menu .pm-book button{
+  display:flex;margin:0;gap:9px;min-width:0;align-items:center;justify-content:flex-start;
+  min-height:46px;line-height:1.16;padding:7px 10px;border:1px solid #7caca052;border-radius:9px;
+  font:600 14px/1.1 inter,system-ui;color:var(--pm-text);text-align:left;white-space:normal;
+  background:linear-gradient(135deg,#244940a6,#102826ba);text-shadow:none;
+  touch-action:manipulation;box-shadow:inset 0 1px #cce2be08;
+  transition:background-color .14s,transform .12s
+}
+.using-touch #ui #menu .pm-book button:active{background-color:#438573;transform:scale(.96)}
+.using-touch #ui #menu .pm-book .glyph{color:var(--pm-mint);width:22px;height:22px;flex:none}
+.using-touch #ui #menu .pm-book :is(button[aria-pressed=true],button:focus-visible){background:#375444;color:#fff0c9;border-color:#d6bb74}
+.using-touch #ui #menu .pm-book [aria-pressed=true] .glyph{color:var(--pm-gold)}
+.using-touch #ui #menu .pm-nav{display:flex;flex-direction:column;gap:4px;padding:9px;min-height:0;overflow:auto;border-right:1px solid #90a87f49;background:#081714ab}
+.using-touch #ui #menu .pm-nav button{background:none;border-color:transparent;color:#c3d8cf;box-shadow:none;padding-inline:7px;font-size:13px}
+.using-touch #ui #menu .pm-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 16px 18px}
+.using-touch #ui #menu .pm-book .pm-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px}
+.using-touch #ui #menu .pm-head strong,.using-touch #ui #menu .pm-book h4{font:700 11px inter;letter-spacing:.14em;text-transform:uppercase;color:var(--pm-gold)}
+.using-touch #ui #menu .pm-book .pm-head button{font-weight:600;color:var(--pm-mint);justify-content:center;min-height:44px;min-width:60px;background:none;border:0;box-shadow:none}
+.using-touch #ui #menu .pm-book h4{display:flex;gap:12px;align-items:center;margin:17px 0 10px}
+.using-touch #ui #menu .pm-book h4:after{display:block;content:"";height:1px;flex:1;background:linear-gradient(90deg,#d0bc7b55,transparent)}
+.using-touch #ui #menu .pm-book :is(.pm-pins,.pm-tiles,.pm-dest){display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr))}
+.using-touch #ui #menu .pm-pins button{border-color:#b896526e;background:radial-gradient(ellipse at 15% -25%,#8f724166,transparent 80%),linear-gradient(140deg,#433a27,#28271e)}
+.using-touch #ui #menu .pm-pins button .glyph{color:var(--pm-gold)}
+.using-touch #ui #menu .pm-tiles button span,.using-touch #ui #menu .pm-dest button span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.using-touch #ui #menu .pm-dest button{display:grid;grid-template-columns:25px 1fr;column-gap:8px;row-gap:2px}
+.using-touch #ui #menu .pm-dest .glyph{grid-row:span 2}
+.using-touch #ui #menu .pm-dest small{color:#b1cbbd}
+.using-touch #ui #menu .pm-book p{line-height:1.45;color:#c3d6c8;margin:14px 0}
+.using-touch #ui #menu .pm-book [data-favorite] .glyph:last-child{width:14px;height:14px;margin-left:auto}
+.using-touch #ui #menu .pm-book .pm-pins{grid-template-columns:repeat(4,minmax(0,1fr))}
+.using-touch #ui #menu .pm-book .pm-pins button{padding:7px;justify-content:center}
+@media(max-width:800px){
+  .using-touch #ui #menu .pm-book .pm-pins button{flex-direction:column;font-size:12px;gap:4px}
+  .using-touch #ui #menu .pm-book .pm-pins [data-favorite] .glyph:last-child{display:none}
+  .using-touch #ui #menu .pm-nav button{font-size:12px;gap:6px}
+  .using-touch #ui #menu .pm-nav .glyph{width:17px;height:17px}
+}
+@media(max-width:630px),(orientation:portrait){
+ .using-touch #ui #menu .pm-book .pm-note{display:flex;align-items:start;gap:14px;margin:22px 1px 0;padding:16px 12px;background:linear-gradient(115deg,#234c4270,transparent);border-block:1px solid #7eab9333;border-radius:8px}
+ .using-touch #ui #menu .pm-book .pm-note .glyph{width:28px;height:28px}
+ .using-touch #ui #menu .pm-book .pm-note b{color:var(--pm-gold)}
+ .using-touch #ui #menu .pm-book .pm-note p{font-size:13px;line-height:1.48;margin:5px 0 0}
+ .using-touch #ui #menu .pm-book{grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr)}
+ .using-touch #ui #menu .pm-nav{display:grid;grid-template-columns:1fr 1.4fr 1fr 1fr 1fr;padding:6px 4px;gap:2px;border:0;border-bottom:1px solid #95ae8254}
+ .using-touch #ui #menu .pm-nav button{flex-direction:column;font-size:11px;justify-content:center;gap:3px;padding:6px 0}
+ .using-touch #ui #menu .pm-body{padding-inline:9px}
+ .using-touch #ui #menu .pm-book .pm-pins{gap:5px}
+ .using-touch #ui #menu .pm-book .pm-pins button{font-size:11px;padding:5px 1px;min-height:64px}
+ .using-touch #ui #menu .pm-book .pm-pins span{overflow-wrap:anywhere}
+}
+#touch-play .tc-stick.pm-ready,#touch-play .tc-stick.pm-going{background:#124740d9;box-shadow:0 0 0 3px #66dabb66;border-color:#96ffdd}
+#touch-play .tc-stick.pm-going i{width:30%;height:30%;border-radius:8px;background:#ffe6ac;border:3px solid #826237}
+#touch-play .tc-stick.pm-ready:after,#touch-play .tc-stick.pm-going:after{
+  content:"Auto-run";position:absolute;top:-23px;left:50%;transform:translateX(-50%);border-radius:16px;
+  padding:5px 9px;white-space:nowrap;background:#092c28;color:#b8ffdf;border:1px solid #86e3ce
+}
+#touch-play .tc-stick.pm-ready:after{content:"Release to jog";top:28%}
+#touch-play .tc-stick.pm-ready span{display:none}
+#touch-play .pm-progress:after{
+  content:"";position:absolute;pointer-events:none;inset:-1px;padding:3px;border-radius:inherit;
+  background:conic-gradient(#8cf4d7 var(--sweep),#142b2a77 0);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude
+}
+#touch-play .tc-ult.pm-progress:after{background:conic-gradient(#ffda87 var(--sweep),#1b291e99 0)}
+#touch-play .pm-progress small{z-index:1}
+#touch-play .pm-spark{
+ position:absolute;width:42px;height:42px;transform:translate(-50%,-50%);border-radius:50%;
+ border:2px solid #ffdb94;box-shadow:0 0 10px #ffe5a36b,inset 0 0 12px #ffe5a355
+}
+#touch-play[data-context=build] .pm-action{display:none}
+#touch-play .pm-action{
+ position:absolute;bottom:calc(var(--bt) + 62px);left:50%;transform:translateX(-50%);
+ background:#091b19f2;color:#ffe6ae;padding:7px 12px;font-size:12px;
+ border:1px solid #d1b87888;border-radius:12px;max-width:35vw;text-align:center
+}
+#touch-play button.pm-bearing{
+ position:absolute;top:calc(var(--tt) + 49px);left:50%;transform:translateX(-50%);
+ display:grid;grid-template-columns:27px minmax(0,1fr) auto;column-gap:6px;
+ width:max-content;max-width:min(225px,31vw);height:44px;border-radius:22px;
+ color:#92f5dc;font-size:12px;background:#06261fdd;padding:5px 12px 5px 7px
+}
+#touch-play button.pm-bearing svg{width:27px;height:27px}
+#touch-play button.pm-bearing b{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#touch-play button.pm-bearing span{display:block;font-size:12px;color:#ffe3a4}
+@media(max-width:610px){
+ #touch-play button.pm-bearing{left:auto;right:var(--rt);transform:none;top:calc(var(--tt) + 118px);max-width:45vw}
+ #touch-play .pm-action{bottom:calc(var(--bt) + 129px);max-width:48vw}
+}
+@media(prefers-reduced-motion:reduce){.using-touch #ui #menu .pm-book button{transition:none}}
+.touch-calm #ui #menu .pm-book button{transition:none}

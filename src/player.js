@@ -243,14 +243,14 @@ export function createPlayer(G){
     look.copy(p);if(P.transfer)look.lerp(P.transfer.origin,P.transfer.weight)
     look.y+=soar*.28-span*.28+mountW*mountH*.45+1.58+.25*lockW+tall*.9+m.y+(swim.active?.2:0)-submerge*.69;look.x+=m.x;look.z+=m.z
     goal.copy(look);goal.x-=aim.x*dist*cos(incline);goal.z-=aim.z*dist*cos(incline);goal.y+=dist*sin(incline)
-    const off=lerp(.52*smoothstep(dist,1,4)*(1-lockW*.4),.78,tight),rx=cos(P.yaw)*off,rz=sin(P.yaw)*off;goal.x+=rx;goal.z+=rz
+    const off=lerp(.52*smoothstep(dist,1,4)*(1-lockW*.4),.78,tight)*(G.input.phoneView?.side??1),rx=cos(P.yaw)*off,rz=sin(P.yaw)*off;goal.x+=rx;goal.z+=rz
     let clear=dist;const n=Math.ceil(dist/.2)
     for(let i=1;i<=n;i++){q.lerpVectors(look,goal,i/n);if(q.y<max(submerge>.1?-99:.16,height(q.x,q.z)+.24)||solids.some(a=>!a.person&&!(a.plant)&&cameraBlocked(a,q,height))){clear=max(.4,(i-1)*.2);break}}
     P.arm=min(clear,damp(P.arm,clear,7,dt));goal.lerpVectors(look,goal,P.arm/dist);const lift=1-smoothstep(P.arm,.3,2);goal.y+=lift*.6
     P.shake=max(0,P.shake-dt*1.7);if(!G.save.settings?.calm&&P.shake>0){goal.x+=sin(t*71)*P.shake*.10;goal.y+=sin(t*83)*P.shake*.13}
     look.x+=rx*P.arm/dist*.96;look.z+=rz*P.arm/dist*.96
     camera.position.copy(goal);camera.lookAt(look);hero.root.visible=P.arm>.7
-    const fov=(G.save.settings?.fov||56)+(m.fov-54)*(1-tight*.5)+(P.swing?5:0);if(abs(camera.fov-fov)>.02){camera.fov=fov;camera.updateProjectionMatrix()}
+    const fov=(G.save.settings?.fov||56)+(G.input.phoneView?.wide||0)*(1-tight*.72)+(m.fov-54)*(1-tight*.5)+(P.swing?5:0);if(abs(camera.fov-fov)>.02){camera.fov=fov;camera.updateProjectionMatrix()}
   }
   return P
 }

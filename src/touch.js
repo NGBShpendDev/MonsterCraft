@@ -1,3 +1,5 @@
+import {pocketMenu} from './palm-menu.js'
+import {palmControls} from './palm-controls.js'
 import {phone,stickMotion} from './phone-profile.js'
 import {belt} from './loadout.js'
 
@@ -6,10 +8,12 @@ export const touchGuide=`<section class="touch-guide"><h3>Touch controls</h3>
 <p><b>Look</b> by swiping the world. Pinch to zoom. Drag on Strike to turn while attacking, or draw a bow and release to shoot.</p>
 <p><b>Use</b> gathers, talks and opens doors. Keep holding to harvest or revive. Hold Jump to climb and glide. Hold Vine in the air to swing.</p>
 <p><b>Fight</b> with the move bar and tap its first button to switch weapons. Guard just before impact to parry.</p>
+<p><b>Travel</b> by dragging the stick straight up past its rim until Release appears. Lift to jog, swipe the world to steer and touch the stick to stop. Menu → Find tracks a map pin or teammate. Tap the bearing to face them.</p>
+<p>Tap an opponent to lock on, then tap again to unlock. Hold Vine on the ground for a jumping grab. In a group, hold Ping for signals.</p>
 <p>Tap your map to navigate. Open the party code to invite friends. Settings can swap the controls and adjust look speed.</p></section>`
 export function touchOptions(on){
   const option=(key,label,initial)=>'<label>'+label+'<input type="checkbox" data-set="'+key+'" '+(on(key,initial)?'checked':'')+'></label>'
-  return '<h4>Touch controls</h4>'+option('touchLeft','Movement on the right',false)+option('touchRun','Sprint past the stick rim',true)+option('touchNames','Show button names',true)+'<button data-do="page" data-v="actions">Field actions and touch guide</button>'
+  return '<h4>Touch controls</h4>'+option('touchLeft','Movement on the right',false)+option('touchRun','Sprint past the stick rim',true)+option('touchNames','Show button names',true)+option('touchCruise','Slide up to keep jogging',true)+option('touchLeap','Jump into a vine grab',true)+option('touchTarget','Tap opponents to lock on',true)+option('touchCentre','Centre the camera',false)+option('touchBattery','Battery saver · 30 FPS limit',false)+'<button data-do="page" data-v="actions">Field actions and touch guide</button>'
 }
 
 const icons={
@@ -49,6 +53,8 @@ export function connectTouch(G,canvas,I,press,lift){
   const buttons=Object.fromEntries([...layer.querySelectorAll('button')].map(b=>[b.dataset.slot,b]))
   const stick=layer.querySelector('.tc-stick'),knob=stick.firstElementChild,caption=stick.lastElementChild
   const bar=document.querySelector('#skills')
+  const path=I.path=palmControls(G,I,layer,stick,buttons,press,lift)
+  I.deck=pocketMenu(G)
   let motion=noMotion(),mode='',lastBar,check=0
   const set=(key,action,label,pic=action,svg)=>{
     const b=buttons[key],name=key+'|'+action+'|'+label+'|'+pic
@@ -131,9 +137,9 @@ export function connectTouch(G,canvas,I,press,lift){
       p.el.classList.remove('held')
     }
     if(motion.sprint)lift('sprint')
-    pointers.clear();resetStick()
+    pointers.clear();resetStick();path.reset()
   }
-  I.touchClear=()=>{if(pointers.size)clear();if(!active())layer.hidden=true}
+  I.touchClear=()=>{if(I.touch)clear();if(!active())layer.hidden=true}
   function toggle(value){
     if(value===I.touch)return
     clear();I.touch=value;html.classList.toggle('using-touch',value)
@@ -151,6 +157,7 @@ export function connectTouch(G,canvas,I,press,lift){
       put(caption,next.sprint?'Sprint':'Move')
     }
     motion=next
+    path.prepare(dx,dy,r)
     knob.style.transform='translate('+Math.round(dx*n)+'px,'+Math.round(dy*n)+'px)'
   }
   // Open sheets on click so the releasing finger cannot hit a new control.
@@ -173,28 +180,31 @@ export function connectTouch(G,canvas,I,press,lift){
     e.preventDefault()
     const el=b||(pad?stick:canvas)
     if(el!==canvas&&[...pointers.values()].some(p=>p.el===el))return
-    const p={el,action,x:e.clientX,y:e.clientY,look:el===canvas||action==='light'||action==='aim'}
+    const p={el,action,start:performance.now(),sx:e.clientX,sy:e.clientY,x:e.clientX,y:e.clientY,look:el===canvas||action==='light'||action==='aim'}
+    if(el===canvas)for(const q of pointers.values())if(q.el===canvas)p.swipe=q.swipe=true
     pointers.set(e.pointerId,p)
     el.setPointerCapture(e.pointerId)
     if(el!==canvas)el.classList.add('held')
     if(pad){
+      path.stopRun()
       const box=stick.getBoundingClientRect()
       p.ox=box.left+box.width/2;p.oy=box.top+box.height/2;p.radius=box.width*.34
       move(p,p.x,p.y)
-    }else if(action)press(action)
+    }else if(action&&action!=='ping'&&!path.trigger(action,el))press(action)
   }
   function drag(e){
     const p=pointers.get(e.pointerId)
     if(!p)return
     e.preventDefault()
     const x=e.clientX,y=e.clientY
+    if(Math.hypot(x-p.sx,y-p.sy)>8)p.swipe=true
     if(p.el===stick)move(p,x,y)
     else if(p.look){
       let other
       if(p.el===canvas)for(const q of pointers.values())if(q!==p&&q.el===canvas){other=q;break}
       if(other){
         const delta=Math.hypot(p.x-other.x,p.y-other.y)-Math.hypot(x-other.x,y-other.y)
-        I.wheel=Math.max(-5,Math.min(5,I.wheel+delta/21))
+        path.pinch(delta)
       }else{
         const sensitivity=(G.combat?.drawing||I.down('aim')?1.18:2.5)
         I.dx+=(x-p.x)*sensitivity;I.dy+=(y-p.y)*sensitivity
@@ -209,8 +219,15 @@ export function connectTouch(G,canvas,I,press,lift){
     p.el.classList.remove('held')
     if(p.el===stick){
       if(motion.sprint)lift('sprint')
-      resetStick()
-    }else if(p.action){
+      resetStick();path.releaseRun(e.type==='pointerup')
+    }else if(p.el===canvas){
+      path.endPinch()
+      if(e.type==='pointerup'&&!p.swipe&&performance.now()-p.start<330&&active())path.tap(p.x,p.y)
+    }else if(p.action==='ping'){
+      if(e.type!=='pointerup'||!active())return
+      if(performance.now()-p.start>=400)I.deck.openWay()
+      else I.pressed.add('ping')
+    }else if(p.action&&!path.end(p.action)){
       if(e.type!=='pointerup'&&p.action==='light'&&G.combat?.drawing)G.combat.cancel()
       lift(p.action)
     }
@@ -249,5 +266,6 @@ export function connectTouch(G,canvas,I,press,lift){
     configure()
     if((check-=dt)<=0){refresh();check=.12}
     if(motion.x||motion.z){I.x=motion.x;I.z=motion.z}
+    path.tick(dt)
   }
 }
