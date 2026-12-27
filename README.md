@@ -4,7 +4,9 @@ An open-world swamp survival game for one to four players. Hunt nine great beast
 
 ## Play
 
-[Play on SwampDock](https://www.theswampdock.com/mirewild/) with a keyboard and mouse. Choose **Start solo** or **Host world**. In a shared world press **Esc** and copy the link or code. Three friends can join. A link fills in the code and lets each friend choose a name before joining.
+[Play on SwampDock](https://www.theswampdock.com/mirewild/) with a keyboard and mouse or a controller. A new character starts as the ape. For a different look, choose **Meebit** and pick a number from 1 to 20,000. The game loads that model over the internet. You can switch back to **Ape** on the title screen and keep your progress.
+
+Choose **Start solo** or **Host world**. In a shared world press **Esc** and copy the link or code. Three friends can join. A link fills in the code and lets each friend choose a name before joining.
 
 - **Enter** opens chat. **N** pings ahead. Stand near a fallen teammate and hold **E** to revive them.
 - The first player hosts the hunt. If they leave, another player takes over. Only the current host can turn on fighting between players.
@@ -17,6 +19,23 @@ For local or shared play, double-click `play.command`. Keep the window it opens 
 - **Friends on the same Wi-Fi:** choose Host world and share the code. They open the Wi-Fi address shown in the `play.command` window, choose Join world and type the code. Hosted worlds save in `saves/`.
 
 Characters save in each player's own browser. Menu, Settings has graphics quality, sound and camera options.
+
+## DualSense
+
+Connect your controller, focus the game tab and press a button. **Options** opens settings for stick speed, dead zone and vibration. **Create** opens Field actions. Vibration and touchpad clicks depend on browser support.
+
+| Control | Action |
+| --- | --- |
+| Left stick and L3 | Move and toggle sprint |
+| Right stick and R3 | Look and lock on |
+| Cross, Circle, Square, Triangle | Jump, dodge, interact, change style |
+| L1, L2, R2 | Guard or change arrows, aim, attack |
+| R1 + Cross, Circle, Square, Triangle | Use abilities 1 through 4 |
+| R1 + L1, L2, R2 | Finisher, go low, swing or glide |
+| D-pad up, down, left, right | Quick item, food, Pack, map |
+| R1 + D-pad up, down, left, right | Ride, whistle, tame, build |
+
+In menus use Cross to select, Circle to go back, L1 and R1 to switch tabs and R3 for a pointer. Select a text field with Cross to use the on-screen keyboard.
 
 ## Craft and fight
 

@@ -1,5 +1,7 @@
 // The game's own server: files over HTTP, worlds over a WebSocket.
 import http from 'node:http'
+import {createGzip} from 'node:zlib'
+import {pipeline} from 'node:stream'
 import {createReadStream,statSync,existsSync,readFileSync,writeFileSync,renameSync,mkdirSync} from 'node:fs'
 import {networkInterfaces} from 'node:os'
 import {WebSocketServer} from 'ws'
@@ -19,11 +21,24 @@ export const server=http.createServer((q,r)=>{
   give(q,r,file)
 })
 function give(q,r,file){
-  const s=statSync(file),tag=`"${s.size}-${s.mtimeMs|0}"`
+  const s=statSync(file),ext=extname(file)
+  // Compress text on the LAN. Grids already use their own gzip stream and
+  // must reach the terrain decoder unchanged.
+  const compressible=s.size>=1024&&/^(?:\.m?js|\.css|\.html|\.json|\.svg)$/.test(ext)
+  const gzip=/(?:^|,)\s*gzip\s*(?:;\s*q=([\d.]+)\s*)?(?=,|$)/i.exec(q.headers['accept-encoding']||'')
+  const compress=compressible&&gzip&&Number(gzip[1]??1)>0
+  const tag=`"${s.size}-${s.mtimeMs|0}${compress?'-gz':''}"`
+  if(compressible)r.setHeader('Vary','Accept-Encoding')
+  r.setHeader('ETag',tag)
+  r.setHeader('Cache-Control','no-cache')
   if(q.headers['if-none-match']===tag){r.writeHead(304);return r.end()}
-  r.writeHead(200,{'content-type':types[extname(file)]||'application/octet-stream','content-length':s.size,etag:tag,'cache-control':'no-cache'})
+  r.setHeader('Content-Type',types[ext]||'application/octet-stream')
+  if(compress)r.setHeader('Content-Encoding','gzip')
+  else r.setHeader('Content-Length',s.size)
   if(q.method==='HEAD')return r.end()
-  createReadStream(file).pipe(r)
+  const streams=[createReadStream(file)]
+  if(compress)streams.push(createGzip({level:4}))
+  pipeline(...streams,r,err=>{if(err)r.destroy()})
 }
 // ---- worlds. Up to four players share one; a save file per world code.
 const saves=join(root,'saves'),rooms=new Map(),clean=s=>String(s||'').replace(/[^\p{L}\p{N} _'-]/gu,'').trim().slice(0,18)
