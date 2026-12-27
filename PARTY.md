@@ -10,7 +10,7 @@ Open **Party → Skills**, select a card, then follow one of the three paths fro
 
 | Path | First skill | Second skill | Third skill |
 | --- | --- | --- | --- |
-| Battle | Keen edge increases damage by 12%. | Twin strike adds a second hit or arrow on every fourth attack. | Shockwave hits nearby hostile enemies on every third attack. |
+| Battle | Keen edge increases damage by 12%. | Double strike adds a second hit or arrow on every fourth attack. | Shockwave hits nearby hostile enemies on every third attack. |
 | Guard | Brace reduces incoming damage by 12%. | First aid restores 18 HP to the most injured nearby ally below half health, including you or the healer. | Rescue revives a nearby fallen Meeb. |
 | Field | Quick hands speeds up work by 30%. | Trail sense spots chests at 50 m for scouts and 20 m for other jobs. | Bounty adds one item every third gather or crop harvest and grants Bogmint for a newly spotted chest. |
 

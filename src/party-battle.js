@@ -82,7 +82,7 @@ export function battle(G,group){
       a.cool=G.party.school.sheet(a.row).delay
       a.swing.twin=a.seq%4===0&&G.party.school.trained(a,'twin')
       a.swing.burst=a.swing.special&&G.party.school.trained(a,'burst')
-      if(a.swing.twin)a.swing.m.name=ranged?'Twin shot':'Twin strike'
+      if(a.swing.twin)a.swing.m.name=ranged?'Double shot':'Double strike'
       if(a.swing.burst)a.swing.m.name='Shockwave'
     }
     if(a.swing){

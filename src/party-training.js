@@ -9,7 +9,7 @@ export const paths=[
 ]
 export const skills={
   edge:['Keen edge','blade','Deal 12% more damage with any weapon.'],
-  twin:['Twin strike','swift','Every fourth attack adds a second cut, thrust, chop or arrow for 65% damage.'],
+  twin:['Double strike','swift','Every fourth attack adds a second cut, thrust, chop or arrow for 65% damage.'],
   burst:['Shockwave','sun','Every third attack sends a pulse through nearby hostiles within 3.6 m for 55% damage.'],
   shell:['Brace','shield','Take 12% less damage in every stance.'],
   aid:['First aid','hand','Heal the most injured nearby ally or yourself for 18 HP below half health. 25 s cooldown.'],
