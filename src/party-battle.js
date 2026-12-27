@@ -1,6 +1,7 @@
 import {Vector3} from 'three'
 import {clearPath,center,loft} from './ranged.js'
 import {swing} from './party-actors.js'
+import {arrowStart,react} from './party-motion.js'
 import {gap,bearing} from './party-travel.js'
 import {nameOf,arms} from './party-rules.js'
 
@@ -38,7 +39,7 @@ export function battle(G,group){
       G.fx.emit(center(e),0xffd484,.7,5)
     }
     if(k.school==='bow'){
-      const from=origin(a),to=center(m)
+      const socket=arrowStart(a),from=clearPath(origin(a),socket)?socket:origin(a),to=center(m)
       const velocity=loft(from,to,38)
       G.arrows.shoot({kind:'arrow',from,vel:velocity,hit:e=>hit(e)})
       if(special)G.arrows.shoot({kind:'arrow',from,vel:loft(from,to.setY(to.y+.14),31),hit:e=>hit(e,.72)})
@@ -79,9 +80,10 @@ export function battle(G,group){
     if(back){q.copy(a.pos);q.x-=sin(angle)*3;q.z-=cos(angle)*3}
     return {goal:q,stop:.32,face:m.pos,freeze:hold||!!a.swing||ready&&!back}
   }
-  function hurt(a,n){
+  function hurt(a,n,source){
     if(!a||!a.row.hp||a.hidden)return
     const r=a.row,loss=Math.ceil(n*(r.stance==='guard'?.58:.82))
+    react(a,source||a.enemy?.pos)
     r.hp=max(0,r.hp-loss);a.hit=1;a.healthDelay=7
     G.hud.number(a.pos.clone().add(new Vector3(0,2,0)),loss,'bad',nameOf(r.id))
     if(!r.hp){
@@ -112,7 +114,7 @@ export function battle(G,group){
   }
   function strike(m,move,test,at){
     for(const a of group)if(!a.hidden&&a.row.hp&&test(a.pos)&&
-      (at||!G.build.war.blocked(center(m),origin(a))))hurt(a,move.dmg*(1+.14*(m.lvl-1))*(m.enraged?1.15:1))
+      (at||!G.build.war.blocked(center(m),origin(a))))hurt(a,move.dmg*(1+.14*(m.lvl-1))*(m.enraged?1.15:1),m.pos)
   }
   const near=(p,r)=>group.find(a=>!a.hidden&&a.row.hp&&gap(a.pos,p)<r+.34&&p.y>a.pos.y-.2&&p.y<a.pos.y+2.1)
   return {acquire,fight,inRange,hurt,offer,revive,targets,strike,near}

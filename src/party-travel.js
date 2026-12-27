@@ -60,7 +60,7 @@ export function path(G){
       if(abs(y-p.y)>1.8||nearby(x,z,1,a.near).some(o=>distanceTo(o,x,z)<.48&&(o.top==null||o.top>y+.28)))continue
       a.pos.set(x,y,z);break
     }
-    a.travel.reset();a.vel.set(0,0,0);a.stuck=0;a.speed=0;a.yaw=atan2(front.x,front.z)
+    a.travel.reset();a.parkour=null;a.vel.set(0,0,0);a.stuck=0;a.speed=0;a.yaw=atan2(front.x,front.z)
     a.placed=true
   }
   return {record,slot,place,trail}
@@ -68,6 +68,7 @@ export function path(G){
 export function walk(G,a,dt,goal,stop,face,group,freeze=false){
   const p=a.pos,v=a.vel,s=a.near,dx=goal.x-p.x,dz=goal.z-p.z,d=hypot(dx,dz)
   const follow=gap(p,G.p),rush=follow>7
+  const vault=!freeze&&!a.enemy&&!a.task&&a.swim<.2&&d>2.55
   nearby(p.x,p.z,3,s)
   const radius=stop+(a.moving?0:.34)
   a.moving=d>radius
@@ -79,6 +80,8 @@ export function walk(G,a,dt,goal,stop,face,group,freeze=false){
     const look=min(d,1.35)
     for(const o of s){
       if(o.top!=null&&o.top<p.y+.35||o.bottom>p.y+1.75||o.stairs||o.ramp)continue
+      if(vault&&!o.home&&!o.person&&o.top!=null&&o.top-p.y<=1.36&&
+         (o.w?o.d:o.r)<=1.175)continue
       const clearance=distanceTo(o,p.x+x*look,p.z+z*look)
       if(clearance>.62||clearance>distanceTo(o,p.x,p.z))continue
       if(!(a.avoid>G.t)){
@@ -103,13 +106,16 @@ export function walk(G,a,dt,goal,stop,face,group,freeze=false){
   const size=hypot(x,z),rate=freeze?0:(a.moving?pace/max(1,size):min(2.6,size*2.8)/max(1,size))
   v.x=damp(v.x,x*rate,freeze?24:9.5,dt);v.z=damp(v.z,z*rate,freeze?24:9.5,dt)
   const ox=p.x,oz=p.z
-  const r=a.travel.advance(dt,p,v,s,{enabled:false,jump:a.stuck>.42&&a.stuck<.55&&a.swim<.3})
+  const run=vault&&a.moving&&size>.05
+  const r=a.travel.advance(dt,p,v,s,{enabled:run,vaultOnly:true,sprint:run,
+    x:run?x/size:0,z:run?z/size:0,jump:a.stuck>.42&&a.stuck<.55&&a.swim<.3})
+  a.parkour=r.pose
   p.x=clamp(p.x,-half*.985,half*.985);p.z=clamp(p.z,-half*.985,half*.985)
   const speed=hypot(p.x-ox,p.z-oz)/max(.001,dt)
   a.speed=damp(a.speed,min(15,speed),12,dt)
   a.air=r.airborne;a.dy=r.dy;a.swim=damp(a.swim,p.y<-.85?1:0,7,dt)
   a.stuck=!freeze&&d>stop+.65&&speed<.38?a.stuck+dt:0
-  const angle=face?bearing(p,face):a.speed>.43?atan2(v.x,v.z):a.yaw
+  const angle=a.parkour?.face??(face?bearing(p,face):a.speed>.43?atan2(v.x,v.z):a.yaw)
   const diff=angle-a.yaw
   a.turn=clamp(atan2(sin(diff),cos(diff))*10,-8,8)
   a.yaw+=a.turn*dt

@@ -43,16 +43,18 @@ export function wildPose(root,pose,plant,rig){
        !input.work&&!input.ride&&!input.parkour&&!input.guarded&&!input.parry&&!input.petting&&!input.greeting
      if(w?.canopy)branch=w.canopy
      if(input.downed&&w)free=true
+     // Clear residual hand contacts on an avatar switch, before jump classification.
+     if(rig.human)out.run=0
      leap.begin(dt,input,free,out.run)
      out.leaping=leap.active
-     out.run=free?damp(out.run,w.canopy||w.swim>.05||input.downed||input.airborne||input.locked||input.slide>.01?0:w.run||0,input.airborne?30:15,dt):0
+     out.run=free&&!rig.human?damp(out.run,w.canopy||w.swim>.05||input.downed||input.airborne||input.locked||input.slide>.01?0:w.run||0,input.airborne?30:15,dt):0
      crawl.begin(dt,input,out.run)
      out.contact=crawl.contact
      out.hang=free?damp(out.hang,w.canopy?1:0,w.canopy?29:18,dt):0
      canopy.begin(dt,t,branch,out.hang,input)
      out.sit=free?damp(out.sit,w.sit&&!input.downed?1:0,w.sit?5:13,dt):0
      out.swim=free&&w.swim>.001?w.swim:0
-     out.stow=leap.stow||free&&!!(w.canopy||out.run>.12||w.sit||w.swim>.12||input.downed)
+     out.stow=leap.stow||free&&!!(w.canopy||out.run>.12||rig.human&&w.run>.12||w.sit||w.swim>.12||input.downed)
      out.down=free?down:0
      out.grip=max(out.run,(branch?.kind==='tree'?.34:.9)*out.hang)
      if(out.swim>.1)out.grip=.17

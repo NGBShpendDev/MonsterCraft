@@ -1,4 +1,5 @@
 import {Vector3,Quaternion,MathUtils} from 'three'
+import {ledgeStep,masonry,wallStep,copingDepth} from './ledge-motion.js'
 const {smoothstep,lerp}=MathUtils
 const {sin,cos,min,max,PI}=Math
 
@@ -14,7 +15,8 @@ export function traversalPose(m,t){
   const hands=hang+(kind==='climb'?1-smoothstep(u,.46,.73):0)
   const pull=climb*smoothstep(u,.18,.68)
   const flow=sin(PI*u)
-  const step=m.age*2.62-.34
+  const edge=masonry(m),beat=wallStep(m)
+  const step=beat.step-.22
   const swing=sin(2*PI*step)
   const load=hang+climb
   const fold=vault+load+wall
@@ -22,12 +24,12 @@ export function traversalPose(m,t){
   // the feet touch down, even though the controller still owns the root.
   const settle=kind==='vault'?smoothstep(u,.61,.91):kind==='climb'?smoothstep(u,.64,.93):0
   return {
-    vault,wall,hang,climb,hands,pull,load,fold,side,swing,settle,
+    vault,wall,hang,climb,hands,pull,load,fold,side,swing,settle,edge,beat,
     lean:1.05*vault+.24*wall-.1*load+1.03*pull,
-    tilt:-1.14*vault+.27*wall*side+.08*pull,
-    twist:.38*vault-.34*wall*side+.16*pull,
-    sink:.48*vault+.065*wall+.04*load+.24*pull,
-    sway:-.08*vault-.06*wall*side+.045*pull,
+    tilt:-1.04*vault*edge.dir+.27*wall*side+.08*pull+edge.bank,
+    twist:.38*vault*edge.dir-.34*wall*side+.16*pull+edge.yaw,
+    sink:.48*vault+.065*wall+.04*load+.24*pull+edge.sink,
+    sway:-.08*vault*edge.dir-.06*wall*side+.045*pull+edge.sway,
     step,flow,breath:sin(t*3.6)*hang
   }
 }
@@ -101,11 +103,13 @@ export function handContacts(rig){
     const len=a.distanceTo(b),fore=b.distanceTo(c)
     if(target)goal.copy(target)
     else{
-      const shift=(m.shimmy||0)*PI/.34
-      const lateral=s*outward+s*.096*sin(shift)
-      palm.set(m.ax+m.fz*lateral+m.fx*depth,m.top+.008+.06*max(0,s*sin(shift))**2,m.az-m.fx*lateral+m.fz*depth)
+      const step=ledgeStep(m.shimmy||0,s),edge=m.kind==='hang'||m.kind==='climb'
+      const slide=edge?(m.kind==='climb'?1-smoothstep(m.u,.15,.58):1):0
+      const lateral=s*outward+slide*step.x,lift=slide*step.lift
+      palm.set(m.ax+m.fz*lateral+m.fx*(depth-.06*lift),m.top+.008+.098*lift,m.az-m.fx*lateral+m.fz*(depth-.06*lift))
       goal.copy(palm)
-      goal.x-=m.fx*.154;goal.z-=m.fz*.154;goal.y+=.014
+      const pad=rig.mitts?rig.mitts[side]*.6:.154
+      goal.x-=m.fx*pad;goal.z-=m.fz*pad;goal.y+=rig.mitts?.051:.014
     }
     aim.subVectors(goal,a)
     const d=max(.105,min(len+fore-.002,aim.length()))
@@ -126,15 +130,25 @@ export function handContacts(rig){
     lower.getWorldQuaternion(parent)
     rotation.setFromAxisAngle(up,m.face-s*Math.PI/2).multiply(rig.restWorld.get(wrist))
     wrist.quaternion.slerp(rotation.premultiply(parent.invert()),weight)
+    shoulder(side,upper,lower,weight)
   }
   return (m,pose)=>{
     if(pose.target)return plant(pose.side,pose.s,m,pose.weight,0,0,pose.target)
     if(pose.hands>.001){
-      plant('l',1,m,pose.hands,.094,.26)
-      plant('r',-1,m,pose.hands,.094,.26)
+      const catchIn=m.kind==='hang'?smoothstep(m.u,.13,.76):1
+      const release=m.kind==='climb'?1-smoothstep(m.u,.35,.56):1
+      plant('l',1,m,pose.hands*release,.094,.29)
+      plant('r',-1,m,pose.hands*catchIn,.094,.29)
     }else if(pose.vault>.001){
       const grip=smoothstep(m.u,.13,.31)*(1-smoothstep(m.u,.51,.69))
-      plant('l',1,m,grip,min(.36,m.a.r*.58),.43)
+      const s=pose.edge.dir
+      plant(s>0?'l':'r',s,m,grip,copingDepth(m),.37)
+    }else if(pose.wall>.001&&Number.isFinite(m.y)){
+      const s=m.side,w=pose.beat
+      const along=(m.speed||6)*m.age+w.z
+      const touch=m.age+w.z/(m.speed||6)
+      aim.set(m.ax+along*m.fx+m.nx*.091,m.y+3.95*touch-3.55*touch*touch+1.49,m.az+along*m.fz+m.nz*.091)
+      plant(s>0?'l':'r',s,m,pose.wall*(.38+.62*w.load),0,0,aim)
     }
   }
 }

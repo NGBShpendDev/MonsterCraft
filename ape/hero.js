@@ -109,6 +109,8 @@ export async function createHero(load,look={}){
     dress(q.gear,q.armour)
   }
   const update=(dt,t,state)=>{
+    // Selection is shared by players, network replicas and traveling companions.
+    rig.human=!!costume
     const contact=animate(dt,t,state,held)
     if(sheathed)sheathed.visible=!held.away&&(held.hand==='bow'?!bow.visible:!staff.visible)
     for(const o of staff.children)if(o!==tip)o.visible=!held.away

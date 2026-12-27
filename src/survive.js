@@ -122,7 +122,7 @@ export function createSurvival(G){
   const speedy=()=>tools[save().tool].yield,amount=(n)=>max(1,round(n*speedy()*(1+.25*K('hands')+.01*Mx('survivor'))*(.8+random()*.4)))
   function begin(o){
     if(P.busy()||G.combat.action)return
-    work=o;prompt=o;P.work={x:o.x,z:o.z,phase:0,type:o.type,still:false}
+    work=o;prompt=o;P.work={x:o.x,z:o.z,phase:0,type:o.type,still:false,assist:!!o.assist}
   }
   function finishWork(){
     if(work&&P.work&&!P.work.tame)P.work=null

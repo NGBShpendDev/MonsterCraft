@@ -55,6 +55,7 @@ export function createParty(G){
     }
     if(!['follow','hold','rally','focus'].includes(k))return
     order=k;focus=target
+    party.signal=.72
     for(const a of group){
       work.clear(a);a.swing=a.enemy=null;a.think=0;a.anchor.copy(a.pos);a.showUntil=G.t+2.8
     }
@@ -62,6 +63,7 @@ export function createParty(G){
     return {hold:'Holding position · 0 to recall',follow:'Following · jobs resumed',rally:'Regrouping · weapons down until Follow'}[k]
   }
   function tick(dt){
+    if(party.signal>0)party.signal=Math.max(0,party.signal-dt)
     if(rows.length&&(recheck-=dt)<=0){sync();recheck=.75}
     if(group.length){
       route.record(dt)
@@ -75,6 +77,7 @@ export function createParty(G){
         a.hidden=!!away
         if(away){
           if(a.hero)a.hero.root.visible=false
+          a.effects?.clear()
           work.clear(a);a.swing=a.enemy=null
           continue
         }
@@ -100,7 +103,7 @@ export function createParty(G){
       return
     }
     if(r.hp<100&&a.healthDelay<=0&&!a.enemy&&!G.danger)r.hp=Math.min(100,r.hp+dt*4)
-    const waiting=G.player.dead||G.player.mount||G.player.climb||G.player.swing||G.player.glide
+    const waiting=G.player.dead||G.player.mount||G.player.climb||G.player.swing||G.player.glide||a.parkour
     if(waiting){a.enemy=a.swing=null;work.clear(a)}
     else if((a.think-=dt)<=0){
       a.think=.24+a.seed*.012

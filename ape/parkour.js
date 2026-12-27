@@ -120,11 +120,11 @@ export function createTraversal(floor){
           }
           if(!clear)continue
           const duration=clamp(length/max(5,speed),.45,.76)
-          action={...common,kind:'vault',duration,endX,endY,endZ,speed:length/duration}
+          action={...common,kind:'vault',depth,lead:x*nz-z*nx<-.06?-1:1,duration,endX,endY,endZ,speed:length/duration}
           launch(0)
           return
         }
-        if(rise>(airborne?.64:1.36)&&rise<3.34&&depth>1&&room>.35&&top-floor(ax,az)>1.36){
+        if(!input.vaultOnly&&rise>(airborne?.64:1.36)&&rise<3.34&&depth>1&&room>.35&&top-floor(ax,az)>1.36){
           if(!airborne&&input.sprint&&speed>2&&gap<1.95)launch(7.3)
           if(airborne&&gap<.65&&rise<=2.04&&dy>-9){
             const hangY=max(top-1.87,floor(ax+nx*.46,az+nz*.46))
@@ -137,7 +137,7 @@ export function createTraversal(floor){
       }
       // Project momentum onto the wall, in either direction. Require enough
       // uninterrupted masonry. Mastery allows a transfer to another wall.
-      if(!a.w||(wallUsed&&(!(input.rank>=3)||wallUsed===a))||!(input.sprint||airborne)||speed<4||abs(into)>.56||gap>.94||rise<1.9||room<0||depth>2)continue
+      if(input.vaultOnly||!a.w||(wallUsed&&(!(input.rank>=3)||wallUsed===a))||!(input.sprint||airborne)||speed<4||abs(into)>.56||gap>.94||rise<1.9||room<0||depth>2)continue
       const sign=x*nz-z*nx>0?1:-1,fx=sign*nz,fz=-sign*nx
       const length=a.w-sign*(p.x-a.x)*nz+sign*(p.z-a.z)*nx-.18
       if(length<1.65||heightAt(a,p.x+fx*1.4,p.z+fz*1.4)<p.y+1.75)continue

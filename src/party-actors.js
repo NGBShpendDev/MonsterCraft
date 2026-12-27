@@ -5,7 +5,7 @@ import {load} from '../ape/scene.js'
 import {baseMove,poseOf,tint} from '../ape/styles.js'
 import {arms,validParty} from './party-rules.js'
 import {walker,gap} from './party-travel.js'
-import {loft} from './ranged.js'
+import {arrowStart,cue,cues,intent,partyEffects} from './party-motion.js'
 const {min,max,sin,cos,atan2}=Math
 export function outfit(row){
   const school=arms[row.weapon].school,bow=school==='bow'
@@ -13,7 +13,12 @@ export function outfit(row){
 }
 export function swing(a,special){
   const {school,skill}=arms[a.row.weapon],i=special?skill:0,m=baseMove(school,i)
+  // Pin uses the original cooldown and hit frame. Keep the spear in the
+  // hands throughout the thrust instead of playing the player's Hurl.
+  if(school==='spear'&&special)Object.assign(m,{form:'thrust',name:'Pin',shot:undefined})
+  if(school==='brawn'&&special)m.name='Sweep'
   if(school==='bow')Object.assign(m,{contact:.58,duration:.94})
+  if(school==='bow'&&special)m.name='Volley'
   m.color=tint(school)
   const dir=new Vector3(sin(a.yaw),0,cos(a.yaw))
   return {m,school,i,special,age:0,id:poseOf(school,m),chain:a.seq%2,plain:true,dir,beats:[m.contact],
@@ -31,7 +36,7 @@ export function actor(G,row,index){
   return a
 }
 export function remove(a){
-  a.removed=true;a.hero?.dispose()
+  a.removed=true;a.effects?.dispose();a.hero?.dispose()
 }
 export function pose(G,a,dt){
   const h=a.hero
@@ -41,28 +46,31 @@ export function pose(G,a,dt){
   }
   const R=h.root
   R.visible=!a.hidden&&gap(a.pos,G.p)<105&&(gap(a.pos,G.camera.position)>1.3||G.camera.position.y-a.pos.y>3.3)
-  if(!R.visible)return
+  if(!R.visible){a.effects?.clear();return}
   R.position.copy(a.pos);R.rotation.y=a.yaw
-  const swing=a.swing,work=a.work,swim=a.swim,pace=a.speed
-  const draw=swing&&swing.age<swing.m.contact?swing.age/swing.m.contact:0
-  const side=atan2(a.vel.x,a.vel.z)-a.yaw,run=MathUtils.smoothstep(pace,4,8)
+  const swing=a.swing,swim=a.swim,pace=a.speed
+  const draw=swing&&swing.age<swing.m.contact?MathUtils.smoothstep(swing.age,0,swing.m.contact*.91):0
+  const side=atan2(a.vel.x,a.vel.z)-a.yaw
+  const job=intent(a,dt)
+  const run=job.activity||swing||a.work||a.enemy||swim>.1?0:MathUtils.smoothstep(pace,4,8)
   a.hit=max(0,a.hit-dt*3)
   h.update(dt,G.t+a.seed,{
-    speed:pace,turnRate:a.turn,hit:a.hit,downed:a.row.hp<=0,guarded:a.guarding,locked:!!a.enemy,
-    moveX:sin(side),moveZ:cos(side),airborne:a.air,vertical:a.dy||0,style:h.held.school,
-    technique:swing,work:work?.phase||0,workType:work?.motion,
-    bow:h.held.hand==='bow'?{aim:!!swing,nocked:draw>0,draw,arrow:'arrow',pitch:0}:null,
+    ...job,speed:pace,turnRate:a.turn,hit:a.hit,downed:a.row.hp<=0,locked:!!a.enemy||!!swing,
+    moveX:sin(side),moveZ:cos(side),style:h.held.school,technique:swing,
+    bow:h.held.hand==='bow'?{aim:!!swing,nocked:draw>0,draw,arrow:'arrow',pitch:a.pitch}:null,
     wild:{idle:pace<.12?1:0,run,swim,depth:swim*1.4,vertical:0,stow:swim>.35,look:.3*sin(G.t+a.seed),
       dive:0,rain:G.rain,cameraDip:0,reach:0}
   })
+  a.effects??=partyEffects(G,a)
+  a.effects.tick(dt,job)
 }
 const motions=['','attack','foraging','construction','chop']
 const round=x=>Math.round(x*100)/100
-function pack(a){
+export function pack(a){
   const p=a.pos,s=a.swing,w=a.work
   return [a.row.id,a.row.weapon,round(p.x),round(p.y),round(p.z),round(a.yaw),round(a.speed),
-    Math.ceil(a.row.hp),s?1:w?motions.indexOf(w.motion):0,round(s?min(1,s.age/s.m.duration):w?.phase||0),
-    round(a.swim),s?.special?1:0,a.seq]
+    Math.ceil(a.row.hp),s?1:w?motions.indexOf(w.motion):0,round(s?min(1,s.age/s.m.duration):w?.phase||a.parkour?.u||0),
+    round(a.swim),s?.special?1:0,a.seq,cues.indexOf(cue(a)),round(a.pitch||0),round(a.hurtSide||0),round(a.hurtFront??1)]
 }
 export function replicas(G){
   let next=0,sent=false
@@ -70,15 +78,21 @@ export function replicas(G){
     if(!validParty(rows))return
     const group=q.travelers??=new Map()
     for(const [id,a] of group)if(!rows.some(r=>r[0]===id)){remove(a);group.delete(id)}
-    for(const [id,weapon,x,y,z,yaw,speed,hp,mode,phase,swim,special,seq] of rows){
+    for(const [id,weapon,x,y,z,yaw,speed,hp,mode,phase,swim,special,seq,act=0,pitch=0,side=0,front=1] of rows){
       let a=group.get(id)
       if(!a){a=actor(G,{id,weapon,hp},group.size);a.pos.set(x,y,z);group.set(id,a)}
+      if(a.row.hp>hp){a.hit=1;a.hurtSide=side;a.hurtFront=front}
+      a.remote=cues[act];a.remotePitch=pitch
       a.row.hp=hp;a.row.weapon=weapon;a.speed=speed;a.swim=swim;a.time=G.t
+      a.parkour=a.remote==='vault'?{kind:'vault',u:phase,age:phase*.56,speed,
+        fx:sin(yaw),fz:cos(yaw),face:yaw,ax:x+sin(yaw)*(1.5-phase*3),
+        az:z+cos(yaw)*(1.5-phase*3),top:y+1-3.5*phase*(1-phase),depth:.78}:null
       a.goal.set(x,y,z);a.face=yaw
       if(gap(a.pos,a.goal)>9)a.pos.copy(a.goal)
       a.work=mode>=2?{motion:motions[mode],phase}:null
       if(mode===1&&(!a.swing||a.seq!==seq)){
         a.seq=seq;a.swing=swing(a,!!special);a.swing.age=phase*a.swing.m.duration
+        a.swing.dir.set(sin(yaw),0,cos(yaw))
       }else if(mode!==1)a.swing=null
     }
   }
@@ -100,8 +114,10 @@ export function replicas(G){
         const s=a.swing;s.age=min(s.m.duration,s.age+dt)
         if(s.age>=s.m.contact&&a.shot!==a.seq&&s.school==='bow'){
           a.shot=a.seq
-          const from=a.pos.clone();from.y+=1.3
-          G.arrows.shoot({kind:'arrow',from,vel:loft(from,from.clone().addScaledVector(s.dir,13),36),show:true,arrival:.36})
+          const from=arrowStart(a),p=a.remotePitch||0
+          const vel=s.dir.clone().multiplyScalar(cos(p)*38).setY(sin(p)*38)
+          G.arrows.shoot({kind:'arrow',from,vel,show:true,arrival:.36})
+          if(s.special)G.arrows.shoot({kind:'arrow',from,vel:vel.clone().multiplyScalar(.82).add(new Vector3(0,.78,0)),show:true,arrival:.44})
         }
       }
       pose(G,a,dt)
