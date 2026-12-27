@@ -67,6 +67,20 @@ export function sound(event,spell){
    voice(2210,2180,1.16,.047,false,.07)
    voice(4380,4360,.63,.032,false,.12)
  }
+ // Short non-musical pickup and rank cues use the existing mute bus.
+ if(event==='xp-pickup'){
+   voice(1900,740,.13,.048,true)
+   voice(1675,1660,.14,.029,false,.035)
+ }
+ if(event==='rank-up'||event==='rank-milestone'){
+   const rare=event==='rank-milestone'
+   voice(520,3800,.32,.19,true)
+   voice(143,48,.51,rare?.28:.21,false,.09)
+   voice(4400,670,.54,.19,true,.13)
+   for(const [hz,gain] of [[786,.094],[1574,.046],[2418,.034],[3550,.015]])
+     voice(hz,hz*.998,rare?1.75:1.13,gain,false,.15)
+   if(rare)voice(1800,6900,.84,.12,true,.32)
+ }
  if(event==='promotion'){
    voice(2400,6600,.46,.12,true)
    voice(560,1230,.54,.094)

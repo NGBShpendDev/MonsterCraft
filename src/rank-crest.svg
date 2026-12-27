@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-270 -69 540 138" fill="none">
+  <defs>
+    <linearGradient id="brass" x1="0" y1="0" x2=".23" y2="1">
+      <stop stop-color="#fff6bc"/><stop offset=".26" stop-color="#eeab43"/><stop offset=".48" stop-color="#fff2ad"/>
+      <stop offset=".73" stop-color="#d89539"/><stop offset="1" stop-color="#8c501b"/>
+    </linearGradient>
+    <linearGradient id="reed" x1="0" y1="0" x2=".18" y2="1">
+      <stop stop-color="#fff4ae"/><stop offset=".16" stop-color="#8ae0b8"/><stop offset=".44" stop-color="#228778"/>
+      <stop offset=".65" stop-color="#104942"/><stop offset="1" stop-color="#051d23"/>
+    </linearGradient>
+    <linearGradient id="line">
+      <stop stop-color="#dfa247"/><stop offset=".5" stop-color="#fff6bf"/><stop offset="1" stop-color="#ffbe43" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="enamel" cx=".5" cy=".25" r=".8">
+      <stop stop-color="#215953"/><stop offset=".55" stop-color="#0b3435"/><stop offset=".88" stop-color="#051b21"/><stop offset="1" stop-color="#0e766d"/>
+    </radialGradient>
+    <path id="star" d="M0-14 2-3 10 0 2 3 0 14-2 3-10 0-2-3Z" fill="#fff4b6"/>
+    <g id="fan" stroke-linejoin="round">
+      <path d="M43-7 238-5 220-2 61 2Z" fill="url(#line)"/>
+      <path d="M62 16 257 6 72 18Z" fill="url(#line)"/>
+      <path d="M39-20C84 4 125-41 199-25 132-31 130 29 49 34L31 16Z" fill="#031e21" stroke="#daa453" stroke-width="2"/>
+      <path d="M36-13C104-9 110-60 208-43 143-40 128 11 55 7Z" fill="url(#brass)" stroke="#613919"/>
+      <path d="M53-7C123-16 113-53 202-43 144-41 127 4 60 4Z" fill="url(#reed)" stroke="#ffe7a2"/>
+      <path d="M63 2Q102-6 139-28C94 3 97 15 60 17Z" fill="url(#brass)" stroke="#482c1a"/>
+      <path d="M56 10C119 0 115-24 181-23 127-13 131 21 65 26Z" fill="url(#reed)" stroke="url(#brass)" stroke-width="2"/>
+      <path d="M64 21C122 14 125-10 157-14 125-3 111 26 64 26Z" fill="url(#brass)"/>
+      <path d="M62 27Q108 23 141 2 112 38 56 32Z" fill="url(#reed)" stroke="#f7ca6a"/>
+      <path d="M20 38C94 53 95-23 126-47 92-37 79-6 40-11Z" fill="url(#brass)" stroke="#593113" stroke-width="1.7"/>
+      <path d="M44 25Q91 5 111-37C83-18 70-9 46-8Z" fill="#16362f"/>
+      <path d="M35-17C66-16 81-49 94-52 82-30 94 6 44 23Z" fill="url(#reed)" stroke="#ffd680" stroke-width="2"/>
+      <path d="M43 18Q75-1 84-37 70-15 45-8Z" fill="url(#brass)"/>
+      <path d="M48 32C78 36 99 47 137 20 90 47 85 23 57 25Z" fill="url(#brass)"/>
+      <path d="M31 38Q50 48 80 49 53 57 27 43Z" fill="url(#brass)"/>
+      <path d="M63 39 80 33 96 36 79 43Z" fill="#47cda4" stroke="#ffdf8d" stroke-width="1.7"/>
+      <path d="M63 39 80 33 78 38Z" fill="#dcfff3"/>
+      <path d="M136 16Q172 13 191-16M94-35Q120-50 143-51" stroke="#ffd790"/>
+      <path d="M165-3 179-10 195-6 179 1Z" fill="#0f524a" stroke="#f9cd77" stroke-width="1.5"/>
+      <path d="M171-4 179-8 186-6 179-3Z" fill="#caefbf"/>
+      <use xlink:href="#star" transform="translate(149 12) scale(.55)"/>
+      <use xlink:href="#star" transform="translate(215 -5) scale(.46)"/>
+      <use xlink:href="#star" transform="translate(105 -45) scale(.33)"/>
+      <circle cx="135" cy="-39" r="2" fill="#fffdb8"/>
+      <circle cx="200" cy="14" r="1.8" fill="#fff0a2"/>
+      <circle cx="236" cy="-5" r="2" fill="#f3bb5f"/>
+    </g>
+    <path id="point" d="M0-53 5-46 0-41-5-46Z" fill="#ffd979" stroke="#64401c"/>
+  </defs>
+  <use xlink:href="#fan"/><use xlink:href="#fan" transform="scale(-1 1)"/>
+  <path d="M0-62 26-43 52-30 48 5 43 33 0 65-43 33-48 5-52-30-26-43Z" stroke="#47311a" stroke-width="2" fill="url(#brass)"/>
+  <circle r="49" fill="#082620" stroke="#fff1ae" stroke-width="2"/>
+  <circle r="45" stroke="url(#brass)" stroke-width="5" stroke-dasharray="1.55 2.377"/>
+  <circle r="41" fill="url(#enamel)" stroke="url(#brass)" stroke-width="2.5"/>
+  <circle r="37" stroke="#8aefc5" stroke-opacity=".35"/>
+  <path d="M-32 7 0-32 32 7 0 35Z" fill="#113b35" fill-opacity=".4" stroke="#92fcd6" stroke-opacity=".16"/>
+  <use xlink:href="#point" transform="rotate(45)"/><use xlink:href="#point" transform="rotate(-45)"/>
+  <use xlink:href="#point" transform="rotate(135)"/><use xlink:href="#point" transform="rotate(-135)"/>
+  <use xlink:href="#point" transform="rotate(90)"/><use xlink:href="#point" transform="rotate(-90)"/>
+  <path d="M0-33Q-25-38-29-58L-10-47 0-67 10-47 29-58Q25-38 0-33Z" fill="url(#brass)" stroke="#694122" stroke-width="1.4"/>
+  <path d="M0-36-9-47 0-63 9-47Z" fill="url(#reed)" stroke="#fff0a4" stroke-width="2"/>
+  <path d="M0-60V-46L-7-47Z" fill="#dbffdc"/><path d="M0-60V-46L7-47Z" fill="#5cddbc"/>
+  <path d="M0 36 11 48 0 65-11 48Z" fill="url(#brass)" stroke="#ffc973"/>
+  <path d="M0 42 6 48 0 59-6 48Z" fill="url(#reed)"/>
+  <use xlink:href="#star" transform="translate(0 49) scale(.48)"/>
+</svg>

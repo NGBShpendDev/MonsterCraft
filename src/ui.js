@@ -1,5 +1,6 @@
 import {defaultQuality} from './phone-profile.js'
 import {touchGuide,touchOptions} from './touch.js'
+import {createProgression} from './progression.js'
 import {actions,guide} from './pad-ui.js'
 import {createFieldTools} from './field-tools.js'
 import {buildMenu,buildBar} from './build-menu.js'
@@ -40,7 +41,7 @@ const cost=(G,c,coins)=>Object.entries(c||{}).map(([i,n])=>`<span class="cost ${
 export function createUI(G){
   const root=document.querySelector('#ui'),S=G.stats,I=()=>G.input
   root.innerHTML=`<div id="vig"></div><div id="nums"></div><div id="hud" hidden>
-    <div id="vitals"><div id="mates"></div><div class="who"><span class="medal"></span><span><b class="nm"></b><span class="rank"></span></span><div id="xpfly"></div></div><div class="bar hp"><i></i><em></em><span></span></div><div class="bar mp"><i></i></div><div class="bar st"><i></i></div><div class="food"><i></i></div><div id="buffs"></div></div>
+    <div id="vitals"><div id="mates"></div><div class="who"><span class="medal"></span><span><b class="nm"></b><span class="rank"></span></span></div><div class="bar hp"><i></i><em></em><span></span></div><div class="bar mp"><i></i></div><div class="bar st"><i></i></div><div class="food"><i></i></div><div id="buffs"></div></div>
     <div id="compass"><div class="tape"></div><span class="needle"></span></div><div id="when"></div>
     <div id="boss"><b></b><small></small><div class="bar"><i></i><em></em></div><div class="parts"></div></div>
     <div id="track"></div><div id="party"></div><div id="feed"></div>
@@ -67,20 +68,23 @@ export function createUI(G){
     chat(n,t){const l=$('#chat .log');const e=el(`<p><b>${esc(n)}</b> ${esc(t)}</p>`);l.append(e);e.addEventListener('animationend',()=>e.remove());if(l.children.length>6)l.firstChild.remove()},
     ping(x,z,n){pings.push({x,z,t:G.t+9,n});sound('take')}}
   const pings=[]
-  function who(){const s=G.save,m=$('#vitals .medal'),f=s.level>=40?1:s.xp/need(s.level),h=s.level+':'+f.toFixed(2);$('#vitals .who .nm').textContent=s.name;$('#vitals .rank').textContent=titleAt(s.level)+(s.perkPts?` · ${s.perkPts} to spend, K`:'');if(m._h!==h){m._h=h;m.innerHTML=ring(f,{size:46,w:4})+`<b>${s.level}</b>`}}
+  const progress=createProgression(G,{hud,el,esc,pic,glyph})
+  function who(){progress.sync();const s=G.save,m=$('#vitals .medal'),f=s.level>=40?1:s.xp/need(s.level),h=s.level+':'+f.toFixed(2);$('#vitals .who .nm').textContent=s.name;$('#vitals .rank').textContent=titleAt(s.level)+(s.perkPts?` · ${s.perkPts} skill point${s.perkPts===1?'':'s'}`:'');if(m._h!==h){m._h=h;m.innerHTML=ring(f,{size:46,w:4})+`<b>${s.level}</b>`}}
   // ---- growing: XP, mastery, rank and beasts
-  let xpSum=0,xpEl=null
-  // Big moments take turns. Small ones share a line under the compass.
-  const line=[];let showing=0
-  const present=(e,ms)=>{$('#reveal').append(e);setTimeout(()=>e.classList.add('out'),ms);setTimeout(()=>{e.remove();if(e._big){showing=0;next()}},ms+450)}
-  const next=()=>{if(!showing&&line.length){const [e,ms,s]=line.shift();showing=1;present(e,line.length?Math.min(ms,2600):ms);s&&sound(s)}}
-  const reveal=(html,ms,cls='',snd)=>{const e=el(`<div class="reveal ${cls}">${html}</div>`);if(cls.startsWith('rankup')){e._big=1;const same=line.findIndex(l=>l[0].className===e.className&&!cls.includes('tamedc'));if(same>=0)line.splice(same,1);line.push([e,ms,snd]);next()}else{const m=[...$('#reveal').querySelectorAll('.mast')];if(m.length>1)m[0].remove();present(e,ms)}return e}
+  // Companion introductions retain their own queue.
+  const line=[]
+  function next(){
+    const e=line[0]
+    if(!e)return
+    $('#reveal').append(e)
+    setTimeout(()=>e.classList.add('out'),4600)
+    setTimeout(()=>{e.remove();line.shift();next()},5050)
+  }
   Object.assign(H,{
-    xp(n){who();const b=$('#xpfly');if(!xpEl?.isConnected){xpSum=0;xpEl=el('<span></span>');b.append(xpEl);const e=xpEl;e.addEventListener('animationend',()=>e.remove())}xpSum+=n;xpEl.textContent=`+${xpSum} XP`;xpEl.style.animation='none';void xpEl.offsetWidth;xpEl.style.animation=''},
-    mastery(t,l,x){reveal(`${glyph(t.icon)}<div><small>${t.name} mastery</small><b>${l}</b>${x?`<p>${x}</p>`:''}</div>`,x?3600:2300,'mast').style.setProperty('--c',t.color)},
-    rank(l,up,got){who();reveal(`<span class="medal huge">${ring(1,{size:150,w:8})}<b>${l}</b></span><h2>${got.length?got.at(-1).title:'Hunter rank '+l}</h2><p>${up?`${up} new skill ${up>1?'points':'point'}. Press K to spend.`:''}</p>${got.length?`<div class="gifts">${got.map(pages.reward).join('')}</div>`:''}`,got.length?5200:3400,'rankup')},
-    guide(n,t){reveal(`${glyph('study')}<div><small>Field guide</small><b>${esc(n)}</b><p>${['','First study complete','You now deal 8% more damage to it','Fully studied'][t]}</p></div>`,3200,'mast').style.setProperty('--c','#8fd67a')},
-    tamed(q,m){const e=reveal(`${pages.art.mug(q.kind,q.tint,'huge')}<small>${q.tint?tints[q.tint].name+' ':''}${esc(m.s.name)} tamed</small><h2>${esc(q.name)}</h2><p>${G.save.team.length<G.pets.slots()?'It will walk with you.':'It is waiting in your stable.'} ${m.precise?'+'+min(6,m.precise*2)+' bond · ':''}O to care for it.</p>`,4600,'rankup tamedc')},
+    xp(n,track,rested){progress.gain(n,track,rested);who()},
+    rank(level,up,got){progress.rank(level,up,got);who()},
+    mastery:progress.mastery,guide:progress.guide,talent:progress.talent,companion:progress.companion,
+    tamed(q,m){const e=el(`<div class="reveal rankup tamedc">${pages.art.mug(q.kind,q.tint,'huge')}<small>${q.tint?tints[q.tint].name+' ':''}${esc(m.s.name)} tamed</small><h2>${esc(q.name)}</h2><p>${G.save.team.length<G.pets.slots()?'It will walk with you.':'It is waiting in your stable.'} ${m.precise?'+'+min(6,m.precise*2)+' bond · ':''}O to care for it.</p></div>`);if(line.push(e)===1)next()},
     pets(){mates()},tame(t){taming(t)}})
   function mates(){keeper.team(pages.art,esc)}
   const keeper=keeperHUD(G,root,glyph)
@@ -437,6 +441,7 @@ export function createUI(G){
     let bs=null;for(const m of G.beasts)if(m.boss&&!m.dead&&m.state!=='idle'&&hypot(m.pos.x-G.p.x,m.pos.z-G.p.z)<75)bs=m;if(!bs&&L&&!L.pvp&&L.s)bs=L;bossE.classList.toggle('on',!!bs);if(bs){const f=max(0,bs.hp/bs.max);bossGhost=f>bossGhost||bossE._m!==bs?f:max(f,bossGhost-dt*.25);bossE._m=bs;set(bossE.children[0],'textContent',bs.s.name);set(bossE.children[1],'textContent',bs.boss?bs.s.title:bs.lvl>1?'Hardened':'');const [a,c]=bossE.children[2].children;a.style.width=f*100+'%';c.style.width=bossGhost*100+'%';bossE.classList.toggle('rage',!!bs.enraged);const ph=bs.partHp?Object.keys(bs.partHp).map(k=>`<span class="${bs.broken.includes(k)?'x':''}">${k}</span>`).join(''):'';if(bossE.children[3]._h!==ph){bossE.children[3]._h=ph;bossE.children[3].innerHTML=ph}}
     directions();warnings()
     watch.update(dt,I)
+    progress.tick(dt)
     if(G.save.settings.fps){ft+=dt;frames++;if(ft>.5){$('#fps').textContent=round(frames/ft)+' fps · '+round(G.gfx.size[2]*100)+'%';ft=frames=0}}$('#fps').hidden=!G.save.settings.fps}
   // ---- first steps, one at a time
   const steps=[['arm',()=>G.save.arms.length>1,'Press J to craft your first weapon. You have enough for a sword, spear, club or bow.'],['reeds',()=>G.count('fibre')>=3||G.save.tool,'Walk up to reeds or grass and hold E to gather fibre.'],['wood',()=>(G.save.stats.chops||0)>2,'Stand beside a tree and hold E to chop it.'],['tool',()=>G.save.tool>0,'Break a rock for stone, then press J and choose Tools to make Flint Tools.'],['fight',()=>(G.save.stats.kills||0)>0,()=>G.save.hand==='bow'?'Hold click to draw, let go to shoot. G swaps weapons. Something in the reeds is hungry.':'Click to strike, Q to dodge, right click to guard. Something in the reeds is hungry.'],['build',()=>(G.save.stats.built||0)>0,'Press B to build. Start with a campfire or a foundation.'],['cook',()=>(G.save.stats.crafted||0)>1,'Cook at a campfire with E, or make salves with J.'],['city',()=>G.save.seen.includes('city'),'Follow the road north to Lanternrest, the market city.'],['tame',()=>G.save.pets.length>0,'Make bait with J, wear a beast down, then press T to throw it and hold E to calm it.'],['hunt',()=>G.save.hunt||G.save.trophies.length,'Press L and track your first great hunt.']]
