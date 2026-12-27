@@ -79,7 +79,7 @@ export function createUI(G){
     guide(n,t){reveal(`${glyph('study')}<div><small>Field guide</small><b>${esc(n)}</b><p>${['','First study complete','You now deal 8% more damage to it','Fully studied'][t]}</p></div>`,3200,'mast').style.setProperty('--c','#8fd67a')},
     tamed(q,m){const e=reveal(`${pages.art.mug(q.kind,q.tint,'huge')}<small>${q.tint?tints[q.tint].name+' ':''}${esc(m.s.name)} tamed</small><h2>${esc(q.name)}</h2><p>${G.save.team.length<G.pets.slots()?'It will walk with you.':'It is waiting in your stable.'} ${m.precise?'+'+min(6,m.precise*2)+' bond · ':''}O to care for it.</p>`,4600,'rankup tamedc')},
     pets(){mates()},tame(t){taming(t)}})
-  function mates(){const e=$('#mates'),l=G.pets?.out||[];const h=l.map(p=>`<div class="mateh ${p.fallen?'gone':''}">${pages.art.mug(p.kind,p.q.tint)}<span><b>${esc(p.q.name)}</b><small>${p.mounted?'Riding':p.order==='stay'?'Staying':'Level '+p.q.lvl}</small><i class="thin hpb"><i></i></i></span></div>`).join('')+(l.length&&!G.player.mount?`<p><kbd>T</kbd>${l.some(p=>p.order==='stay')?'Follow':'Command'}${l.some(p=>G.pets.mountable(p))?'<kbd>U</kbd>Ride':''}</p>`:'');if(e._h!==h){e._h=h;e.innerHTML=h}}
+  function mates(){keeper.team(pages.art,esc)}
   const keeper=keeperHUD(G,root,glyph)
   const taming=keeper.taming
   const keys=['Click','1','2','3','4','Z']
@@ -206,7 +206,7 @@ export function createUI(G){
     const previous=polish.before()
     menu.className='p-'+pg
     menu.innerHTML=`<div class="frame">${menuHeader(tabs,pg==='garden'||pg==='journal'||pg==='river'?'map':pg==='kits'?'bag':pg,G,glyph)}<main>${P[pg]()}</main></div>`
-    if(pg==='craft')bench.mount();else folio.mount(pg)
+    if(pg==='craft')bench.mount();else if(pg==='beasts')pages.den.mount(menu);else folio.mount(pg)
     menu.querySelectorAll(scrollers).forEach((e,i)=>{
       const at=offsets.get(e.dataset.scroll||i)
       if(at){e.scrollTop=at[0];e.scrollLeft=at[1]}
@@ -294,7 +294,7 @@ export function createUI(G){
   root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='mbnum'){e.preventDefault();D.mbgo();draw();menu.querySelector('#mbnum')?.select()}})
   root.addEventListener('change',e=>{if(e.target.id==='mbname'){sel.mbname=e.target.value;return}if(e.target.id==='mbnum')return;if('armour' in e.target.dataset){G.showArmour(e.target.checked);return}if('mbonly' in e.target.dataset){G.world.op({k:'folkonly',on:e.target.checked});return}if(e.target.dataset.pet){const q=G.pets.find(e.target.dataset.pet);if(q){G.pets.rename(q,e.target.value);draw()}return}
     const k=e.target.dataset.set;if(!k)return;const v=e.target.type==='checkbox'?e.target.checked:+e.target.value;if(k==='audio'){if(audioEnabled()!==v)toggleAudio();return}if(k==='pvp'){if(G.net.auth)G.world.op({k:'pvp',on:v});return}G.save.settings[k]=v;readouts.apply();if(!['meterValues','guidance','contrast','compact','watchMode','watchZoom','watchNorth','radar'].includes(k))G.settings();G.persist()})
-  let drag=null;root.addEventListener('pointerdown',e=>{if(e.target.dataset?.live){drag=e.clientX;e.target.setPointerCapture(e.pointerId)}});root.addEventListener('pointermove',e=>{if(drag!=null){pages.art.turn((e.clientX-drag)*.011);drag=e.clientX}});root.addEventListener('pointerup',()=>drag=null)
+  let drag=null;root.addEventListener('pointerdown',e=>{if(e.target.dataset?.live){drag=e.clientX;e.target.setPointerCapture(e.pointerId)}});root.addEventListener('pointermove',e=>{if(drag!=null){pages.art.turn((e.clientX-drag)*.011);drag=e.clientX}});root.addEventListener('pointerup',()=>drag=null);root.addEventListener('pointercancel',()=>drag=null)
   U.ready=()=>{watch.reset();readouts.apply();who();bar();party();$('#title').hidden=true;hud.hidden=false;U.modal=false}
   // ---- chat box
   const box=$('#chat input');box.onkeydown=e=>{e.stopPropagation();if((e.key==='Enter'||e.key==='Escape')&&!e.isComposing){I().clear();if(e.key==='Enter'&&box.value.trim())G.net.online?G.net.send('chat',{text:box.value.trim()}):H.chat(G.save.name,box.value.trim());box.value='';box.hidden=true;box.blur();G.input.grab()}}
