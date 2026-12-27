@@ -240,6 +240,7 @@ export function createPets(G){
     if(gap(e.pos,G.p)>14)return G.hud.toast(e.q.name+' is too far away');if(P.busy()||G.combat.action||P.falling&&!P.swim.active||G.tame.m||G.tame.flying.length||G.build.active)return G.hud.toast("Finish what you are doing first")
     G.combat.cancel();G.combat.lock=null;P.sit=false;P.guarding=false;P.swim.reset();P.vault(true);G.p.set(e.pos.x,max(e.pos.y,height(e.pos.x,e.pos.z)),e.pos.z);G.velocity.set(0,0,0);P.travel.reset();P.dy=0;P.falling=false;e.act=null;e.lift=0;e.mounted=true;e.saddle=newSaddle();e.target=null;e.order='follow';P.mount=e;P.mountAt=G.t;sound('take');G.hud.school();G.hud.pets()}
   E.dismount=()=>{const e=P.mount;if(!e)return;if(!P.dead)P.vault(false);E.handling.cancel();e.saddle=null;G.combat.lock=null;P.mount=null;P.dismountAt=G.t;E.resetFlight(e);e.mounted=false;e.airborne=false;e.act=null;e.lift=0;const a=e.yaw+PI/2;G.p.x+=sin(a)*(e.r+.7);G.p.z+=cos(a)*(e.r+.7);if(!P.dead)P.launch(3);G.hud.school();G.hud.pets()}
+  E.rideTarget=usable
   E.brace=(e,beast)=>brace(G,e,beast)
   E.rideInput=I=>{
     const e=P.mount

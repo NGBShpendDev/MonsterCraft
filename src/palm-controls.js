@@ -92,10 +92,11 @@ export function palmControls(G,I,layer,stick,buttons,press,lift){
     return false
   }
   function tap(x,y){
-    if(cfg.touchTarget===false||!feet()||G.player.work||G.player.dead||G.tame?.m||G.combat.drawing)return
+    if(cfg.touchTarget===false||(!feet()&&!G.player.mount)||G.player.work||G.player.dead||G.tame?.m||G.combat.drawing)return
     const camera=G.camera,w=innerWidth,h=innerHeight
     let target=null,best=Infinity
     for(const e of G.combat.touchCandidates()){
+      if(G.player.mount&&!G.pets.rideTarget(e))continue
       const point=e.pos.clone()
       point.y+=(e.h||1.7)*.55
       const depth=camera.position.distanceTo(point)
@@ -136,7 +137,7 @@ export function palmControls(G,I,layer,stick,buttons,press,lift){
         if(b._until!==until){b._until=until;b._wait=wait}
         ring(b,1-wait/b._wait)
       }else{
-        ring(b,i===5?battle.charge[kit]/100:null)
+        ring(b,i===5?(ride?ride.saddle?.charge||0:battle.charge[kit])/100:null)
         if(b._until){
           b._until=0
           if(!cfg.calm&&!matchMedia('(prefers-reduced-motion:reduce)').matches)b.animate([{borderColor:'#9effd5',transform:'scale(1.09)'},{transform:'scale(1)'}],{duration:270})
