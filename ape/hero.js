@@ -35,7 +35,7 @@ export async function createHero(load,look={}){
   function socket(name){const m=new T.Group();rig.bones[name].add(m);m.quaternion.copy(rig.restWorld.get(rig.bones[name])).invert();return m}
   const sockets={},at=n=>sockets[n]??=socket(n),spine=at('spine_05')
   const holster=new T.Group();holster.position.set(0,-.02,-.235);spine.add(holster)
-  const quiver=quiverMesh();quiver.position.set(-.09,.02,-.02);quiver.rotation.set(-.12,0,-.42);holster.add(quiver)
+  const quiver=new T.Group();quiver.position.set(-.09,.02,-.02);quiver.rotation.set(-.12,PI,-.42);holster.add(quiver)
   const string=bowString();bow.add(string.group)
   const animate=heroMotion(rig,root,body,staff,bow,string,(t,cast,spell)=>{const k=smoothstep(cast,.2,.83);glow.material.color.setHex(palette[spell]??palette[0]);glow.material.opacity=k;glow.scale.setScalar(.3+1.3*k)})
   let worn='',held={}
@@ -58,7 +58,7 @@ export async function createHero(load,look={}){
       const w=weapon==='fists'?null:weaponMesh(weapon),k=kinds[school]||kinds.brawn
       if(w){if(hand==='melee'){w.position.x=-.026;staff.add(w)}else{const [x,y,r]=k.back;w.position.set(x+.05,y+(school==='spear'?.3:-.1),-.03);w.rotation.z=r;holster.add(w)}}
       if(b){const o=weaponMesh(b);if(hand==='bow'){o.rotation.y=PI;bow.add(o)}else{const [x,y,r]=kinds.bow.back;o.position.set(x,y-.06,-.075);o.rotation.set(0,PI/2,0);const g=new T.Group();g.rotation.z=r;g.add(o);holster.add(g)}}
-      tip.position.set(-.026,hand==='melee'?reachOf[weapon]??.6:.05,0);string.tie(nocks[b]);quiver.visible=!!b
+      tip.position.set(-.026,hand==='melee'?reachOf[weapon]??.6:.05,0);string.tie(nocks[b]);quiver.visible=!!b;if(b&&!quiver.children.length)quiver.add(quiverMesh())
       held={key,hand,weapon,bow:b,school,empty:hand!=='melee'||!w,rest:k.rest,two:hand==='melee'&&!!k.two||['ironaxe','stormhammer','broadsword','judgeblade'].includes(weapon)&&hand==='melee'}
     }
     const c=vests[q.vest];for(const [m,base] of cloth){m.color.copy(base);if(c)m.color.multiply(new T.Color(c).multiplyScalar(1.5))}

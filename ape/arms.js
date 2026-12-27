@@ -97,10 +97,46 @@ const wear={
 // ---- cache and assembly
 const glb={ironsword:.80,broadsword:.86,boneblade:.80,cleaver:.78,longbow:.86,vinebow:.92},parts=new Map()
 const mesh=g=>{const m=new T.Mesh(g,armMaterial());m.castShadow=m.receiveShadow=true;return m}
-export async function loadArms(){await Promise.all(Object.entries(glb).map(async([id,k])=>{if(parts.has(id))return;const o=await model(id);o.traverse(q=>{if(q.isMesh){q.castShadow=true;q.receiveShadow=true}});const h=new T.Group();h.add(o);h.scale.setScalar(k);if(id.endsWith('bow'))h.rotation.y=0;const w=new T.Group();w.add(h);parts.set(id,w)}))}
-export function weaponMesh(id){if(id==='fists'||!id)return new T.Group();if(!parts.has(id)){if(!make[id])return new T.Group();const g=new T.Group();g.add(mesh(carve(make[id])));parts.set(id,g)}return parts.get(id).clone()}
-export function armourMesh(set,part){const id=set+':'+part;if(!parts.has(id))parts.set(id,carve(b=>wear[part](b,cloth[set],set)));return mesh(parts.get(id))}
-export const quiverMesh=(()=>{let g;return ()=>{g||=carve(b=>{b.grid(8,16,(u,v)=>{const a=u*tau,r=lerp(.05,.062,v);return [sin(a)*r,lerp(-.24,.24,v),cos(a)*r*.8]},0x6b4428,HIDE);b.ball(0,-.24,0,.05,0x4e3018,HIDE,{sy:.4,sz:.8});b.at(0,.235,0,0,0,0,[1,1,.8],()=>b.ring(0,.062,.009,0xc9a45c,CORD));b.at(0,-.1,0,0,0,0,[1,1,.8],()=>b.ring(0,.056,.008,0xc9a45c,CORD))});return mesh(g)}})()
+async function loadBaseArms(){await Promise.all(Object.entries(glb).map(async([id,k])=>{if(parts.has(id))return;const o=await model(id);o.traverse(q=>{if(q.isMesh){q.castShadow=true;q.receiveShadow=true}});const h=new T.Group();h.add(o);h.scale.setScalar(k);if(id.endsWith('bow'))h.rotation.y=0;const w=new T.Group();w.add(h);parts.set(id,w)}))}
+function baseWeapon(id){if(id==='fists'||!id)return new T.Group();if(!parts.has(id)){if(!make[id])return new T.Group();const g=new T.Group();g.add(mesh(carve(make[id])));parts.set(id,g)}return parts.get(id).clone()}
+function baseArmour(set,part){const id=set+':'+part;if(!parts.has(id))parts.set(id,carve(b=>wear[part](b,cloth[set],set)));return mesh(parts.get(id))}
+const baseQuiver=(()=>{let g;return ()=>{g||=carve(b=>{b.grid(8,16,(u,v)=>{const a=u*tau,r=lerp(.05,.062,v);return [sin(a)*r,lerp(-.24,.24,v),cos(a)*r*.8]},0x6b4428,HIDE);b.ball(0,-.24,0,.05,0x4e3018,HIDE,{sy:.4,sz:.8});b.at(0,.235,0,0,0,0,[1,1,.8],()=>b.ring(0,.062,.009,0xc9a45c,CORD));b.at(0,-.1,0,0,0,0,[1,1,.8],()=>b.ring(0,.056,.008,0xc9a45c,CORD))});return mesh(g)}})()
 // where the business end is, and where the string is tied
 export const reachOf={fists:.06,club:.80,stoneaxe:.60,ironaxe:.68,stormhammer:.74,woodsword:.78,boneblade:.78,ironsword:.86,cleaver:.76,broadsword:.96,cinderblade:.96,judgeblade:1.1,woodspear:1.08,stonespear:1.12,ironspear:1.22,rimespear:1.28,tidespear:1.3}
 export const nocks={woodbow:[.655,.175],longbow:[.725,.108],vinebow:[.685,.205],gloombow:[.75,.10]}
+
+// The Meshy models have grip, head and holster origins baked into their GLBs.
+// Keep the basic carvings immediately usable during a download or offline.
+const hunt = new Set(['club','stoneaxe','ironaxe','stormhammer','woodsword','boneblade',
+  'cleaver','cinderblade','judgeblade','stonespear','rimespear','tidespear',
+  'quiver','reed','pyre','rime','eclipse'])
+const loaded = new Map(), loading = new Map()
+function fetchGear(id){
+  if(!loading.has(id)){
+    const request=model('hunt/'+id).then(o=>{
+      o.traverse(q=>{if(q.isMesh)q.castShadow=q.receiveShadow=true})
+      loaded.set(id,o)
+      return o
+    }).catch(error=>{loading.delete(id);throw error})
+    loading.set(id,request)
+  }
+  return loading.get(id)
+}
+function mount(id,basic){
+  if(!hunt.has(id))return basic()
+  if(loaded.has(id))return loaded.get(id).clone()
+  const socket=new T.Group()
+  socket.add(basic())
+  fetchGear(id).then(o=>socket.clear().add(o.clone()))
+    .catch(e=>console.warn('Using basic gear for '+id,e))
+  return socket
+}
+export async function loadArms({catalog=false}={}){
+  await Promise.all([loadBaseArms(),...(catalog?[...hunt].map(fetchGear):[])])
+}
+export const weaponMesh=id=>mount(id,()=>baseWeapon(id))
+export function armourMesh(set,part){
+  const basic=()=>baseArmour(set,part)
+  return part==='helmet'?mount(set,basic):basic()
+}
+export const quiverMesh=()=>mount('quiver',baseQuiver)
