@@ -26,12 +26,19 @@ Characters save in each player's own browser. Menu, Settings has graphics qualit
 - Watch the weapon and the target for the moment of contact. A thrown spear returns to your hand, arrows can lodge in moving creatures, and teammates see your hits and guards.
 - Press **I** to equip weapons and toggle visible armour. Open **K** to train your skills or change your finisher. Press **H** for all controls.
 
+## Skill trees
+
+Press **K** and choose a mastery or weapon. Start at the bottom and follow the branches up. Select a skill to see the effect and the shortest training path. The tree shows when you need both parent skills. Press the arrow keys to explore, then use the Learn button to spend one point. The rank medallion opens your overview and mastery reset.
+
+Choose **Pin goal** to follow your next step on the HUD. Your goal returns when you reopen Skills and clears when you finish training it. Under a weapon, open **Moves & controls** for the full move list. Select a learned finisher to equip it or restore the original.
+
 ## Pack and HUD
 
 - Open the Pack with **I**. Press **/** to search, then **Enter** and the arrow keys to browse. Filter by category, sort by quantity or stack value, or star items to find them later. Choose a recipe in the item details to open it in Craft.
 - Choose an equipment slot, then a piece to preview. Drag the hunter to turn. Check the stat changes and set bonuses before you equip it.
 - Select a potion for **R** or food for **V**. When you run out, the belt uses a fallback if one is available. Restocking brings back your preferred item. Choose auto-select to clear the preference.
 - Press **Esc** to change the HUD size, contrast, resource values or starter tips. The combat bar shows the active weapon, finisher charge and missing stamina, mana or arrows.
+- Hover over supplies, recipe ingredients or gear to see effects and comparisons. Keyboard focus also opens the item card. Choose **Calmer effects and camera** to reduce interface motion.
 
 ## Build a home and defend it
 
@@ -111,6 +118,7 @@ node tools/test-keeper.mjs
 node tools/test-flight-coop.mjs
 node tools/test-trails.mjs
 node tools/test-interface.mjs
+node tools/test-skills-ui.mjs
 ```
 
 ## Equipment artwork

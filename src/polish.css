@@ -1,0 +1,83 @@
+/* Non-interactive, viewport-clamped item and ability cards. */
+#field-tip{
+  position:fixed;z-index:200;pointer-events:none;width:min(263px,calc(100vw - 16px));max-height:calc(100vh - 16px);
+  padding:15px;border-radius:5px;color:#fff6e5;overflow:hidden;overflow-wrap:break-word;
+  background:radial-gradient(ellipse at -25% -40%,color-mix(in srgb,var(--tone) 28%,transparent),transparent 69%),#081918fa;
+  box-shadow:0 12px 38px #000b,inset 0 0 0 3px #081513c2,0 0 0 1px #041411;
+  border:1px solid color-mix(in srgb,var(--tone) 65%,#142425);font:400 13px/1.45 inter
+}
+#field-tip:before{content:"";position:absolute;width:70px;height:1px;top:0;left:14px;background:var(--tone);box-shadow:0 0 8px var(--tone)}
+#field-tip .tip-head{display:flex;align-items:center;gap:12px}
+#field-tip .pic{width:48px;height:48px;border:1px solid #c7c58c55}
+#field-tip .glyph{color:var(--tone);width:34px;height:34px;flex:none}
+#field-tip small{font:700 10px inter;text-transform:uppercase;letter-spacing:1.5px;color:var(--tone)}
+#field-tip strong{display:block;font:600 17px/1.2 cinzel;margin-top:3px}
+#field-tip p{color:#d4e3dc;margin:11px 0 0}
+#field-tip .tip-value{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#b7cec4}
+#field-tip .tip-value b{color:#f5ecd7;white-space:nowrap}
+#field-tip .tip-stats,#field-tip footer{border-top:1px solid #adcaba33;margin-top:10px;padding-top:9px;font-size:12px}
+#field-tip .positive{color:#98e9c2!important}
+#field-tip .negative{color:#ff9f82!important}
+#field-tip footer{color:var(--tone);font-weight:600}
+#ui.crisp #field-tip{background:#041312}
+#menu .folio nav button{position:relative}
+.tab-glint{position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--gold);box-shadow:0 0 14px #f4c27e}
+#menu[hidden].departing{display:grid!important;animation:depart .14s ease-in both;pointer-events:none}
+#menu.departing *{pointer-events:none!important}
+#menu .canopy .talent .learned-burst{position:absolute;inset:0;pointer-events:none}
+.learned-burst>i{position:absolute;top:50%;left:50%;height:8px;width:2px;background:#ffe7a7;opacity:0;box-shadow:0 0 5px var(--gold)}
+.training-result{position:absolute;z-index:4;bottom:6px;left:50%;transform:translateX(-50%);display:block;padding:6px 18px;background:#0b1c1afa;border:1px solid var(--edge);border-radius:4px;white-space:nowrap;color:var(--gold);font-weight:600}
+#hud #vitals .depleted .glyph{color:#ff946e}
+@keyframes depart{to{opacity:0}}
+@keyframes kindle{0%{transform:translateY(7px) scale(.83);opacity:0}65%{transform:translateY(0) scale(1.08);opacity:1}}
+@keyframes breathe{to{opacity:.29;transform:translateY(-10px)}}
+@keyframes flow{to{stroke-dashoffset:-36}}
+@keyframes orbit-ticks{to{transform:rotate(360deg)}}
+@keyframes sparks-out{0%{opacity:0;transform:rotate(var(--angle)) translateY(20px)}18%{opacity:1}100%{opacity:0;transform:rotate(var(--angle)) translateY(76px) scale(.35)}}
+@keyframes warn-vital{50%{filter:drop-shadow(0 0 4px #ff7733);transform:scale(1.13)}}
+@keyframes recede{0%,100%{opacity:0}15%,77%{opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+  #ui:not(.calm) .unfold .talent .seal{animation:kindle .35s calc(45ms * var(--tier)) backwards}
+  #ui:not(.calm) .motes i{animation:breathe 3.4s ease-in-out infinite alternate}
+  #ui:not(.calm) .branches path.trace{animation:flow 2.8s linear infinite}
+  #ui:not(.calm) .talent.chosen:after{animation:orbit-ticks 25s linear infinite}
+  #ui:not(.calm) .learned-burst>i{animation:sparks-out .6s ease-out both}
+  #ui:not(.calm) .training-result{animation:recede 1.8s both}
+  #ui:not(.calm) .talent .seal,#ui:not(.calm) #menu .pic{transition:scale .18s ease-out,box-shadow .2s}
+  #ui:not(.calm) #menu :is(.stack,.outfit-slot,.fitting-list button,.row):hover .pic{scale:1.055}
+  #ui:not(.calm) .talent:hover .seal{scale:1.09}
+  #ui:not(.calm) #menu button:enabled:active{scale:.965}
+  #ui:not(.calm) .meter>div>i{transition:width .14s ease-out}
+  #ui:not(.calm) #vitals .depleted.health .glyph{animation:warn-vital 1.8s ease-in-out infinite}
+  #ui:not(.calm) .sk.ult.ready .glyph{animation:kindle .37s both}
+}
+@media(prefers-reduced-motion:reduce){
+ #menu[hidden].departing{display:none!important}
+ #menu button,#menu .frame,#hud{transition:none;animation:none}
+}
+#vitals .goal-brief{max-width:clamp(120px,17vw,256px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 11px inter;color:#cfe5de;margin-top:2px}
+#vitals .goal-brief:before{content:'◇ ';color:var(--gold)}
+#vitals .goal-brief.train-now{color:#93f7ca}
+#ui.compact #vitals .goal-brief{font-size:10px}
+#hud .sk.cooling:not(.ult) i{
+  inset:1px!important;height:auto!important;max-height:none;border-radius:4px;
+  background:conic-gradient(#ffffff0d var(--recovered),#020b0cd6 var(--recovered))
+}
+#hud .sk.cooling:not(.ult) i:before{
+  content:"";position:absolute;inset:0;padding:2px;border-radius:4px;
+  background:conic-gradient(var(--c) var(--recovered),transparent var(--recovered));
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  mask-composite:exclude
+}
+#hud .sk.cooling kbd{z-index:3}
+#hud .sk.cooling:after{z-index:2}
+@media(max-height:660px) and (min-width:861px){
+  #menu .growth:has(.canopy) .rail{gap:1px;padding-block:5px}
+  #menu .growth:has(.canopy) .rail button{padding-block:4px}
+  #menu .growth:has(.canopy) .rail .me .medal{width:38px;height:38px}
+  #menu .growth:has(.canopy) .rail .me b{font-size:13px}
+  #menu .growth:has(.canopy) .rail .me small{font-size:10px}
+  #menu .growth:has(.canopy) .rail .me em{font-size:10px}
+}
+@media(max-width:1000px){#vitals .goal-brief{font-size:10px;max-width:137px}}
+@media(max-width:760px){#vitals .goal-brief{max-width:110px;font-size:9px}}

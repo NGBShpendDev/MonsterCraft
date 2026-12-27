@@ -6,10 +6,8 @@ import {createPack} from './pack.js'
 import {menuHeader,menuKeys,createReadouts,displayOptions} from './interface.js'
 import {createLobby} from './lobby.js'
 import {items,gear,sets,slots,weapons,vests,ammo,tools,recipes,pieces,boards,shops,wares,price,jobsFor} from './items.js'
-import {styles,schools,melee} from '../ape/styles.js'
-import {pathNodes,ultimates,linksFor,routesByTree,roots} from '../ape/paths.js'
-import {magicTraits,spells} from '../ape/magic.js'
-import {styleXP,progressAt} from '../ape/experience.js'
+import {styles} from '../ape/styles.js'
+import {createPolish} from './polish.js'
 import {species,tints} from './beasts.js'
 import {need,titleAt} from './growth.js'
 import {hearts,tames} from './pets.js'
@@ -27,10 +25,7 @@ const glyphs={blade:'M20 2 9 12.500l2.500 2.500L22 4zM6.500 11l6.500 6.500M8 15 
   pack:'M9 5q0-6 6 0M5 10q0-5 5-5h4q5 0 5 5v11H5zM5 10l5 3m4 0 5-3M10 12h4v4h-4z',map:'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15',skills:'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z',hunt:'M12 3a9 9 0 1 0 .1 0M12 7v10M7 12h10M12 1v4m0 14v4M1 12h4m14 0h4',gear:'M10 2h4l.6 2.8 2 .9 2.5-1.4 2 3.5-2 2 .3 2.2 2.6 1.5-1.3 4-3-.2-1.5 1.4.1 2.7-4.3.6-1-2.6-2.3-.7-2.3 1.4-2.9-3 1.3-2.6-.7-2.1-2.4-1.2.9-4 3-.1 1.6-1.5L7 3.3zM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',craft:'M4 20 13 10M7 5l5-4 11 11-5 5zM3 14l7 7',home:'M2 12L12 3l10 9M5 10v11h14V10M10 21v-7h4v7',folk:'M12 3a4.500 4.500 0 1 0 .1 0M3.500 21q0-8 8.500-8t8.500 8z',lock:'M6 11V7a6 6 0 0 1 12 0v4M4 11h16v11H4zM12 15v3'}
 export const glyph=n=>`<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="${glyphs[n]||glyphs.star}"/></svg>`
 const cols=10,rows=Math.ceil(iconOrder.length/cols)
-export const pic=id=>{if(gear[id]&&!wearIcons.includes(id))return `<i class="pic" style="background-image:url(${gear[id].icon});background-size:cover"></i>`;const i=iconOrder.indexOf(id);return i<0?`<i class="pic none">${glyph('star')}</i>`:`<i class="pic atlas" style="background-size:${cols*100}% ${rows*100}%;background-position:${(i%cols)/(cols-1)*100}% ${rows>1?floor(i/cols)/(rows-1)*100:0}%"></i>`}
-const magicBase=[['Lasting Mark','star',magicTraits[0]],['Witchfire','flame',magicTraits[1]],['Spellstorm','bolt',magicTraits[2]],['Quickdraw','swift',magicTraits[3]],['Still Mind','soul',magicTraits[4]],['Starfall','sun',magicTraits[5]],['Focus','star','Spells deal 10% more damage.'],['Channel','swift','Spells deal 10% more damage.'],['Thrift','study','Spells cost 10% less mana.'],['Orrery','star','Spells deal 10% more damage.']]
-const nodesOf=id=>[...(id==='magic'?magicBase:styles[id].talents),...pathNodes[id],...ultimates[id]]
-const places=[[58,7],[24,22],[11,38],[60,22],[48,38],[88,22],[82,38],[95,38],[82,56],[95,56],[35,38],[71,38],[35,56],[71,56],[11,56],[48,56],[22,74],[60,74],[35,92],[71,92]]
+export const pic=id=>{if(gear[id]&&!wearIcons.includes(id))return `<i class="pic" data-art="${esc(id)}" style="background-image:url(${gear[id].icon});background-size:cover"></i>`;const i=iconOrder.indexOf(id);return i<0?`<i class="pic none">${glyph('star')}</i>`:`<i class="pic atlas" data-art="${esc(id)}" style="background-size:${cols*100}% ${rows*100}%;background-position:${(i%cols)/(cols-1)*100}% ${rows>1?floor(i/cols)/(rows-1)*100:0}%"></i>`}
 const cost=(G,c,coins)=>Object.entries(c||{}).map(([i,n])=>`<span class="cost ${G.count(i)>=n?'':'short'}" title="${esc(items[i].name)}">${pic(i)}${G.count(i)}/${n}</span>`).join('')+(coins?`<span class="cost coin ${G.save.coins>=coins?'':'short'}">${coins}</span>`:'')
 export function createUI(G){
   const root=document.querySelector('#ui'),S=G.stats,I=()=>G.input
@@ -98,6 +93,7 @@ export function createUI(G){
   // ---- menus
   const tabs=[['bag','Pack','I','pack'],['craft','Craft','J','craft'],['skills','Skills','K','skills'],['beasts','Beasts','O','paw'],['hunts','Hunts','L','hunt'],['map','Map','M','map'],['town','Town','P','folk'],['settings','Settings','Esc','gear']]
   let arg=null,sel={}
+  const polish=createPolish(G,{menu,root,glyph,pic,esc})
   menuKeys(menu)
   function showRecipe(tab,id){
     U.page='craft';arg=null;sel={craft:tab}
@@ -108,7 +104,7 @@ export function createUI(G){
   }
   const pack=createPack(G,{esc,glyph,pic,ring,menu,draw,craft:showRecipe})
   U.open=(page,a)=>{if(G.player?.dead&&page!=='settings')return;if(page==='craft')sel.craft=null;if(page==='map')sel.chart=a==='city';U.page=page;arg=a??null;U.modal=true;I().free();I().clear();menu.hidden=false;hud.classList.add('dim');draw();sound('take')}
-  U.close=()=>{pack.reset();U.modal=false;U.page=null;menu.hidden=true;menu._open=false;who();talk.hidden=true;hud.classList.remove('dim');if(G.talking){G.talking=null;if(G.folk)G.folk.talking=null}I().clear();slow=0;if(G.playing&&!G.player.dead){document.querySelector('#view').focus({preventScroll:true});I().grab()}}
+  U.close=()=>{polish.close();pack.reset();U.modal=false;U.page=null;menu.hidden=true;menu._open=false;who();talk.hidden=true;hud.classList.remove('dim');if(G.talking){G.talking=null;if(G.folk)G.folk.talking=null}I().clear();slow=0;if(G.playing&&!G.player.dead){document.querySelector('#view').focus({preventScroll:true});I().grab()}}
   const row=(p,h,d='')=>`<div class="row">${p}<div class="grow">${h}</div>${d}</div>`
   // The marker belongs to this world. A pinned recipe travels with the pack.
   const distance=o=>round(hypot(o.x-G.p.x,o.z-G.p.z))
@@ -251,15 +247,9 @@ export function createUI(G){
     help(){return `<section class="detail wide help">${controls()}</section>`},
     ending(){const s=G.save;return `<section class="end"><h1>The temple is quiet</h1><p>The Umbral Sovereign is gone and the mire belongs to whoever keeps it. ${esc(s.name)} took ${s.trophies.length} trophies, swung at timber ${s.stats.chops||0} times, set ${s.stats.built||0} pieces and fell ${s.stats.deaths||0} times in ${G.world.day} days.</p><p>Every den fills again in time. The market is still open.</p><button class="big" data-do="close">Keep playing</button></section>`}}
   const controls=()=>`<h3>Controls</h3><div class="keys">${[['Shift + M','Field journal, fast travel, runs and minimap'],['W A S D','Move'],['Shift','Sprint'],['Space','Jump. Hold near a trunk or ledge to climb'],['Q','Dodge. A perfect dodge or guard gives your next basic melee hit +35% base damage'],['F','Swing on a vine, or glide while falling'],['C','Dive, slide or sit'],['E','Use or talk. Hold to gather, carve or revive. At water, cast and tap again on a bite'],['Click','Strike. With a bow, hold to draw and let go to shoot'],['Right click','Guard, or aim with a bow'],['1 to 4','Weapon moves'],['Z','Finisher when charged'],['X','Guard. Time it for a perfect guard. With a bow, change arrows'],['G','Swap weapon, bow and magic'],['Tab','Lock on'],['R','Use quick potion'],['V','Eat quick food'],['/','Search the Pack'],['Arrows','Move through items in the Pack'],['B','Build and dig'],['Tab in build mode','Open the builder’s book'],['R / X','Turn piece / toggle furniture grid'],['2 then E','Move furniture, including full chests'],['E at a standard','Start Castle Wars as host'],['T','Throw bait, or command your beast'],['Y','Call your beast or send it home'],['U','Mount or dismount on the ground'],['Space / F / C','Stormwing climbs with Space, coasts with F and dives with C'],['E','Calm a baited beast. Release at the bell, then wait for green.'],['I J K O L M P','Pack, craft, skills, beasts, hunts, map, town'],['H','Controls'],['Esc','Settings and save'],...(!G.net.online?[]:[['Enter','Chat'],['N','Ping a spot for friends']])].map(([a,b])=>`<kbd>${a}</kbd><span>${b}</span>`).join('')}</div>`
-  function fightTree(id){const s=G.save,st=styles[id],B=G.combat.book;
-      const N=nodesOf(id),own=i=>B.has(id,i),links=linksFor(id),n=sel.node??0,nd=N[n],can=B.open(id,n)&&B.points(id)>0&&!own(n);const xp=id==='magic'?s.skills.magic.xp:s.schools[id].xp,[a,b]=progressAt(xp,styleXP)
-      return `<section class="stage fight" style="--c:${st.color}"><div class="crest">${glyph(st.icon)}</div><div class="tree"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${N.map((_,i)=>links[i].map(f=>`<line x1="${places[f][0]}" y1="${places[f][1]}" x2="${places[i][0]}" y2="${places[i][1]}" class="${own(f)&&own(i)?'on':own(f)?'half':''}"/>`).join('')).join('')}</svg>${N.map((q,i)=>`<button data-do="node" data-v="${i}" style="left:${places[i][0]}%;top:${places[i][1]}%" class="node ${own(i)?'own':B.open(id,i)?'open':''} ${i===n?'on':''} ${i>17?'fin':''}" title="${esc(q[0])}">${glyph(q[1])}</button>`).join('')}</div></section>
-        <section class="detail wide card" style="--c:${st.color}"><small>${st.title} · level ${B.level(id)} · ${B.points(id)} ${B.points(id)===1?'point':'points'}</small><div class="bar xp"><i style="width:${b?min(100,a/b*100):100}%"></i></div><h3>${nd[0]}</h3><p>${nd[2]}</p>${own(n)?n<18?'<p class="dim">Learned</p>':`<button class="big wide" data-do="finisher" data-v="${B.equipped(id)===n?'base':n}">${B.equipped(id)===n?'Restore '+st.moves[5].name:'Equip '+nd[0]}</button>`:`<button class="big wide" data-do="train" ${can?'':'disabled'}>${can?'Learn':B.open(id,n)?'Needs a point. Fight with '+st.name+' to earn one.':'Learn the one before it first'}</button>`}
-        <h4>Moves</h4>${[0,1,2,3,4,5].map(i=>{const m=B.moveFor(id,i);return `<div class="move">${glyph(m.icon)}<div><b>${m.name}</b> <kbd>${keys[i]}</kbd><small>${m.description||m.type||''}</small></div></div>`}).join('')}<button data-do="useschool" ${s.school===id?'disabled':''}>${s.school===id?'In use':'Fight with '+st.name}</button></section>`}
-
-  const pages=createPages(G,{esc,glyph,pic,sel:new Proxy({},{get:(_,k)=>sel[k],set:(_,k,v)=>(sel[k]=v,true)}),fightTree});Object.assign(P,pages.pages)
+  const pages=createPages(G,{esc,glyph,pic,sel:new Proxy({},{get:(_,k)=>sel[k],set:(_,k,v)=>(sel[k]=v,true)})});Object.assign(P,pages.pages)
   const jobText=j=>j.type==='tame'?(j.what==='any'?'Tame any beast':`Tame a ${species[j.what].name}`):j.type==='kill'?`Clear ${j.n} ${species[j.what].name}s`:`Gather ${j.n} × ${items[j.what].name}`
-  const menuControls='button:enabled,a[href],input:enabled,select:enabled,textarea:enabled,[tabindex="0"]'
+  const menuControls='button:enabled:not([tabindex="-1"]),summary,a[href],input:enabled,select:enabled,textarea:enabled,[tabindex="0"]'
   // Tab cycles inside a menu even if the canvas still owns focus.
   addEventListener('keydown',e=>{
     if(e.key!=='Tab'||!U.modal||!G.playing||$('#reconnect').open)return
@@ -275,9 +265,10 @@ export function createUI(G){
     const focused=active?.closest('[data-do]')?.dataset
     const caret=active?.id==='pack-search'?[active.selectionStart,active.selectionEnd]:null
     const preserve=menu._open&&menu._pg===pg
-    const scrollers='.folio nav,.mapwrap aside,.list,.grid,.detail,.outfit,.pack-layout,.set-list,.frame main,[data-scroll]'
+    const scrollers='.rail,.growth,.folio nav,.mapwrap aside,.list,.grid,.detail,.outfit,.pack-layout,.set-list,.frame main,[data-scroll]'
     const offsets=new Map()
     if(preserve)menu.querySelectorAll(scrollers).forEach((e,i)=>offsets.set(e.dataset.scroll||i,[e.scrollTop,e.scrollLeft]))
+    const previous=polish.before()
     menu.className='p-'+pg
     menu.innerHTML=`<div class="frame">${menuHeader(tabs,pg==='journal'?'map':pg,G,glyph)}<main>${P[pg]()}</main></div>`
     menu.querySelectorAll(scrollers).forEach((e,i)=>{
@@ -290,7 +281,8 @@ export function createUI(G){
       if(current&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft=current.offsetLeft-(nav.clientWidth-current.offsetWidth)/2
     }
     menu._pg=pg;menu._open=true
-    if(sel.burst){menu.querySelector(`[data-v="${sel.burst}"].skill`)?.classList.add('burst');sel.burst=null}
+    polish.after(previous,sel)
+    sel.burst=null
     if(pg==='map')paintMap()
     if(pg==='bag')pack.tick(0)
     if(preserve&&active?.matches('#pack-search,#pack-sort,[data-armour]')){
@@ -345,7 +337,7 @@ export function createUI(G){
     readyOnly(){sel.ready=!sel.ready;menu.querySelector('.list').scrollTop=0},
     batch(v){G.makeBatch(recipes.find(r=>r.id===v))},
     trail(v,b){G.trails.act(b.dataset.k,v,markAt)},
-    close:U.close,respawn(){G.respawn();G.input.grab()},page(v){arg=null;sel={};U.page=v;draw()},...pack.acts,eat(v){G.eat(v)},ctab(v){sel.craft=v;menu.querySelector('.list').scrollTop=0},craft(v){G.craft(recipes.find(r=>r.id===v))},forge(v,e){if(G.forge(e.dataset.k,v)&&weapons[v]?.school==='bow')menu.querySelector('.list').scrollTop=0},wear(v){G.wear(gear[v].slot,v);pack.finishTrial()},wield(v){G.wield(v)},vest(v){G.vest(v)},nock(v){G.save.arrow=v;G.persist();readouts.quickbar();sound('take')},node(v){sel.node=+v},train(){const id=sel.school||G.save.school;if(G.combat.train(id,sel.node??0)){sound('relic');bar()}},useschool(){G.combat.equip(sel.school||G.save.school)},school(){G.combat.next()},finisher(v){if(G.combat.book.equip(sel.school||G.save.school,v==='base'?null:+v)){sound('take');bar()}},...pages.acts,hunt(v){G.hunt(v)},job(v){const [t,d]=v.split('-');G.takeJob(jobsFor(arg||'city',G.world.day).find(j=>j.id===v))},turnin(v){G.turnIn(v,arg||'city')},buying(){sel.sell=false},selling(){sel.sell=true},buy(v){G.trade(v,false)},sell(v){G.trade(v,true)},sellall(v){G.trade(v,true,G.count(v))},smith(){U.open('craft','bench')},
+    close:U.close,respawn(){G.respawn();G.input.grab()},page(v){arg=null;sel={};U.page=v;draw()},...pack.acts,eat(v){G.eat(v)},ctab(v){sel.craft=v;menu.querySelector('.list').scrollTop=0},craft(v){G.craft(recipes.find(r=>r.id===v))},forge(v,e){if(G.forge(e.dataset.k,v)&&weapons[v]?.school==='bow')menu.querySelector('.list').scrollTop=0},wear(v){G.wear(gear[v].slot,v);pack.finishTrial()},wield(v){G.wield(v)},vest(v){G.vest(v)},nock(v){G.save.arrow=v;G.persist();readouts.quickbar();sound('take')},useschool(){G.combat.equip(sel.school||G.save.school)},school(){G.combat.next()},finisher(v){if(G.combat.book.equip(sel.school||G.save.school,v==='base'?null:+v)){sound('take');bar()}},...pages.acts,hunt(v){G.hunt(v)},job(v){const [t,d]=v.split('-');G.takeJob(jobsFor(arg||'city',G.world.day).find(j=>j.id===v))},turnin(v){G.turnIn(v,arg||'city')},buying(){sel.sell=false},selling(){sel.sell=true},buy(v){G.trade(v,false)},sell(v){G.trade(v,true)},sellall(v){G.trade(v,true,G.count(v))},smith(){U.open('craft','bench')},
     take(v){const n=G.world.store[arg]?.[v];if(n){G.world.op({k:'store',id:arg,i:v,n:-n});G.give(v,n)}},put(v){const n=G.count(v);if(n){G.pay({[v]:n});G.world.op({k:'store',id:arg,i:v,n})}},atlas(){sel.chart=!sel.chart},pinWard(i){markAt(wards[i])},unmark(){markAt(null)},mark(v){markAt(destinations()[+v])},
     abandon(v){if(sel.dropJob===v){G.abandon(v);sel.dropJob=null}else sel.dropJob=v},
     routeJob(v){
@@ -431,6 +423,7 @@ export function createUI(G){
       if(I.hit('help'))U.open('help');if(G.net.online&&I.hit('chat')){box.hidden=false;I.free();I.clear();setTimeout(()=>box.focus())}if(G.net.online&&I.hit('ping')){const x=G.p.x+G.aim.x*18,z=G.p.z+G.aim.z*18;H.ping(x,z,'');G.net.send('ping',{x,z})}}
     // vitals
     readouts.values()
+    polish.hud()
     keeper.flying()
     const k=S.health/S.maxHealth*100;ghostHp=k>ghostHp?k:max(k,ghostHp-dt*28);style(hpI,'width',k.toFixed(1)+'%');style(hpG,'width',ghostHp.toFixed(1)+'%');set(hpT,'textContent',Math.ceil(S.health)+' / '+S.maxHealth);style(mpI,'width',(S.mana/S.maxMana*100).toFixed(1)+'%');style(stI,'width',(S.stamina/S.maxStamina*100).toFixed(1)+'%');style(fdI,'width',S.hunger.toFixed(0)+'%');$('#vitals').classList.toggle('low',k<28);$('#vitals .food').classList.toggle('low',S.hunger<20)
     slow-=dt;if(slow<=0){slow=.25;readouts.quickbar();if(U.page==='map'&&G.net.online)paintMap();for(const e of $('#party').children){const p=G.net.peers.get(+e.dataset.p);if(p){e.querySelector('i').style.width=(p.hp||0)+'%';e.classList.toggle('down',p.dead)}}
@@ -443,8 +436,9 @@ export function createUI(G){
     // skills
     readouts.updateMoves()
     if(G.player.mount){const e=G.player.mount,l=G.pets.rideMoves(e);[...$('#skills').querySelectorAll('.rm')].forEach((x,i)=>{const a=l[i];if(a)style(x.children[2],'height',(min(1,max(0,(e.cds[a.id]||0)-G.t)/(a.cd||.9))*100).toFixed(0)+'%')})}else if(!G.build.active&&shown===G.save.school+G.save.weapon){const id=G.save.school,r=G.combat.ready[id],ch=G.combat.charge[id];[...$('#skills').querySelectorAll('.sk')].forEach((e,i)=>{const m=i<5?styles[id].moves[i]:null,left=m?max(0,(r[i]||0)-G.t):0;style(e.lastElementChild.previousElementSibling,'height',(i===5?100-ch:min(1,left/(m.cd||m.delay||1))*100).toFixed(0)+'%');if(i===5)e.classList.toggle('ready',ch>=100)
+      if(i<5)polish.recovery(e,left)
       const timer=i===5&&ch<100?floor(ch)+'%':left>.1?String(Math.ceil(left)):''
-      if(e.dataset.timer!==timer)e.dataset.timer=timer})}
+      if(e.dataset.timer!==timer){polish.timer(e,timer);e.dataset.timer=timer}})}
     // prompt, crosshair, lock
     const p=G.survival.prompt,b=G.build.active;const pt=b?G.build.hint:p&&!U.modal&&!G.tame.m?p.label:'';if(pr._t!==pt){pr._t=pt;pr.innerHTML=pt?(b?esc(pt):`<kbd>${I.pad?'X':'E'}</kbd>${esc(pt)}<i></i>`):''}const wk=G.player.work;pr.classList.toggle('bite',!!p?.bite)
     const bob=p?.float&&!U.modal&&w2s(p.float)

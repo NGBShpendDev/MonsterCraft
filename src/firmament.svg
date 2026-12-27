@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 900 720" preserveAspectRatio="none">
+<defs>
+  <linearGradient id="space" x2="0" y2="1">
+    <stop stop-color="#061419"/><stop offset=".47" stop-color="#102a30"/><stop offset=".77" stop-color="#285051"/><stop offset=".88" stop-color="#76a38f"/><stop offset="1" stop-color="#122f32"/>
+  </linearGradient>
+  <linearGradient id="fog" x2="0" y2="1"><stop stop-color="#70a896" stop-opacity="0"/><stop offset=".55" stop-color="#8eb890" stop-opacity=".57"/><stop offset=".82" stop-color="#658975" stop-opacity=".14"/><stop offset="1" stop-color="#193838" stop-opacity="0"/></linearGradient>
+  <radialGradient id="halo"><stop stop-color="#e3cc8f" stop-opacity=".75"/><stop offset=".36" stop-color="#a4c497" stop-opacity=".34"/><stop offset="1" stop-color="#778465" stop-opacity="0"/></radialGradient>
+  <g id="more"><path d="M-7 0Q-4-33-30-58l16 6-28-26 6-6-13-20 19 19 6 2-10-24 12 14 5 16 14 16-6-55 9 24 10-43-3 37 24-16L7-83 5-64l14-8 26-33-15 31 30-19-34 33L10-46 5-18 18 0Z"/>
+    <path d="M-70-98l12-9-3-5 7-7 9-2 10-15 7 2 12-12 18-3 9-8 11 4 12-2 10 8 3 6 9 2 4 9 7-1 7 11-5 7 13 8 3 13-16-4-2 17-3-18-18 2-2 29-4-25-4-1-5-6-3 26-2-28-12 6-4-5-4 15-2-12-10 3-8-4-6 6-13 1-1 17-4-18-14 3-4 28-2-28-7-1-3 19-3-17-14 5Z"/>
+  </g>
+  <g id="isle"><use xlink:href="#more" transform="translate(0 0) scale(.75 .99)"/><use xlink:href="#more" transform="translate(110 3) scale(.9 1.22)"/><use xlink:href="#more" transform="translate(198 0) scale(.5 .68)"/><use xlink:href="#more" transform="translate(268 0) scale(.48 .5)"/><path d="M-60 6V-8L26-18 83-15 122-21 148-6 208-12 253-4 276-6 320 3Z"/></g>
+  <g id="edge"><use xlink:href="#more" transform="translate(-18 -7) scale(2 3.5)"/><path d="M0 0V-55L65-29 90-37 108-20 146-22 194-7 258 0ZM40-41 55-94 51-44 80-72 59-35 102-45 69-26ZM116-16 103-69 126-26 128-57 132-21 157-46 143-19Z"/></g>
+  <pattern id="dots" width="249" height="175" patternUnits="userSpaceOnUse">
+    <g fill="#e4f5d5"><circle cx="37" cy="33" r=".8"/><circle cx="188" cy="146" r=".8"/><circle cx="88" cy="156" r=".8"/><circle cx="101" cy="61" r="1.2"/><circle cx="122" cy="106" r=".5"/><circle cx="24" cy="73" r=".7"/><circle cx="228" cy="44" r="1.3"/><circle cx="231" cy="12" r=".9"/><circle cx="63" cy="107" r="1.1"/><circle cx="170" cy="19" r=".9"/><circle cx="206" cy="87" r=".7"/><circle cx="233" cy="127" r=".8"/></g>
+  </pattern>
+</defs>
+<rect width="900" height="720" fill="url(#space)"/>
+<rect width="900" height="530" fill="url(#dots)" opacity=".56"/>
+<ellipse cx="451" cy="550" rx="470" ry="240" fill="url(#halo)"/>
+<path fill="#244648" d="M0 425 63 459 114 451 178 491 216 478 307 528 360 519 420 554 528 492 555 503 654 462 681 475 741 431 805 462 834 454 900 386V632H0Z"/>
+<g fill="#163d3e"><use xlink:href="#isle" transform="translate(19 568) scale(1.27 .82)"/><use xlink:href="#isle" transform="translate(854 574) scale(-1.25 .95)"/></g>
+<path fill="url(#fog)" d="M0 417H900V694H0Z"/>
+<g fill="#122f30"><use xlink:href="#isle" transform="translate(74 604) scale(.92 1.37)"/><use xlink:href="#isle" transform="translate(874 614) scale(-1.2 1.07)"/></g>
+<path stroke="#acd2aa" opacity=".4" stroke-width="1.6" d="M194 624H673M397 630H511M356 637H595M313 648H398M508 643H740M397 664H526M202 669H318M548 671H608M234 686H463"/>
+<g fill="#071d20"><use xlink:href="#edge" transform="translate(0 670) scale(1.25 .98)"/><use xlink:href="#edge" transform="translate(900 690) scale(-1.59 1.2)"/></g>
+<path fill="#071d20" d="M0 661 353 705 596 711 900 680V720H0Z"/>
+</svg>

@@ -1,0 +1,154 @@
+/* The same map and panel serve the five masteries and five weapon disciplines. */
+#menu .growth:has(.canopy){min-width:0;overflow:hidden}
+#menu .growth:has(.canopy) .rail{width:clamp(177px,16.1vw,224px)}
+#menu .rail{scrollbar-gutter:stable}
+#menu .rail button{border-radius:3px}
+#menu .rail button.on{box-shadow:inset 2px 0 var(--c,var(--gold))}
+#menu .rail h5{font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:#b3c5b9}
+.canopy{
+  isolation:isolate;position:relative;overflow:hidden;flex:1;min-width:0;display:flex;flex-direction:column;
+  background:linear-gradient(#041716b5 0%,transparent 25%,#07191b1c 60%,#0613164d 85%,#061316d9),url(firmament.svg) center/100% 100%,#0a201f;
+  container-type:size
+}
+.canopy:before{content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse 67% 52% at 50% 31%,color-mix(in srgb,var(--c) 16%,transparent),transparent 86%),linear-gradient(90deg,#020f13a1,transparent 18% 82%,#020f139c)}
+.canopy-heading{position:relative;padding:20px 25px 0}
+.canopy-heading>div:first-child{display:flex;gap:12px;align-items:baseline;font-weight:600;font-size:13px}
+.canopy-heading h2{color:var(--ink);font:600 clamp(19px,3.5cqw,28px)/1.1 cinzel}
+.canopy-heading span{color:var(--c)}
+.canopy-heading .xp-numbers{font-size:11px;font-weight:400;color:#bfd2c8}
+.bank{display:flex;gap:7px;position:absolute;right:25px;top:24px;align-items:center;color:var(--gold);font-size:13px}
+.bank .glyph{width:17px;height:17px}
+.training-progress{margin-top:12px;height:3px;background:#c3f3e126;border-radius:4px}
+.training-progress>i{display:block;height:100%;background:var(--c);box-shadow:0 0 9px var(--c)}
+.sky{position:relative;flex:1;min-height:0;margin:12px 15px 9px}
+.dial,.dial:before,.dial:after{content:'';position:absolute;border:1px solid #dfce9244;border-radius:50%;pointer-events:none}
+.dial{width:min(92cqw,84cqh);aspect-ratio:1;top:50%;left:50%;transform:translate(-50%,-50%);opacity:.76}
+.dial:before{inset:4%;outline:1px solid #fae8a922;outline-offset:5px;background:repeating-conic-gradient(#ffe0a475 0 .25deg,transparent .25deg 3deg);mask:radial-gradient(closest-side,transparent 96%,black 96.2%)}
+.dial:after{inset:19%;box-shadow:0 0 0 7px #f1d39109,inset 0 0 0 32px #f1d39106}
+.motes i{position:absolute;background:#fff0bd;width:2px;height:2px;border-radius:50%;box-shadow:0 0 7px 1px var(--c);opacity:.62;pointer-events:none}
+.motes i:nth-child(3n){width:9px;height:9px;clip-path:polygon(50% 0%,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0% 50%,40% 40%)}
+.branches{position:absolute;width:100%;height:100%;inset:0;pointer-events:none}
+.branches path{fill:none;stroke:#7c9a98;stroke-width:1.4;vector-effect:non-scaling-stroke;opacity:.62}
+.branches path.lit-end,.branches path.direct{stroke:var(--c);opacity:.83}
+.branches path.trace{stroke:#ffe3a6;opacity:.99;stroke-width:2;stroke-dasharray:5 4}
+.branches path.lit{stroke:var(--c);opacity:1;stroke-width:3}
+#menu .canopy .talent{
+  --gem:clamp(36px,min(7.8cqh,9cqw),61px);--gem-tone:#adc2c1;
+  position:absolute;display:grid;place-items:center;width:var(--gem);height:var(--gem);padding:0;
+  transform:translate(-50%,-50%);border:none;background:none;outline:none;box-shadow:none;isolation:isolate;
+  color:var(--gem-tone);overflow:visible
+}
+#menu .techniques .talent{--gem:clamp(30px,min(7.25cqh,8.4cqw),52px)}
+#menu .canopy .signature{--gem:clamp(43px,min(9cqh,10cqw),70px)}
+#menu .techniques .signature{--gem:clamp(36px,min(8.2cqh,10cqw),60px)}
+.seal{
+  position:relative;display:grid;place-items:center;background:radial-gradient(circle at 42% 25%,#253f44,#0a2125 70%);
+  color:var(--gem-tone,var(--c));width:100%;height:100%;border:1px solid currentColor;border-radius:50%;
+  box-shadow:0 0 0 3px #061720,0 0 0 4px #8ca8a75e,0 5px 12px #020b0bbf,inset 0 0 0 3px #0312108c
+}
+.seal>.glyph{width:52%;height:52%;stroke-width:1.6}
+.seal>i{position:absolute;display:grid;place-items:center;right:-5px;top:-4px;color:#adc3c1;background:#071c1f;border:1px solid #627c7d;width:clamp(14px,2.6cqh,19px);aspect-ratio:1;border-radius:50%;font:700 11px inter}
+.seal>i svg,.gate-note svg,.key-tree svg{width:11px;height:11px}
+#menu .canopy .learned,#menu .canopy .part,#menu .canopy .buyable{--gem-tone:var(--c)}
+#menu .canopy .open:not(.buyable){--gem-tone:#e0ede4}
+:is(.learned,.part)>.seal{background:radial-gradient(at 50% -10%,color-mix(in srgb,var(--c) 58%,#071c21),#102c2e 81%);box-shadow:0 0 0 2px #061720,0 0 0 3px var(--c),0 0 24px color-mix(in srgb,var(--c) 42%,transparent)}
+.learned .seal i{color:#08191b;background:var(--c);border-color:#061918}
+.talent.signature .seal:before,.talent.pinned .seal:before{content:'';position:absolute;inset:5%;z-index:-1;transform:rotate(45deg);border:1px solid currentColor;box-shadow:0 0 0 2px #081819a8;background:#0a2025}
+#menu .talent.pinned .seal:before{border-color:var(--gold);box-shadow:0 0 12px #ffd79280}
+.talent-name{
+  position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);font:600 clamp(10px,1.9cqh,13px)/1.2 inter;
+  white-space:normal;width:max-content;max-width:22cqw;text-align:center;text-wrap:balance;border-radius:5px;padding:2px 5px;color:#d6e4df;text-shadow:0 1px 3px #010912;
+  background:#06171bbf;box-shadow:0 0 6px #06171b7a
+}
+.techniques .talent-name{max-width:15cqw}
+#menu .canopy .talent:is(.route,.chosen) .talent-name{color:var(--gold)}
+#menu .canopy .talent:is(.part,.learned) .talent-name{color:#fff}
+.talent.buyable .seal{box-shadow:0 0 0 2px #071c20,0 0 0 3px var(--c),0 0 18px color-mix(in srgb,var(--c) 38%,transparent)}
+.talent:is(.chosen,:focus-visible):after{content:"";position:absolute;inset:-9px;border-radius:50%;border:1px solid var(--gold);box-shadow:0 0 13px #ffcf6959;outline:1px dashed #e8c07570;outline-offset:3px}
+#menu .talent:focus-visible:after{border-color:white;box-shadow:0 0 14px #c6fff7}
+.talent:is(:focus-visible,:hover,.chosen){z-index:2}
+.talent:is(:hover,:focus-visible,.chosen) .seal{color:#ffdb90;border-color:#ffe2a1;background:radial-gradient(at 50% -30%,#997542,#243026 85%);box-shadow:0 0 0 2px #091a1d,0 0 0 3px #efc67c,0 0 18px #fcca6299}
+.pips{position:absolute;display:flex;gap:4px;bottom:-4px;z-index:2}
+.pips i{width:8px;height:8px;border:1px solid #acc3b6;background:#092127;transform:rotate(45deg);box-shadow:0 0 0 1px #10211f}
+.pips .filled{background:var(--gold);border-color:#fff1b0;box-shadow:0 0 7px #ffc360}
+.key-tree{display:flex;justify-content:center;align-items:center;gap:22px;padding:9px 12px 12px;color:#baccc5;font-size:11px;background:#0411124a;position:relative}
+.key-tree>span{display:flex;align-items:center;gap:5px}
+.key-tree span:first-child{color:var(--c);font-weight:600}
+#menu .growth .detail.study-panel{
+  flex:none;width:clamp(264px,22.5vw,312px);max-width:none;padding:23px 20px;gap:17px;align-items:stretch;border-left:1px solid var(--edge);
+  background:radial-gradient(ellipse 120% 160px at 0 0,color-mix(in srgb,var(--c) 11%,transparent),transparent),#091b19da
+}
+.study-panel>*{flex:none}
+.study-head{display:flex;gap:17px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:20px}
+.study-head .seal{width:52px;height:52px;flex:none}
+.study-head small{font:600 11px inter;color:var(--c);letter-spacing:.35px}
+#menu .study-head h3{font:600 21px/1.15 cinzel;margin:6px 0 0;color:var(--ink)}
+#menu .study-panel h4{font-size:10px;color:var(--gold);margin:0 0 6px;letter-spacing:1.3px}
+#menu .study-panel p{margin:0;font:400 14px/1.52 inter;color:#e5eee5}
+#menu .study-panel .gate-note{display:flex;align-items:center;gap:6px;font-weight:600;color:#f0c59a}
+.learn-actions{display:grid;gap:7px}
+.learn-actions:empty{display:none}
+#menu .study-panel button:disabled{opacity:1;background:#ffffff08;color:#afc0b5;box-shadow:none;border-color:var(--line)}
+#menu .study-panel button{border-radius:4px}
+#menu .learn-actions button{justify-content:center;min-height:36px}
+#menu .study-panel .set-goal{font-size:12px;min-height:31px}
+#menu .study-panel .step-name{font:600 12px inter;white-space:normal;padding:4px 6px}
+.needs .step-name{margin-right:4px}
+#menu .study-panel .step-name.known:before{content:'✓';color:var(--good)}
+.plan{padding-block:14px;border-block:1px solid var(--line)}
+.plan h4{display:flex;align-items:center;justify-content:space-between}
+.plan h4 b{margin-left:5px;color:var(--ink);letter-spacing:0;text-transform:none;font-weight:600;font-size:12px}
+.steps{display:flex;align-items:center;flex-wrap:wrap;gap:4px;color:var(--gold)}
+#menu .study-panel .plan p,#menu .study-panel .training-note p{font-size:13px;color:var(--dim)}
+#menu .study-panel .plan p{margin-top:9px}
+.school-moves summary{font:600 13px inter;color:var(--gold);cursor:pointer;padding:6px 0}
+.school-moves .move{margin-top:12px}
+#ui.crisp .canopy .talent-name{color:white;background:#061413}
+#ui.crisp .branches path{opacity:1;stroke-width:2}
+@container (max-width:640px){
+  .canopy-heading{padding:14px 14px 0}
+  .canopy-heading .xp-numbers{display:none}
+  .bank{font-size:11px;right:15px;top:17px}
+  .sky{margin-inline:6px}
+  .canopy .talent .talent-name{font-size:10px}
+  .techniques .talent .talent-name{padding-inline:2px;line-height:1.1}
+  .key-tree{gap:13px}
+}
+@container (max-height:580px){
+  .canopy-heading{padding-top:10px}
+  .bank{top:12px}
+  .training-progress{margin-top:7px}
+  .key-tree{padding:5px 0;font-size:10px}
+  .talent .talent-name{font-size:10px;top:calc(100% + 5px)}
+  .sky{margin-block:7px 12px}
+  .talent:is(.chosen,:focus-visible):after{inset:-6px}
+}
+@media (max-width:1020px){
+  #menu .growth:has(.canopy) .rail{width:154px;padding:10px 3px}
+  #menu .growth:has(.canopy) .rail button{padding-inline:4px;gap:4px}
+  #menu .growth:has(.canopy) .rail button b{font-size:12px}
+  #menu .growth .detail.study-panel{width:222px;padding:14px;gap:12px}
+  #menu .study-head h3{font-size:17px}
+  .study-head{gap:12px;padding-bottom:14px}
+  .study-head .seal{width:38px;height:38px}
+  #menu .study-panel p{font-size:13px}
+}
+@media(max-width:860px){
+  #menu.p-skills main{overflow:auto}
+  #menu.p-skills .growth:has(.canopy){min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 220px;grid-template-rows:60px minmax(0,1fr);flex:auto}
+  #menu .growth:has(.canopy) .rail{grid-column:1/-1;width:100%;flex-direction:row;gap:5px;overflow-x:auto;overflow-y:hidden;padding:3px}
+  .growth:has(.canopy) .rail h5,.growth:has(.canopy) .rail .me span+span{display:none}
+  .growth:has(.canopy) .rail .me .medal{width:35px;height:35px}
+  #menu .growth:has(.canopy) .rail button{flex:none;padding-inline:8px}
+  #menu .growth .detail.study-panel{width:100%}
+}
+@media(max-width:680px){
+  #menu.p-skills .growth:has(.canopy){grid-template-columns:100%;grid-template-rows:59px max(450px,56vh) auto;overflow-y:auto}
+  .canopy-heading>div:first-child{gap:5px}
+  .canopy-heading h2{font-size:16px}
+  .canopy-heading .bank{font-size:10px}
+  .key-tree{gap:8px}
+  #menu .growth .detail.study-panel{overflow:visible}
+  .techniques .talent .talent-name{font-size:9px;overflow-wrap:anywhere}
+}

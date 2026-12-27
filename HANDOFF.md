@@ -1,5 +1,7 @@
 # Mirewild release notes
 
+- Skill presentation lives in `src/talents.js`, `src/canopy.css` and `src/firmament.svg`. Existing growth and combat rules still own purchases. The optional character field `trainingGoal` stores a tree and skill ID. `src/polish.js`, `src/polish.css` and `src/tooltips.js` handle motion and tooltips. Use `node tools/test-skills-ui.mjs` with Playwright and Chromium to test the game or set `GAME_URL` to a hosted Mirewild URL ending in a slash.
+
 The plain ape, five fighting styles, skill trees, crafting and archery are integrated. Read the README for controls, testing and hosting. Version 2 characters migrate on load, keeping their old mastery progress and refunding combat talent points.
 
 - SwampDock hosts up to four players at /api/mirewild/. The LAN server still serves /world. Only the browser character crosses between worlds. Each room has a separate camp and bed, and reconnects restore the server snapshot.

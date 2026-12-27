@@ -1,10 +1,12 @@
 // The growth and beast menus: hunter rank, masteries, companions, field guide.
-import {trees,trackIds,gates,milestones,titleAt,need,nodeOf,guideSteps,guidePoints,guideTier,RANKS,MASTERY} from './growth.js'
+import {trees,trackIds,milestones,titleAt,need,guideSteps,guidePoints,guideTier,RANKS,MASTERY} from './growth.js'
 import {tames,diets,traits,roles,skillLevels,petNeed,PETCAP,hearts,skillsOf,weakAt} from './pets.js'
 import {species,tints} from './beasts.js'
 import {items,recipes} from './items.js'
 import {styles,schools} from '../ape/styles.js'
 import {styleXP,progressAt} from '../ape/experience.js'
+import {sound} from '../ape/foley.js'
+import {createTalents} from './talents.js'
 import {createPortraits} from './portraits.js'
 import {isResident,LAST} from './crowd.js'
 const {min,max,round,floor}=Math,tau=Math.PI*2
@@ -12,7 +14,7 @@ const {min,max,round,floor}=Math,tau=Math.PI*2
 export function ring(f,{size=56,w=4,parts=0,have=0,cls=''}={}){const r=size/2-w/2-1,c=size/2,l=tau*r;if(!parts)return `<svg class="ring ${cls}" viewBox="0 0 ${size} ${size}"><circle cx="${c}" cy="${c}" r="${r}"/><circle class="f" cx="${c}" cy="${c}" r="${r}" style="stroke-dasharray:${(l*min(1,max(0,f))).toFixed(1)} ${l.toFixed(1)}"/></svg>`
   const g=parts>1?7:0,s=l/parts-g;return `<svg class="ring ${cls}" viewBox="0 0 ${size} ${size}">${Array.from({length:parts},(_,i)=>`<circle class="${i<have?'f':''}" cx="${c}" cy="${c}" r="${r}" style="stroke-dasharray:${s.toFixed(1)} ${(l-s).toFixed(1)};stroke-dashoffset:${(-(i*(s+g)+g/2)).toFixed(1)}"/>`).join('')}</svg>`}
 export const heartRow=n=>`<span class="hearts" title="${n} of 5 hearts">${Array.from({length:5},(_,i)=>`<svg viewBox="0 0 24 24" class="${i<n?'on':''}"><path d="M12 21C-8 8 7-1 12 8 17-1 32 8 12 21Z"/></svg>`).join('')}</span>`
-export function createPages(G,{esc,glyph,pic,sel,bar,fightTree}){
+export function createPages(G,{esc,glyph,pic,sel,bar}){
   const art=G.portraits=createPortraits(G),S=()=>G.save,g=()=>G.growth
   const reward=m=>[m.points?`<span class="gift">${glyph('star')}${m.points} skill ${m.points>1?'points':'point'}</span>`:'',m.stable?`<span class="gift">${glyph('paw')}${m.stable} stable places</span>`:'',m.coins?`<span class="gift coin">${m.coins}</span>`:'',...Object.entries(m.items||{}).map(([i,n])=>`<span class="gift">${pic(i)}${n>1?n+' ':''}${items[i].name}</span>`)].join('')
   const xpNow=()=>S().level>=RANKS?[1,'Highest rank']:[S().xp/need(S().level),`${S().xp} / ${need(S().level)} XP`]
@@ -20,15 +22,7 @@ export function createPages(G,{esc,glyph,pic,sel,bar,fightTree}){
     return `<nav class="rail"><button class="me ${on==='road'?'on':''}" data-do="grow" data-v="road"><span class="medal">${ring(f,{size:64,w:5})}<b>${s.level}</b></span><span><b>${titleAt(s.level)}</b><small>${t}</small>${s.perkPts?`<em>${s.perkPts} ${s.perkPts>1?'points':'point'} to spend</em>`:''}</span></button>
       <h5>Masteries</h5>${trackIds.map(k=>{const m=g().mastery(k),x=trees[k],free=s.perkPts&&x.nodes.some(n=>!g().why(n.id));return `<button class="${on===k?'on':''}" data-do="grow" data-v="${k}" style="--c:${x.color}">${glyph(x.icon)}<span><b>${x.name}</b><i class="thin"><i style="width:${m.need?m.have/m.need*100:100}%"></i></i></span><u class="${free?'free':''}">${m.level}</u></button>`}).join('')}
       <h5>Weapons</h5>${schools.map(k=>{const xp=k==='magic'?s.skills.magic.xp:s.schools[k]?.xp||0,[a,b]=progressAt(xp,styleXP);return `<button class="${on===k?'on':''}" data-do="grow" data-v="${k}" style="--c:${styles[k].color}">${glyph(styles[k].icon)}<span><b>${styles[k].name}</b><i class="thin"><i style="width:${b?a/b*100:100}%"></i></i></span><u class="${B.points(k)?'free':''}">${B.level(k)}</u></button>`}).join('')}</nav>`}
-  const X=[9,29,50,71,91],Y=y=>15+y*.74
-  function treePage(k){const x=trees[k],m=g().mastery(k),s=S(),n=nodeOf[sel.perk]?.track===k?nodeOf[sel.perk]:nodeOf[x.nodes.find(n=>!g().why(n.id))?.id||x.nodes[0].id],r=g().rank(n.id),why=g().why(n.id)
-    const links=x.nodes.flatMap(q=>q.from.map(f=>{const a=nodeOf[f],x0=X[a.tier],x1=X[q.tier],y0=Y(a.y),y1=Y(q.y),on=g().rank(f)&&g().rank(q.id);return `<path class="${on?'on':g().rank(f)?'half':''}" d="M${x0} ${y0}C${(x0+x1)/2} ${y0} ${(x0+x1)/2} ${y1} ${x1} ${y1}"/>`})).join('')
-    return `<section class="stage" style="--c:${x.color}"><div class="crest">${glyph(x.icon)}</div><header><h3>${x.name}</h3><p>${x.how} to raise this mastery. ${x.each}</p><div class="lvl"><b>Mastery ${m.level}</b><div class="bar xp"><i style="width:${m.need?m.have/m.need*100:100}%"></i></div><small>${m.need?`${m.have} / ${m.need}`:'Complete'}</small></div></header>
-      <div class="web">${gates.map((q,i)=>`<div class="gate ${m.level>=q?'open':''}" style="left:${X[i]}%"><span>${i?m.level>=q?'Open':'Mastery '+q:'Start'}</span></div>`).join('')}<svg viewBox="0 0 100 100" preserveAspectRatio="none">${links}</svg>
-      ${x.nodes.map(q=>{const h=g().rank(q.id),w=g().why(q.id);return `<button class="skill ${h?'own':''} ${h>=q.max?'full':''} ${!w?'can':''} ${q.id===n.id?'on':''} ${q.tier>2?'great':''}" data-do="perkpick" data-v="${q.id}" style="left:${X[q.tier]}%;top:${Y(q.y)}%"><span class="orb">${ring(0,{size:60,w:4,parts:q.max,have:h})}${glyph(q.icon)}</span><small>${q.name}</small></button>`}).join('')}</div></section>
-      <section class="detail wide card" style="--c:${x.color}"><span class="orb big">${ring(0,{size:96,w:5,parts:n.max,have:r})}${glyph(n.icon)}</span><h3>${n.name}</h3><small>${n.max>1?`Rank ${r} of ${n.max}`:r?'Learned':'One rank'}</small>
-        ${r?`<div class="now"><small>Now</small><p>${n.text(r)}</p></div>`:''}${r<n.max?`<div class="next"><small>${r?'Next rank':'Effect'}</small><p>${n.text(r+1)}</p></div>`:''}
-        <button class="big wide" data-do="perk" data-v="${n.id}" ${why?'disabled':''}>${why||'Learn for 1 point'}</button><p class="dim">${s.perkPts} skill ${s.perkPts===1?'point':'points'} left. You earn one every rank.</p></section>`}
+  const talents=createTalents(G,{sel,esc,glyph})
   function road(){const s=S(),[f,t]=xpNow(),src=Object.entries(s.src).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]),sum=src.reduce((a,e)=>a+e[1],0),nx=milestones.find(m=>m.rank>s.level),name=k=>trees[k]?.name||'Jobs',col=k=>trees[k]?.color||'#b3ae98'
     return `<section class="stage road"><div class="top"><span class="medal huge">${ring(f,{size:168,w:9})}<b>${s.level}</b><small>Hunter rank</small></span><div><h2>${titleAt(s.level)}</h2><p class="xpt">${t}</p>${s.rested?`<p class="rested">Rested. The next ${s.rested*2} XP comes 50% faster.</p>`:'<p class="dim">Sleep in a bed to earn XP 50% faster for a while.</p>'}${nx?`<div class="nextup"><small>At rank ${nx.rank} you become a ${nx.title}</small><div>${reward(nx)}</div></div>`:''}</div></div>
       <h4>Where your XP came from</h4>${sum?`<div class="mix">${src.map(([k,n])=>`<i style="flex:${n};--c:${col(k)}" title="${name(k)} ${n} XP"></i>`).join('')}</div><div class="legend">${src.map(([k,n])=>`<span style="--c:${col(k)}">${name(k)} <b>${n}</b></span>`).join('')}</div>`:'<p class="dim">Everything counts: hunting, taming, gathering, building and travelling.</p>'}
@@ -98,9 +92,11 @@ export function createPages(G,{esc,glyph,pic,sel,bar,fightTree}){
         <label class="only"><input type="checkbox" data-mbonly ${G.world.folkOnly?'checked':''} ${l.length?'':'disabled'}> Only people who moved in</label><p class="dim">Fill the streets and stalls with your residents.</p>
         ${!G.net.code&&!G.world.folkOnly?'<button data-do="mbshuffle">Shuffle townspeople</button>':''}</section></div>`}
   const look=n=>{if(!isResident(n)){G.hud.toast(`Resident numbers run from 1 to ${LAST.toLocaleString('en-US')}`);return}if(n!==shown()){sel.job=sel.mbname=null}sel.mb=n}
-  const pages={town,skills(){const v=sel.grow||'road';return `<div class="growth">${rail(v)}${v==='road'?road():trees[v]?treePage(v):fightTree(v)}</div>`},beasts(){return sel.btab==='guide'?guide():mine()}}
+  const pages={town,skills(){const v=sel.grow??=talents.first();return `<div class="growth">${rail(v)}${v==='road'?road():talents.map(v)}</div>`},beasts(){return sel.btab==='guide'?guide():mine()}}
   const find=id=>S().pets.find(q=>q.id===id),cur=()=>find(sel.pet||G.pets.latest)||S().pets.find(q=>G.pets.isOut(q))||S().pets[0]
   const acts={
+    node(v){sel.node=+v},
+    train(v){const k=sel.school;if(G.combat.train(k,+v)){sel.burst=v;talents.complete();G.hud.school();sound('relic')}},
     mbshuffle(){
       G.world.faces=1+floor(Math.random()*1e9)
       G.folk.recast();G.persist()
@@ -109,7 +105,7 @@ export function createPages(G,{esc,glyph,pic,sel,bar,fightTree}){
     mblook(v){look(+v)},mbstep(v){look((shown()-1+ +v+LAST)%LAST+1)},mbgo(){const val=document.querySelector('#mbnum').value.trim().replace(/^#/,'').replace(',','');look(/^\d+$/.test(val)?+val:0)},mbroll(){look(1+floor(Math.random()*LAST))},mbjob(v){sel.job=v},
     mbin(v){const id=+v,me=moved().find(f=>f.id===id),name=(sel.mbname??me?.name??'').replace(/[^\p{L}\p{N} '_-]/gu,'').trim().slice(0,14);G.world.op({k:'folk',id,job:sel.job||me?.job||'stall',name});sel.mb=id;sel.job=sel.mbname=null;art.cheer();G.hud.toast(me?'Saved':`${name||'Resident '+id} moved into Lanternrest`)},
     mbout(v){const id=+v;G.world.op({k:'folk',id,job:''});sel.mb=id;sel.job=sel.mbname=null},mbfind(v){const h=G.folk.find(+v);if(h){G.marker={x:h.x,z:h.z,name:h.name};G.persist();G.ui.open('map',h.town==='city'?'city':null)}},
-    grow(v){sel.grow=v;sel.node=0;sel.sure=false;if(schools.includes(v))sel.school=v},perkpick(v){sel.perk=v},perk(v){sel.perk=v;if(G.growth.learn(v))sel.burst=v},respec(){if(!sel.sure){sel.sure=true;return}sel.sure=false;G.growth.reset()},
+    skillGoal(){talents.toggle()},grow(v){sel.grow=v;sel.node=sel.perk=null;sel.showMoves=false;sel.sure=false;if(schools.includes(v))sel.school=v},perkpick(v){sel.perk=v},perk(v){sel.perk=v;if(G.growth.learn(v)){sel.burst=v;talents.complete()}},respec(){if(!sel.sure){sel.sure=true;return}sel.sure=false;G.growth.reset()},
     beastView(v){sel.view=v},
     tameTrail(k){G.pets.track(k)},
     petRide(id){const q=find(id);if(q&&!G.player.mount){G.pets.ride(q);if(G.player.mount)G.ui.close()}},
