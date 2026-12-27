@@ -1,5 +1,6 @@
 // Personal expeditions. Only the pack travels between worlds. A lost purse
 // stays in the world in which the hunter fell, even across a disconnect.
+import {nearestFallen} from './rescue.js'
 import {settlements,roads,temple,dens} from './layout.js'
 import {height,nearby,slopeAt} from './world.js'
 import {sound} from '../ape/foley.js'
@@ -133,13 +134,11 @@ export function createTrails(G){
     }
     G.persist()
   }
-  function rescue(){
-    const peer=nearest([...G.net.peers.values()].filter(p=>p.dead&&p.pos).map(p=>p.pos))
-    return peer?{x:peer.x,z:peer.z,name:dist(peer,G.p)<3?'Hold E to revive':'Fallen ally',cls:'rescue'}:null
-  }
-  function target(){
-    const friend=rescue()
-    if(friend)return friend
+  function target(radarOnly=false){
+    // The dedicated rescue overlay owns the directional prompt and beacon.
+    // Retain a matching minimap pin without displacing other objectives.
+    const friend=radarOnly&&!G.world.pvp&&nearestFallen(G,true)
+    if(friend)return {x:friend.pos.x,z:friend.pos.z,cls:'rescue'}
     if(run)return {...active(),name:run.index?'Gate '+run.index+' / '+(run.r.gates.length-1):'Cross to start',cls:'race'}
     if(purse())return {...purse(),name:'Lost purse · '+purse().coins,cls:'lost'}
     return null
@@ -173,9 +172,9 @@ export function createTrails(G){
       if(c?.ready&&lastNotice!==c.i&&!run&&!G.ui.modal&&!G.danger&&!rewards.childElementCount){
         lastNotice=c.i;G.hud.toast('Chapter complete · Shift + M to claim '+c.coins+' coins')
       }
-      radar.draw(target(),remaining())
+      radar.draw(target(true),remaining())
     }
-    art.tick(active(),run?.r.gates[run.index+1],purse(),remaining(),rescue())
+    art.tick(active(),run?.r.gates[run.index+1],purse(),remaining(),null)
   }
   function act(op,v,mark){
     const i=Number(v)
